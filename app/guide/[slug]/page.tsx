@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import CafChecklist from "@/components/pratiche/CafChecklist";
 import GuideAssistant from "@/components/pratiche/GuideAssistant";
 import PracticalGuide from "@/components/pratiche/PracticalGuide";
 import OfficialGuideLink from "@/components/pratiche/OfficialGuideLink";
 import { publicGuide, publicGuides } from "@/lib/pratiche/public-guides";
-import { guideNavigation, guideTopics } from "@/lib/pratiche/guide-navigation";
+import { cafPath, guideNavigation, guideTopics, supportsCaf } from "@/lib/pratiche/guide-navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ const relatedSlugs: Readonly<Record<string, readonly string[]>> = {
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ da?: string | string[] }>;
+  searchParams: Promise<{ da?: string | string[]; modalita?: string | string[] }>;
 };
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
@@ -54,9 +55,33 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 }
 
 export default async function PublicGuidePage({ params, searchParams }: Props) {
-  const [{ slug }, { da }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { da, modalita }] = await Promise.all([params, searchParams]);
   const item = await publicGuide(slug);
   if (!item) notFound();
+  if (supportsCaf(item) && (da === "caf" || modalita === "caf")) {
+    const entryPoint = da === "caf" ? "caf_pilot" : "public_guide";
+    return (
+      <main className="public-guide-print mx-auto w-full max-w-3xl flex-1 px-4 pb-24 pt-5 sm:px-6 sm:pt-8 print:max-w-none print:p-0">
+        <nav aria-label="Percorso" className="flex flex-wrap justify-between gap-x-4 text-sm font-semibold text-brand print:hidden">
+          <Link className="inline-flex min-h-11 items-center underline" href="/guide">Tutte le guide</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={"/guide/" + slug}>Faccio da solo su INPS →</Link>
+        </nav>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl print:text-2xl">Prepara l’appuntamento ISEE al CAF</h1>
+        <p className="mt-3 leading-7 print:hidden">Segna cosa hai e cosa devi chiedere alla sede. Puoi stampare la lista senza registrarti o caricare file.</p>
+        <CafChecklist />
+        <section className="mt-6 border-t border-line pt-4 text-sm">
+          <h2 className="font-semibold">Fonte e istruzioni</h2>
+          <OfficialGuideLink href={item.guide.source.href} subject={slug} printable className="inline-flex min-h-11 items-center font-semibold text-brand underline">{item.guide.source.label}</OfficialGuideLink>
+          {item.reviewedOn && <p>Guida ISEE verificata il <time dateTime={item.reviewedOn}>{reviewDateFormat.format(new Date(item.reviewedOn))}</time></p>}
+        </section>
+        <section className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
+          <h2 className="text-lg font-semibold">Vuoi anche una pratica nel tuo account?</h2>
+          <p className="mt-2 text-sm leading-6">Accedi per seguire i passaggi della DSU su più dispositivi. Le scelte del promemoria restano separate in questo browser.</p>
+          <Link href={"/pratiche/" + item.slug + "?da=" + entryPoint} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">Continua con la checklist</Link>
+        </section>
+      </main>
+    );
+  }
   const related = (await publicGuides()).filter((candidate) => relatedSlugs[slug]?.includes(candidate.slug)).slice(0, 3);
   const navigation = guideNavigation[slug];
   const topic = guideTopics.find(({ id }) => id === navigation?.topic);
@@ -92,6 +117,12 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
       </nav>
       <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{item.title}</h1>
       <p className="mt-3 leading-7 text-ink">{item.description}</p>
+      {supportsCaf(item) && (
+        <Link href={cafPath} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-brand-dark hover:underline print:hidden">
+          <strong>Hai un appuntamento al CAF?</strong>
+          <span className="font-semibold">Prepara il promemoria →</span>
+        </Link>
+      )}
       {navigation && <p className="mt-2 leading-7 text-muted"><strong className="font-semibold text-ink">A chi serve.</strong> {navigation.audience}</p>}
       {slug === "controllare-permesso-di-soggiorno" ? (
         <OfficialGuideLink href={item.guide.link.href} subject={slug}

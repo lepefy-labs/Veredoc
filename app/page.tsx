@@ -3,16 +3,16 @@ import GuideSearchForm from "@/components/pratiche/GuideSearchForm";
 import PricingCardPro from "@/components/PricingCardPro";
 import { TEXTS } from "@/lib/config/texts";
 import { praticheEnabled } from "@/lib/pratiche/feature";
-import { guideTopics } from "@/lib/pratiche/guide-navigation";
+import { cafPath, guideTopics, supportsCaf } from "@/lib/pratiche/guide-navigation";
 import { publicGuides } from "@/lib/pratiche/public-guides";
 
 export const dynamic = "force-dynamic";
 
 const featuredSlugs = ["preparazione-dsu-isee", "cambio-residenza", "assegno-unico"];
-const examples = ["Devo richiedere l’ISEE", "Mi sono trasferito", "Mi è scaduto il permesso"];
+const examples = ["Ho cambiato casa", "Bolletta troppo alta", "Mi è scaduto il permesso"];
 const topics = [
   ...guideTopics,
-  { id: "lavoro", title: "Lavoro e reddito", description: "Leggi le voci della tua busta paga.", href: "/analyze" },
+  { id: "lavoro", title: "Lavoro e reddito", description: "Leggi le voci della tua busta paga.", href: "/guide?q=busta+paga" },
 ];
 
 const action = "inline-flex min-h-11 items-center font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -28,22 +28,34 @@ export default async function Home() {
   return (
     <main className="flex-1">
       <section className="border-b border-line bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-20">
-          <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-ink sm:text-6xl">Cosa devi risolvere?</h1>
-          <p className="mt-4 max-w-xl text-lg leading-7 text-muted">Trova una guida, prepara i documenti e scopri dove presentare la pratica.</p>
-          <div className="mt-7"><GuideSearchForm id="home-search" label="Cerca per bisogno o argomento" /></div>
-          <ul aria-label="Esempi di ricerca" className="mt-3 flex flex-wrap gap-2">
-            {examples.map((query) => <li key={query}>
-              <Link href={`/guide?q=${encodeURIComponent(query)}`} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium text-ink hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">{query}</Link>
-            </li>)}
-          </ul>
-          <div className="mt-4 flex flex-wrap gap-x-6">
-            <Link href="/guide" className={action}>Leggi le guide gratuite</Link>
-            <Link href="/analyze" className={action}>Analizza un documento</Link>
+        <div className="mx-auto grid max-w-6xl items-center gap-6 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10 lg:py-16">
+          <div className="min-w-0">
+            <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">Cosa devi risolvere?</h1>
+            <p className="mt-3 max-w-xl text-lg leading-7 text-ink">Trova la guida, prepara i documenti e scegli il prossimo passo.</p>
+            <div className="mt-5"><GuideSearchForm id="home-search" label="Cerca per bisogno o argomento" /></div>
+            <ul aria-label="Esempi di ricerca" className="mt-3 flex flex-wrap gap-2">
+              {examples.map((query) => <li key={query}>
+                <Link href={"/guide?q=" + encodeURIComponent(query)} prefetch={false} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm font-medium hover:border-brand hover:text-brand">{query}</Link>
+              </li>)}
+            </ul>
+            <div className="mt-3 flex flex-wrap gap-x-6">
+              <Link href="/guide" className={action}>Leggi le guide gratuite</Link>
+              <Link href="/analyze" className={action}>Analizza un documento</Link>
+            </div>
           </div>
+          {guides.some(supportsCaf) && (
+            <aside className="relative rounded-2xl bg-brand-dark p-6 text-white sm:p-7">
+              <svg aria-hidden="true" className="mb-5" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5" />
+              </svg>
+              <h2 className="text-2xl font-bold tracking-tight">Hai un appuntamento ISEE al CAF?</h2>
+              <p className="mt-3 leading-6">Segna cosa hai già e prepara le domande per la sede. Gratis, senza account.</p>
+              <Link href={cafPath} className="mt-5 inline-flex min-h-12 items-center rounded-lg bg-white px-4 py-2 font-semibold text-brand-dark after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Prepara il promemoria <span aria-hidden="true" className="ml-2">→</span></Link>
+            </aside>
+          )}
         </div>
       </section>
-      <div className="mx-auto max-w-5xl space-y-10 px-4 py-10 sm:px-6 sm:py-14">
+      <div className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 sm:py-14">
         <section aria-labelledby="home-topics">
           <h2 id="home-topics" className="text-2xl font-bold tracking-tight text-ink">Esplora per argomento</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -68,7 +80,7 @@ export default async function Home() {
           <h2 id="home-how" className="text-2xl font-bold tracking-tight text-ink">Come funziona</h2>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-ink">
             <li>Apri una guida gratuita e consulta i requisiti e le fonti.</li>
-            <li>Se è disponibile una checklist, accedi per salvare i tuoi progressi.</li>
+            <li>Spunta le voci su questo dispositivo o accedi per avviare una pratica separata.</li>
             <li>Quando hai tutto pronto, usa il servizio ufficiale indicato nella guida.</li>
           </ol>
         </section>

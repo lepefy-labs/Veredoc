@@ -582,3 +582,46 @@ test("il percorso Famiglia riunisce cinque guide pubblicate, incluso il bonus so
   const sitemap = await page.request.get("/sitemap.xml");
   expect(await sitemap.text()).toContain("/guide/temi/isee-e-famiglia");
 });
+
+test("@mobile dalla ricerca al promemoria CAF senza account, con ripresa e stampa", async ({ page }) => {
+  await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Prepara il promemoria" })).toHaveAttribute("href", "/guide/preparazione-dsu-isee?modalita=caf");
+  await page.getByRole("searchbox").fill("Ho un appuntamento al CAF");
+  await page.getByRole("button", { name: "Cerca", exact: true }).click();
+  await page.getByRole("link", { name: "Prepara l’appuntamento ISEE al CAF" }).click();
+  await expect(page.getByRole("heading", { name: "Prepara l’appuntamento ISEE al CAF" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continua con la checklist" })).toHaveAttribute("href", "/pratiche/preparazione-dsu-isee?da=public_guide");
+  await page.getByLabel("Saldo al 31 dicembre").selectOption("ready");
+  await page.getByLabel("Giacenza media").selectOption("ask");
+  await page.getByLabel("Contratto di affitto e canone").selectOption("skip");
+  await expect(page.getByText("1 su 6 disponibili")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Giacenza media")).toHaveValue("ask");
+  await page.getByRole("link", { name: /Vedi il promemoria/ }).click();
+  await expect(page).toHaveURL(/#promemoria$/);
+  const summary = page.getByRole("region", { name: "Il tuo promemoria" });
+  await expect(summary.getByText(/Dove trovo la giacenza media/)).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(summary.getByText("Saldo al 31 dicembre")).toBeVisible();
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await page.emulateMedia({ media: "screen" });
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Azzera la lista" }).click();
+  await expect(page.getByText("0 su 7 disponibili")).toBeVisible();
+});
+
+test("il promemoria funziona anche se il browser blocca il salvataggio", async ({ page }) => {
+  await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith("veredoc:caf:")) throw new Error("Storage unavailable");
+      set.call(this, key, value);
+    };
+  });
+  await page.goto("/guide/preparazione-dsu-isee?da=caf");
+  await page.getByLabel("Giacenza media").selectOption("missing");
+  await expect(page.getByText(/Salvataggio non disponibile/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Da recuperare (1)" })).toBeVisible();
+});

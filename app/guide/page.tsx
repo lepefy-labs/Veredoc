@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { praticheEnabled } from "@/lib/pratiche/feature";
-import { guideNavigation, guideTopics, searchGuideDirectory } from "@/lib/pratiche/guide-navigation";
+import { guideNavigation, guideTopics, guideSearch, cafPath, supportsCaf } from "@/lib/pratiche/guide-navigation";
 import { publicGuides } from "@/lib/pratiche/public-guides";
 import OfficialGuideLink from "@/components/pratiche/OfficialGuideLink";
 import GuideSearchForm from "@/components/pratiche/GuideSearchForm";
@@ -34,32 +34,55 @@ export default async function GuidesPage({ searchParams }: Props) {
   if (!praticheEnabled()) notFound();
   const [guides, { q }] = await Promise.all([publicGuides(), searchParams]);
   const query = searchQuery(q);
-  const results = query ? searchGuideDirectory(guides, query) : [];
+  const { results, prompt, hint, permitStatus } = guideSearch(guides, query);
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
       <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">Guide per le pratiche</h1>
-      <p className="mt-3 max-w-xl leading-7 text-muted">Trova i documenti da preparare, i passaggi da seguire e il servizio ufficiale. Le guide sono gratuite e senza account.</p>
+      {!query && <p className="mt-3 max-w-xl leading-7 text-muted">Trova i documenti da preparare, i passaggi da seguire e il servizio ufficiale. Le guide sono gratuite e senza account.</p>}
       <div className="mt-6"><GuideSearchForm id="guide-search" query={query} /></div>
+
+      {!query && guides.some(supportsCaf) && <Link href={cafPath} className={linkClass}>Prepara l’appuntamento ISEE al CAF</Link>}
 
       {query ? (
         <section aria-labelledby="search-results" className="mt-8">
-          <GuideSearchMeasurement hasResults={results.length > 0} />
-          <h2 id="search-results" className="text-xl font-bold text-ink">Risultati per «{query}»</h2>
+          <GuideSearchMeasurement key={query} hasResults={results.length > 0} />
+          <h2 id="search-results" className="text-xl font-bold wrap-anywhere text-ink">Risultati per «{query}»</h2>
+          {prompt && results.length > 0 && <p className="mt-4 text-lg font-semibold">{prompt}</p>}
+          {hint && results.length > 0 && <p className="mt-1 max-w-2xl leading-6">{hint}</p>}
+          {permitStatus && <div className="mt-3">
+            {permitStatus.authority
+              ? <OfficialGuideLink href={permitStatus.href} subject="ricerca-guide" className={linkClass}>Sì, controlla lo stato su {permitStatus.authority} ↗</OfficialGuideLink>
+              : <Link href={permitStatus.href} className={linkClass}>Sì, controlla lo stato della domanda</Link>}
+            <p className="mt-2 font-semibold">Se devi ancora presentarla, scegli il tipo di permesso</p>
+            <Link href="/guide/temi/permessi-e-cittadinanza" className={linkClass}>Non so da dove iniziare</Link>
+          </div>}
           {results.length ? (
-            <ul className="mt-3 divide-y divide-line border-y border-line">
+            <ul className="mt-4 grid max-w-3xl gap-3">
               {results.map(({ title, href, description, authority }) => (
-                <li key={title} className="py-2 pb-3">
-                  {authority
-                    ? <OfficialGuideLink href={href} subject="ricerca-guide" className={linkClass}>{title}</OfficialGuideLink>
-                    : <Link href={href} className={linkClass}>{title}</Link>}
-                  <p className="text-sm leading-6 text-muted">{description}</p>
-                  {authority && <p className="text-sm leading-6 text-muted">Fonte ufficiale: {authority}</p>}
+                <li key={href + title} className="relative rounded-xl border border-line bg-white px-5 py-4 hover:border-brand focus-within:ring-2 focus-within:ring-brand">
+                  <p className="text-sm font-medium text-ink">
+                    {authority ? "Sito ufficiale · " + authority + " ↗" : href === "/analyze" ? "Analisi · Richiede accesso" :
+                      href === cafPath ? "Promemoria gratuito" : "Guida gratuita"}
+                  </p>
+                  <h3 className="mt-1 text-lg font-semibold text-brand">
+                    {authority
+                      ? <OfficialGuideLink href={href} subject="ricerca-guide" className="after:absolute after:inset-0 hover:underline">{title}</OfficialGuideLink>
+                      : <Link href={href} className="after:absolute after:inset-0 hover:underline">{title}</Link>}
+                  </h3>
+                  <p className="mt-1 text-sm leading-6 text-ink">{description}</p>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-3 leading-7 text-muted">Non abbiamo trovato un percorso per questa richiesta. Prova con il nome della pratica o scegli un argomento.</p>
+            <div className="mt-4 max-w-2xl rounded-xl border border-line bg-white p-5">
+              <p className="font-semibold">Non abbiamo trovato un percorso per questa richiesta.</p>
+              <p className="mt-1">Prova con poche parole o scegli un esempio da cui ripartire.</p>
+              <div className="mt-2 flex flex-wrap gap-x-5">
+                {["ISEE", "Cambio di residenza", "Bolletta", "Busta paga"].map((term) =>
+                  <Link key={term} className={linkClass} href={"/guide?q=" + encodeURIComponent(term)}>{term}</Link>)}
+              </div>
+            </div>
           )}
           <Link href="/guide" className={linkClass}>Torna a tutte le guide</Link>
         </section>

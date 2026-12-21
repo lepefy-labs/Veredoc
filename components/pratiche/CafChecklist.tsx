@@ -1,0 +1,122 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import { track } from "@vercel/analytics";
+import { cafChoices, cafGroups, cafItems, readCafState, type CafChoice, type CafItem, type CafState } from "@/lib/pratiche/caf-checklist";
+
+const storageKey = "veredoc:caf:pv_isee_1:v1";
+const changed = "veredoc:caf-changed";
+
+function subscribe(update: () => void) {
+  window.addEventListener("storage", update);
+  window.addEventListener(changed, update);
+  return () => {
+    window.removeEventListener("storage", update);
+    window.removeEventListener(changed, update);
+  };
+}
+
+function snapshot() {
+  try {
+    return window.localStorage.getItem(storageKey) ?? "";
+  } catch {
+    return null;
+  }
+}
+
+const headings: Record<CafChoice, string> = {
+  missing: "Da recuperare", ask: "Domande da fare al CAF", pending: "Ancora da controllare",
+  ready: "Da portare", skip: "Voci escluse da te",
+};
+const groupOrder: CafChoice[] = ["missing", "ask", "pending", "ready", "skip"];
+const subject = "preparazione-dsu-isee";
+const button = "inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
+export default function CafChecklist() {
+  const stored = useSyncExternalStore(subscribe, snapshot, () => "");
+  const [temporary, setTemporary] = useState<CafState | null>(null);
+  const state = temporary ?? readCafState(stored);
+  const groups = cafGroups(state);
+  const total = cafItems.length - groups.skip.length;
+  const ready = groups.ready.length;
+
+  function persist(next: CafState) {
+    try {
+      if (Object.keys(next).length) window.localStorage.setItem(storageKey, JSON.stringify(next));
+      else window.localStorage.removeItem(storageKey);
+      setTemporary(null);
+      window.dispatchEvent(new Event(changed));
+    } catch {
+      setTemporary(next);
+    }
+  }
+
+  function update(id: CafItem["id"], choice: CafChoice) {
+    const next = { ...state };
+    if (choice === "pending") delete next[id];
+    else next[id] = choice;
+    persist(next);
+    if (!Object.keys(state).length && choice !== "pending") track("guide_checklist_start", { subject });
+  }
+
+  return (
+    <>
+      <section id="documenti" aria-labelledby="caf-list" className="mt-6 scroll-mt-28 rounded-2xl border border-line bg-white print:hidden">
+        <div className="rounded-t-2xl bg-brand-soft p-4 sm:p-6">
+          <h2 id="caf-list" className="text-xl font-bold">Documenti e dati da preparare</h2>
+          <p className="mt-2 text-sm leading-6">Per l’ISEE ordinario i redditi e i patrimoni si riferiscono a due anni prima della presentazione. Conferma con il CAF l’anno e i documenti per il tuo caso.</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p role="status" className="font-semibold tabular-nums">{ready} su {total} disponibili</p>
+            <a href="#promemoria" onClick={() => track("caf_summary_open", { subject })} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Vedi il promemoria ↓</a>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-white"><div className="h-full bg-brand" style={{ width: (100 * ready / total) + "%" }} /></div>
+          <p className="mt-3 text-sm tabular-nums">{groups.pending.length} da controllare · {groups.missing.length} da recuperare · {groups.ask.length} da chiedere</p>
+          <p className="mt-2 text-sm" role="status">{temporary !== null || stored === null
+            ? "Salvataggio non disponibile. Stampa il promemoria prima di lasciare la pagina."
+            : "Le scelte restano in questo browser. Se condividi il dispositivo, azzera la lista alla fine."}</p>
+        </div>
+        <div className="divide-y divide-line px-4 sm:px-6">
+          {cafItems.map(({ id, title, detail }) => {
+            const choice = state[id] ?? "pending";
+            return (
+              <div key={id} className="grid items-center gap-3 py-5 sm:grid-cols-[1fr_12rem] sm:gap-6">
+                <div>
+                  <label htmlFor={"caf-" + id} className="font-semibold">{title}</label>
+                  <p id={"detail-" + id} className="mt-1 text-sm leading-6">{detail}</p>
+                </div>
+                <select id={"caf-" + id} aria-describedby={"detail-" + id} value={choice}
+                  onChange={(event) => update(id, event.currentTarget.value as CafChoice)}
+                  className={"min-h-12 w-full rounded-lg border px-3 text-base focus-visible:outline-2 focus-visible:outline-brand " +
+                    (choice === "pending" ? "border-muted bg-white" : "border-brand bg-brand-soft font-medium text-brand-dark")}>
+                  {Object.entries(cafChoices).map(([key, label]) => id === "family" && key === "skip" ? null :
+                    <option key={key} value={key}>{label}</option>)}
+                </select>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <section id="promemoria" aria-labelledby="caf-summary-title" className="mt-6 scroll-mt-28 rounded-2xl border border-line bg-white p-5 sm:p-6 print:m-0 print:border-0 print:p-0">
+        <h2 id="caf-summary-title" className="text-xl font-bold">Il tuo promemoria</h2>
+        <p className="mt-2 text-sm leading-6">{ready === total
+          ? "Hai segnato tutte le voci selezionate. La sede verificherà se basta ciò che porti."
+          : "Controlla le voci rimaste e chiedi alla sede di chiarire i dubbi prima dell’appuntamento."}</p>
+        {groupOrder.map((group) => groups[group].length > 0 && (
+          <div key={group} className="mt-5 print:break-inside-avoid">
+            <h3 className="font-semibold">{headings[group]} ({groups[group].length})</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-6 marker:text-brand">
+              {groups[group].map((item) => <li key={item.id}>{group === "ask" ? item.question : item.title}</li>)}
+            </ul>
+          </div>
+        ))}
+        <p className="mt-5 text-sm leading-6">La lista è indicativa. Porta i documenti con te o usa i canali indicati dal CAF. Veredoc non invia la domanda né i documenti.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2 print:hidden">
+          <button type="button" className={button + " bg-brand text-white hover:bg-brand-dark"} onClick={() => window.print()}>Stampa o salva in PDF</button>
+          <a href="#documenti" className={button + " text-brand underline"}>Rivedi le voci</a>
+          <button type="button" className={button + " text-ink underline"} disabled={!Object.keys(state).length}
+            onClick={() => { if (window.confirm("Azzerare tutte le scelte del promemoria CAF in questo browser?")) persist({}); }}>Azzera la lista</button>
+        </div>
+      </section>
+    </>
+  );
+}

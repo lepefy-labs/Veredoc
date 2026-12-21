@@ -1,3 +1,5 @@
+import CafInvitation from "@/components/pratiche/CafInvitation";
+import { supportsCaf } from "@/lib/pratiche/guide-navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,10 +31,12 @@ export default async function CafPilotPage() {
         {guide && <Link href={`/guide/${guide.slug}?da=caf`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">Vedi la guida da condividere</Link>}
       </div>
 
+      {guide && supportsCaf(guide) && <CafInvitation />}
+
       <section aria-labelledby="pilot-flow" className="mt-8 rounded-xl border border-line bg-white p-5 sm:p-6">
         <h2 id="pilot-flow" className="text-lg font-semibold text-ink">Come funziona</h2>
         <ol className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-6 text-muted marker:font-semibold marker:text-brand">
-          <li>La sede invia il link alla guida ISEE in fase di prenotazione. Il cittadino può leggerla gratis e salvare la checklist su Veredoc.</li>
+          <li>La sede invia il link alla guida ISEE in fase di prenotazione. Il cittadino può preparare e stampare il promemoria gratuito senza creare un account.</li>
           <li>All’appuntamento, il CAF controlla se i documenti bastano per procedere. Il cittadino consegna i documenti tramite i canali abituali della sede.</li>
           <li>Confrontiamo tempi e richieste di integrazione con gli appuntamenti preparati come di consueto.</li>
         </ol>

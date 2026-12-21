@@ -1,0 +1,45 @@
+// Companion to the published pv_isee_1 guide. No answers, amounts or files.
+export const cafItems = [
+  { id: "family", title: "Codici fiscali del nucleo", detail: "Controlla di averli per tutte le persone del nucleo.", question: "Chi devo includere nel mio nucleo?" },
+  { id: "income", title: "Documenti sui redditi", detail: "Ad esempio, Certificazione Unica o dichiarazione dei redditi.", question: "Quali documenti sui redditi devo portare?" },
+  { id: "balance", title: "Saldo al 31 dicembre", detail: "Controlla di avere il saldo per ciascun conto.", question: "Per quali conti e per quale anno serve il saldo?" },
+  { id: "average", title: "Giacenza media", detail: "Controlla che il documento di ogni conto riporti anche la media annua.", question: "Dove trovo la giacenza media e per quale anno?" },
+  { id: "lease", title: "Contratto di affitto e canone", detail: "Se vivi in affitto, recupera il contratto registrato e il canone.", question: "Quali dati del contratto di affitto servono?" },
+  { id: "assets", title: "Immobili e altri beni", detail: "Verifica con la sede quali dati servono per i beni del nucleo.", question: "Quali dati devo portare per gli immobili e gli altri beni?" },
+  { id: "extra", title: "Altre richieste della sede", detail: "Rileggi le istruzioni ricevute alla prenotazione.", question: "Serve altro per la prestazione che voglio richiedere?" },
+] as const;
+
+export const cafChoices = {
+  pending: "Da controllare",
+  missing: "Da recuperare",
+  ask: "Chiedi al CAF",
+  ready: "Ce l’ho",
+  skip: "Non mi riguarda",
+};
+export type CafChoice = keyof typeof cafChoices;
+export type CafItem = (typeof cafItems)[number];
+export type CafState = Partial<Record<CafItem["id"], CafChoice>>;
+
+export function readCafState(value: string | null): CafState {
+  const clean: CafState = {};
+  if (!value) return clean;
+  try {
+    const data: unknown = JSON.parse(value);
+    if (!data || typeof data !== "object" || Array.isArray(data)) return clean;
+    for (const { id } of cafItems) {
+      const choice = (data as Record<string, unknown>)[id];
+      if (typeof choice === "string" && Object.hasOwn(cafChoices, choice) && choice !== "pending" && !(id === "family" && choice === "skip")) {
+        clean[id] = choice as CafChoice;
+      }
+    }
+  } catch {
+    return clean;
+  }
+  return clean;
+}
+
+export function cafGroups(state: CafState) {
+  const groups: Record<CafChoice, CafItem[]> = { missing: [], ask: [], pending: [], ready: [], skip: [] };
+  for (const item of cafItems) groups[state[item.id] ?? "pending"].push(item);
+  return groups;
+}

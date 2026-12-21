@@ -32,8 +32,10 @@ export default function Navbar({ praticheAvailable = false }: { praticheAvailabl
         ) : (
           <div className="flex flex-wrap items-center justify-end gap-x-1 sm:gap-x-3">
             {praticheAvailable && <Link href="/guide" className={`${linkClass} text-brand hover:underline`}>Guide</Link>}
-            <Link href="/login" className={`${linkClass} text-ink hover:text-brand`}>Accedi</Link>
-            <Link href="/register" className={`${linkClass} bg-brand text-white hover:bg-brand-dark focus-visible:outline-offset-2`}>Registrati</Link>
+            {pathname !== "/login" && pathname !== "/register" && <>
+              <Link href="/login" className={`${linkClass} text-ink hover:text-brand`}>Accedi</Link>
+              <Link href="/register" className={`${linkClass} bg-brand text-white hover:bg-brand-dark focus-visible:outline-offset-2`}>Registrati</Link>
+            </>}
           </div>
         )}
       </nav>

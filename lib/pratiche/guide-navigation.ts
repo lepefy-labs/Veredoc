@@ -116,7 +116,11 @@ const immigrationResources: readonly ImmigrationResource[] = [
   },
 ];
 
-type GuideSummary = { slug: string; title: string; description: string };
+type GuideSummary = { slug: string; title: string; description: string; versionId?: string };
+
+export function supportsCaf(guide: GuideSummary) {
+  return guide.slug === "preparazione-dsu-isee" && guide.versionId === "pv_isee_1";
+}
 
 export function immigrationDirectory(guides: readonly GuideSummary[]) {
   return immigrationResources.map((entry) => {
@@ -187,8 +191,6 @@ function isWithinOneEdit(word: string, term: string) {
 function queryTerms(query: string) {
   const normalized = normalize(query);
   const words = new Set(terms(normalized));
-  if (/\bmi sono trasferit[oa]\b/.test(normalized)) return ["cambio", "residenza"];
-  if (words.has("isee") && /\b(?:perso|perdita|cessazione)\b.*\blavoro\b/.test(normalized)) return ["isee", "corrente"];
   if (/\b(?:busta paga|cedolino|stipendio)\b/.test(normalized) && /\b(?:capisco|capire|leggere|voce|spiega)\b/.test(normalized)) return ["busta", "paga"];
   if (words.has("permesso") && words.has("rinnovo") && !words.has("non")) {
     words.delete("soggiorno");
@@ -196,7 +198,7 @@ function queryTerms(query: string) {
   return [...words];
 }
 
-export function searchGuideDirectory(guides: readonly GuideSummary[], query: string) {
+function matchDirectory(guides: readonly GuideSummary[], query: string) {
   const entries: DirectoryEntry[] = [
     ...guides.map(({ slug, title, description }) => ({
       title, description, href: `/guide/${slug}`, keywords: guideNavigation[slug]?.keywords ?? "",
@@ -223,4 +225,98 @@ export function searchGuideDirectory(guides: readonly GuideSummary[], query: str
     }
     return { entry, score };
   }).filter(({ score }) => score > 0).sort((a, b) => b.score - a.score).map(({ entry }) => entry);
+}
+
+export const cafPath = "/guide/preparazione-dsu-isee?modalita=caf";
+
+type SearchResponse = {
+  results: DirectoryEntry[];
+  prompt?: string;
+  hint?: string;
+  permitStatus?: DirectoryEntry;
+};
+
+function available(guides: readonly GuideSummary[], ...slugs: string[]): DirectoryEntry[] {
+  return slugs.flatMap((slug) => {
+    const guide = guides.find((item) => item.slug === slug);
+    return guide ? [{ title: guide.title, description: guide.description, href: "/guide/" + slug, keywords: "" }] : [];
+  });
+}
+
+export function guideSearch(guides: readonly GuideSummary[], query: string): SearchResponse {
+  const phrase = normalize(query);
+  const negative = /\b(non|senza|mai)\b/.test(phrase);
+  const jobLoss = /\b(non ho piu (un |il )?lavoro|sono senza lavoro)\b/.test(phrase) ||
+    (!negative && /\b(perso|perdita|cessazione)\b.*\blavoro\b/.test(phrase));
+  const isee = /\b(isee|dsu)\b/.test(phrase);
+  const hasCaf = /\bcaf\b/.test(phrase);
+
+  if (jobLoss) {
+    return {
+      prompt: isee ? "Vuoi aggiornare l’ISEE?" : "Cerchi informazioni sull’ISEE dopo un cambio di lavoro?",
+      hint: "Questa guida riguarda solo l’ISEE corrente. Per altri servizi cerca il nome della prestazione.",
+      results: available(guides, "isee-corrente"),
+    };
+  }
+  if (negative && !/\bnon (capisco|so leggere|so (cosa|che cosa|quali documenti) portare)\b/.test(phrase)) return { results: [] };
+
+  if (/\bpermess[oi]\b/.test(phrase) && /\b(scadut[oa]|scadenza|scade|rinnov[oa]|rinnovare)\b/.test(phrase)
+      && !/\b(parcheggio|edilizio|guida|lavorativo|ferie)\b/.test(phrase)) {
+    const resources = immigrationDirectory(guides);
+    const permitStatus = resources.find((item) => item.section === "stato");
+    const specific = /\b(famiglia|familiari|studio|lavoro)\b/.exec(phrase)?.[1];
+    const topic = specific === "familiari" ? "famiglia" : specific;
+    const options = resources.filter((item) => item.section === "rilascio" &&
+      (!topic || normalize(item.title + " " + item.keywords).includes(topic)));
+    return {
+      prompt: "Hai già presentato la domanda per il permesso di soggiorno?",
+      hint: /\bscad/.test(phrase) ? "Per la scadenza verifica il tuo caso con la Questura. La guida non conferma termini o requisiti." : undefined,
+      permitStatus,
+      results: options,
+    };
+  }
+
+  const cafVisit = hasCaf && (phrase === "caf" || /\b(appuntamento|portare|documenti)\b/.test(phrase));
+  const prepareIsee = isee && (hasCaf || /^(isee|dsu)( 20[0-9]{2})?$/.test(phrase) ||
+    /\b(appuntamento|portare|preparare|preparo|documenti|fare|richiedere|giacenza|saldo|serve|servono)\b/.test(phrase));
+  const otherService = /\b(corrente|universit\w*|730|bonus|assegno|nido|disabil\w*|socio|minorenni|patente|pensione|naspi|invalidita|imu|redditi)\b/.test(phrase);
+  if ((cafVisit || prepareIsee) && !otherService) {
+    const [guide] = available(guides, "preparazione-dsu-isee");
+    if (guide && guides.some(supportsCaf)) {
+      const appointment = { ...guide, title: "Prepara l’appuntamento ISEE al CAF", href: cafPath,
+        description: "Segna cosa hai, raccogli le domande per la sede e stampa il promemoria. Senza account." };
+      return { prompt: "Come vuoi preparare l’ISEE?", results: hasCaf || phrase.includes("appuntamento") ? [appointment, guide] : [guide, appointment] };
+    }
+  }
+
+  if (/\b(ho cambiato casa|cambio casa|trasloc[oa]|ho traslocato|mi sono trasferit[oa]|nuova casa)\b/.test(phrase)) {
+    const utilities = /\b(utenze|gas|luce|bollett[ae]|voltura|subentro)\b/.test(phrase);
+    const address = /\bresidenza\b/.test(phrase);
+    const slugs = ["cambio-residenza", "voltura-o-subentro-luce-gas"];
+    return { prompt: "Che cosa devi aggiornare?", results: available(guides, ...(utilities === address ? slugs : [slugs[utilities ? 1 : 0]])) };
+  }
+
+  const results = matchDirectory(guides, query);
+  if (results.length) return { results };
+  // Only suggest a path for a known combination of topic and need.
+  if (/\b(bollett[ae]|luce|gas|elettricita)\b/.test(phrase) &&
+      /\b(alt[ae]|car[ae]|troppo|tanto|aument\w*|raddoppiat[ae]|consum\w*|pago|costa)\b/.test(phrase) &&
+      !/\b(telefono|acqua|internet|bonus|voltura|subentro)\b/.test(phrase)) {
+    return { prompt: "Vuoi capire la spesa per luce o gas?", results: [
+      ...available(guides, "come-leggere-bolletta-luce-gas"),
+      { href: "/analyze", title: "Analizza la tua bolletta", description: "Carica il documento per esaminare costi e consumi.", keywords: "" },
+    ] };
+  }
+  if (/\b(nat[oa] (mi[oa] |un |una )?(figli[oa]|bimb[oa]|bambin[oa])|ho avuto (un|una) (figli[oa]|bimb[oa]|bambin[oa])|nuov[oa] nat[oa])\b/.test(phrase)) {
+    return { prompt: "Quale aiuto per la famiglia vuoi conoscere?", hint: "Controlla nella guida le date e i requisiti per il tuo caso.",
+      results: available(guides, "assegno-unico", "bonus-nuovi-nati-2026", "preparazione-dsu-isee") };
+  }
+  if (/\b(stipendio|cedolino|busta paga)\b/.test(phrase) && /\b(bass[oa]|meno|calat[oa]|ridott[oa]|diminuit[oa]|trattenut[ae]|nett[oa])\b/.test(phrase)) {
+    return { prompt: "Vuoi controllare le voci del cedolino?", results: [documentAnalysis] };
+  }
+  return { results: [] };
+}
+
+export function searchGuideDirectory(guides: readonly GuideSummary[], query: string) {
+  return guideSearch(guides, query).results;
 }

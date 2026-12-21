@@ -7,7 +7,6 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { TEXTS } from "@/lib/config/texts";
-import VeredocLogo from "@/components/ui/VeredocLogo";
 import { safeCallbackPath } from "@/lib/security/redirect";
 
 function RegisterContent() {
@@ -55,13 +54,11 @@ function RegisterContent() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4">
+    <main className="flex flex-1 items-start justify-center px-4 py-10 sm:py-16">
       <div className="w-full max-w-sm">
-        <div className="flex justify-center mb-6">
-          <Link href="/" aria-label="Torna alla home">
-            <VeredocLogo variant="full" size="md" />
-          </Link>
-        </div>
+        <h1 className="mb-4 text-center text-2xl font-bold text-ink">
+          Registrati{callbackPath.split("?")[0] === "/pratiche/preparazione-dsu-isee" ? " per la pratica ISEE" : ""}
+        </h1>
         <p className="text-sm text-center text-muted mb-6">
           {TEXTS.auth.hasAccount}{" "}
           <Link href={loginHref} className="text-brand font-medium hover:underline">{TEXTS.auth.signIn}</Link>
@@ -78,7 +75,7 @@ function RegisterContent() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
-                className="w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full rounded-lg border border-muted px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
             <div>
@@ -92,7 +89,7 @@ function RegisterContent() {
                 minLength={8}
                 autoComplete="new-password"
                 aria-describedby="password-hint"
-                className="w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full rounded-lg border border-muted px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
               />
               <p id="password-hint" className="text-xs text-muted mt-1">Minimo 8 caratteri.</p>
             </div>
