@@ -1,3 +1,4 @@
+import { netCheck } from "../ai/review.ts";
 import type { BustaPagaData, PayrollCheck, PayrollVerification } from "../../types/bustapaga.ts";
 
 export function calcolaAliquotaEffettiva(busta: BustaPagaData): number | null {
@@ -78,11 +79,12 @@ export function verificaBustaPaga(busta: BustaPagaData): PayrollVerification {
   let scostamentoQuadratura: number | null = null;
 
   if (busta.stipendio_netto != null && busta.competenze_totali != null && busta.trattenute_totali != null) {
-    const nettoAtteso = busta.competenze_totali - busta.trattenute_totali;
-    scostamentoQuadratura = Math.round((busta.stipendio_netto - nettoAtteso) * 100) / 100;
-    const tolleranza = Math.max(2, Math.abs(busta.stipendio_netto) * 0.01);
+    const { difference, tolerance: tolleranza, consistent } = netCheck(
+      busta.stipendio_netto, busta.competenze_totali, busta.trattenute_totali
+    );
+    scostamentoQuadratura = difference;
 
-    if (Math.abs(scostamentoQuadratura) <= tolleranza) {
+    if (consistent) {
       checks.push({
         id: "quadratura-netto",
         level: "ok",

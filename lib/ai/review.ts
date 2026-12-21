@@ -65,10 +65,17 @@ export function validParty(name: string) {
     !/^(n[./ ]?a\.?|n[./ ]?d\.?|non (disponibile|indicato|leggibile|rilevato)|sconosciuto|omissis|oscurato|unknown|null)$/i.test(name.trim());
 }
 
+export function netCheck(net: number, gross: number, withheld: number) {
+  const cents = (value: number) => Math.round(value * 100);
+  const difference = (cents(net) - cents(gross) + cents(withheld)) / 100;
+  const tolerance = Math.max(2, Math.abs(net) * 0.01);
+  return { difference, tolerance, consistent: Math.abs(difference) <= tolerance };
+}
+
 export function inconsistentNet(data: Values) {
   const { stipendio_netto: net, competenze_totali: gross, trattenute_totali: held } = data;
   return typeof net === "number" && typeof gross === "number" && typeof held === "number" &&
-    Math.abs(Math.round((net - (gross - held)) * 100) / 100) > Math.max(2, Math.abs(net) * 0.01);
+    !netCheck(net, gross, held).consistent;
 }
 
 export function conflictingDays(period: unknown, days: unknown) {
