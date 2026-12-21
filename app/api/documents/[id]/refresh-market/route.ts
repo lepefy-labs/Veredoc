@@ -1,15 +1,15 @@
 // POST /api/documents/[id]/refresh-market
 // Autenticato: solo il proprietario può aggiornare
 // Solo per documenti DONE di tipo bolletta
-// Zero chiamate AI — usa rawExtracted già salvato
+// Zero chiamate AI — mantiene le correzioni dell’utente
 
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { arricchisciConFrontoMercato } from "@/lib/parsers/bolletta";
 import { isDocumentOwner } from "@/lib/security/access";
-import { AnalysisStatus, DocumentType } from "@prisma/client";
-import type { BollettaRaw } from "@/types/bolletta";
+import { AnalysisStatus, DocumentType, Prisma } from "@prisma/client";
+import { effectiveBill } from "@/lib/parsers/rebuild";
 
 const BOLLETTA_TYPES = [
   DocumentType.BOLLETTA_LUCE,
@@ -45,13 +45,15 @@ export async function POST(
     return NextResponse.json({ error: "Dati grezzi non disponibili per questo documento." }, { status: 400 });
   }
 
-  const rawExtracted = document.rawExtracted as unknown as BollettaRaw;
+  const rawExtracted = effectiveBill(document.rawExtracted, document.analysis);
   const analysis = await arricchisciConFrontoMercato(rawExtracted);
 
-  await prisma.document.update({
-    where: { id },
+  const saved = await prisma.document.updateMany({
+    where: { id, userId: session.user.id, status: AnalysisStatus.DONE, deletedAt: null,
+          analysis: { equals: document.analysis === null ? Prisma.DbNull : document.analysis as Prisma.InputJsonValue } },
     data: { analysis: analysis as object },
   });
 
+  if (!saved.count) return NextResponse.json({ error: "Ricarica il report aggiornato." }, { status: 409 });
   return NextResponse.json({ analysis });
 }

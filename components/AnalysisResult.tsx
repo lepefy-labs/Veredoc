@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ReviewExtraction from "@/components/ReviewExtraction";
 import BollettaReport from "@/components/BollettaReport";
 import BustaPagaReport from "@/components/BustaPagaReport";
 import type { Comparison } from "@/lib/insights/compare";
@@ -13,6 +14,8 @@ export interface DocMeta {
 }
 
 export interface DocumentData {
+  updatedAt?: string;
+  rawExtracted?: Record<string, unknown> | null;
   profileId?: string;
   comparison?: Comparison;
   id: string;
@@ -302,9 +305,11 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
   const isBustaPaga = doc.type === "BUSTA_PAGA";
 
   const history = { periodHistory: doc.comparison, profileId: doc.profileId };
-  if (isBustaPaga) {
-    return <BustaPagaReport {...history} data={doc.analysis as BustaPagaData} />;
-  }
-
-  return <BollettaReport {...history} data={doc.analysis as BollettaAnalysis} documentId={doc.id} />;
+  return <>
+    {doc.updatedAt && <ReviewExtraction key={doc.id + doc.updatedAt}
+      id={doc.id} updatedAt={doc.updatedAt} type={doc.type} data={doc.analysis as Record<string, unknown>}
+      original={doc.rawExtracted} onSaved={() => { void fetchDoc(); }} />}
+    {isBustaPaga ? <BustaPagaReport {...history} data={doc.analysis as BustaPagaData} /> :
+      <BollettaReport {...history} data={doc.analysis as BollettaAnalysis} documentId={doc.id} />}
+  </>;
 }

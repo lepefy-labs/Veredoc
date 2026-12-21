@@ -114,7 +114,9 @@ test("cedolino distingue le voci compensate, le righe mancanti e le trattenute s
   assert.match(change.explanation, /si compensano/);
   assert.equal(change.details[0].current, "—");
   assert.equal(change.details[0].change, "Solo prima");
-  assert.equal(compare(entry(pay("04/2026", 1450, { competenze_totali: 2100, trattenute_totali: 600 })), entry(march))!.reconciled, false);
+  const conflict = pay("04/2026", 1450, { competenze_totali: 2100, trattenute_totali: 600 });
+  assert.equal(identify(conflict), "conflict");
+  assert.equal(forReport(conflict, [march]).reason, "conflict");
 });
 
 test("esempi pubblici usano gli stessi confronti con un riferimento alternativo", () => {

@@ -10,6 +10,7 @@ const messages = {
   none: "Non ho trovato un periodo precedente confrontabile.",
   date: "Il periodo non è chiaro o si tratta di una mensilità speciale. Verifica le date sull’originale.",
   party: "Non riesco a identificare il fornitore o il datore di lavoro. Verifica il nome sul documento.",
+  conflict: "Confronto sospeso. Verifica il netto, le competenze e le trattenute sul cedolino.",
   amount: "Manca un importo leggibile. Controlla il documento originale.",
   overlap: "I periodi si sovrappongono o ci sono più documenti per lo stesso intervallo. Controlla date e profili in Documenti.",
   unavailable: "Lo storico non è disponibile. Puoi comunque leggere questa analisi.",

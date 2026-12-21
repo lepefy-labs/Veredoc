@@ -1,0 +1,53 @@
+import { parseInput, reviewFields } from "./review.ts";
+
+// Browser-only second reading of explicitly labelled rows. Never infer a
+// missing value by subtraction or choose between conflicting occurrences.
+export function readLines(type: string, text: string) {
+  const fields = reviewFields(type);
+  const hits = new Map<string, Set<string>>();
+  const ambiguous = new Set<string>();
+  const add = (key: string, token: string) => {
+    const field = fields.find((f) => f.key === key);
+    if (!field) return;
+    const value = parseInput(field, token);
+    if (value == null || value === "") {
+      ambiguous.add(key);
+      return;
+    }
+    const options = hits.get(key) ?? new Set<string>();
+    options.add(typeof value === "number" ? String(value).replace(".", ",") : value);
+    hits.set(key, options);
+    if (options.size > 1) ambiguous.add(key);
+  };
+
+  const rows = text.slice(0, 12000).split(/\r?\n/).map((s) => s.replace(/[|:\s]+/g, " ").trim());
+  const columns = rows.some((s) => /\britenute competenze$/i.test(s)) &&
+    !rows.some((s) => /\bcompetenze ritenute$/i.test(s));
+  for (const row of rows) {
+    if (type === "BUSTA_PAGA") {
+      const pair = /^totale (-?[\d.,]+) (-?[\d.,]+)$/i.exec(row);
+      if (pair && columns) {
+        add("trattenute_totali", pair[1]);
+        add("competenze_totali", pair[2]);
+      }
+      const net = /^(?:totale netto|netto (?:in busta|a pagare|da pagare)) €? *(-?[\d.,]+) *€?$/i.exec(row);
+      if (net) add("stipendio_netto", net[1]);
+      const month = /^(?:rata|mese di competenza) ([a-z]+ \d{4}|\d{1,2}\/\d{4})(?: id cedolino.*)?$/i.exec(row);
+      if (month) add("competenza", month[1]);
+      continue;
+    }
+    const total = /^(totale da pagare|importo da pagare|canone (?:tv|rai)) €? *(-?[\d.,]+) *€?$/i.exec(row);
+    if (total) add(/^canone/i.test(total[1]) ? "altro.canone_rai_eur" : "importo_totale", total[2]);
+    const due = /^(?:scadenza|scade il|quando scade\?) (\d\d\/\d\d\/\d{4}|\d{4}-\d\d-\d\d)$/i.exec(row);
+    if (due) add("scadenza", due[1]);
+    const price = /^di cui spesa per (?:la )?vendita (?:di )?(energia elettrica|gas naturale) (?:qui )?([\d.,]+) *€ *(?:\/|per ) *(kwh|smc)\.?$/i.exec(row);
+    const unit = type === "BOLLETTA_LUCE" ? "kwh" : "smc";
+    if (price && price[3].toLowerCase() === unit && /^energia/i.test(price[1]) === (unit === "kwh"))
+      add("materia_energia.quota_variabile_prezzo_kwh", price[2]);
+    const use = /^consumo (?:fatturato|del periodo) ([\d.,]+) (kwh|smc)$/i.exec(row);
+    if (use && use[2].toLowerCase() === unit) add("consumi.valore", use[1]);
+  }
+  const values: Record<string, string> = {};
+  for (const [key, options] of hits) if (!ambiguous.has(key)) values[key] = [...options][0];
+  return { values, ambiguous: [...ambiguous] };
+}

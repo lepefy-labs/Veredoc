@@ -1,3 +1,5 @@
+import { correct } from "@/lib/ai/review";
+import { rebuild } from "@/lib/parsers/rebuild";
 import { after, NextRequest, NextResponse } from "next/server";
 import { readReportComparison } from "@/lib/dashboard/documents";
 import { auth } from "@/lib/auth";
@@ -78,6 +80,35 @@ export async function GET(
     // true solo se notifiche, provider email e indirizzo dell'account sono utilizzabili.
     emailNotification: canNotifyByEmail(session.user.email, process.env, session.user.emailStatus),
   }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return NextResponse.json({ error: "Non autenticato." }, { status: 401 });
+  const { id } = await params;
+  const where = { id, userId, status: AnalysisStatus.DONE, deletedAt: null };
+  const doc = await prisma.document.findFirst({
+    where, select: { analysis: true, type: true, updatedAt: true },
+  });
+  if (!doc?.analysis || typeof doc.analysis !== "object" || Array.isArray(doc.analysis)) {
+    return NextResponse.json({ error: "Report non disponibile." }, { status: 404 });
+  }
+  const conflict = () => NextResponse.json({
+    error: "Il report è cambiato. Ricarica la pagina e ricontrolla i valori prima di salvare.",
+  }, { status: 409 });
+  const body = await req.json().catch(() => null);
+  if (!body || body.updatedAt !== doc.updatedAt.toISOString()) return conflict();
+  const values = correct(doc.type, doc.analysis, body.changes);
+  if (!values) return NextResponse.json({ error: "Controlla i campi modificati." }, { status: 400 });
+
+  const analysis = await rebuild(doc.type, values);
+  const updated = await prisma.document.updateMany({
+    where: { ...where, analysis: { equals: doc.analysis as Prisma.InputJsonValue } },
+    data: { analysis: analysis as object },
+  });
+  if (!updated.count) return conflict();
+  return NextResponse.json({ saved: true });
 }
 
 export async function DELETE(

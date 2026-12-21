@@ -365,7 +365,11 @@ Regole di estrazione:
 
 Lo storico multi-periodo utilizza gli stessi campi opzionali senza inventare dati: TFR, saldi ed eventi entrano nel trend solo quando sono confrontabili. Le nuove/scomparse voci servono come contesto e non vengono presentate come causalità certa.
 
-I test includono payload payroll sintetici ma realistici e anonimizzati per validare schema, categorie, motore deterministico e trend su TFR/saldi/eventi. Questi test NON dimostrano ancora l'affidabilità di estrazione di Claude su cedolini reali eterogenei: quella validazione richiede un corpus reale/anomizzato. Al 2026-08-30 non è stato fornito in questa sessione un corpus payroll reale da usare come evidenza.
+Il validatore conserva i dati parziali. Gli importi principali assenti o non numerici diventano null, i testi mancanti restano vuoti e le righe senza nome o importo vengono escluse e conteggiate in `righe_incomplete`. Tipi incompatibili e risposte prive di dati utilizzabili restano errori. Se la quadratura del netto supera la tolleranza del controllo, lo storico e i confronti escludono il cedolino. Le stime di mercato richiedono anche unità compatibili, durata non contraddittoria, consumo mensile e quota fissa nota.
+
+Nel report privato `ReviewExtraction` segnala i campi da verificare. `lib/ai/read-lines.ts` riconosce alcune righe incollate nel browser e propone valori singoli. Solo le correzioni scelte passano al PATCH autenticato di `/api/documents/[id]` sul proprio documento DONE. `lib/ai/review.ts` limita campi e formati. `analysis` contiene i valori aggiornati, i nomi dei campi modificati in `correzioni` e i controlli ricalcolati. `rawExtracted` conserva la prima estrazione validata. Il server verifica la versione vista dal client e condiziona la scrittura al JSON analysis letto, allo stato e all’assenza di cancellazione. Entrambi i refresh mercato preservano i valori corretti e verificano il JSON prima della scrittura.
+
+I test sintetici coprono validazione, errori, calcoli e correzioni. [La verifica su estratti pubblici](docs/extraction-check.md) copre la lettura testuale deterministica su cinque estratti selezionati. La precisione di Claude sui PDF e sulle immagini integrali resta da misurare separatamente.
 
 ---
 

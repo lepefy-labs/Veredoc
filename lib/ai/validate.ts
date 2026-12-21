@@ -30,8 +30,18 @@ function requireNumber(value: unknown, path: string): number {
 }
 
 function requireNullableNumber(value: unknown, path: string): number | null {
-  if (value === null) return null;
+  if (value == null) return null;
   return requireNumber(value, path);
+}
+
+// Do not guess the decimal separator in model output. A malformed scalar
+// can be reviewed without discarding the rest of the document.
+function reading(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) < 1e10 ? value : null;
+}
+
+function heading(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 function requireNullableString(value: unknown, path: string): string | null {
@@ -46,7 +56,7 @@ function requireArray(value: unknown, path: string): unknown[] {
 }
 
 function nullableSection(value: unknown, path: string): Record<string, unknown> {
-  return value === null ? {} : requireRecord(value, path);
+  return value == null ? {} : requireRecord(value, path);
 }
 
 export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilevato: "luce" | "gas" | "internet" } {
@@ -59,23 +69,23 @@ export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilev
   const tipo = requireString(root.tipo, "tipo");
   if (!BILL_TYPES.has(tipo)) throw new Error("Output AI non valido: tipo bolletta non supportato.");
 
-  const consumiRaw = root.consumi;
-  let consumi: BollettaRaw["consumi"] = null;
-  if (consumiRaw !== null) {
-    const c = requireRecord(consumiRaw, "consumi");
-    consumi = {
-      valore: requireNumber(c.valore, "consumi.valore"),
-      unita: requireString(c.unita, "consumi.unita"),
-      mensile_stimato: requireNullableNumber(c.mensile_stimato, "consumi.mensile_stimato"),
-    };
+  if ((tipo === "telefonia" ? "internet" : tipo) !== detected) {
+    throw new Error("Output AI non valido: tipo di fornitura incoerente.");
   }
+  const c = nullableSection(root.consumi, "consumi");
+  const amount = reading(c.valore);
+  const unit = heading(c.unita);
+  const consumi = amount == null || !unit ? null : {
+    valore: amount, unita: unit, mensile_stimato: reading(c.mensile_stimato),
+  };
 
-  const materia = requireRecord(root.materia_energia, "materia_energia");
+  const materia = nullableSection(root.materia_energia, "materia_energia");
   const rete = nullableSection(root.rete_e_oneri, "rete_e_oneri");
   const imposte = nullableSection(root.imposte, "imposte");
   const altro = nullableSection(root.altro, "altro");
 
-  const voci = requireArray(root.voci_dettaglio, "voci_dettaglio").map((item, index) => {
+  const rows = requireArray(root.voci_dettaglio ?? [], "voci_dettaglio");
+  const voci = rows.filter((item) => isRecord(item) && heading(item.nome) && reading(item.importo) != null).map((item, index) => {
     const voce = requireRecord(item, `voci_dettaglio[${index}]`);
     const categoria = voce.categoria;
     if (categoria !== undefined && !["materia_energia", "rete_oneri", "imposte", "altro"].includes(String(categoria))) {
@@ -85,53 +95,53 @@ export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilev
       nome: requireString(voce.nome, `voci_dettaglio[${index}].nome`),
       importo: requireNumber(voce.importo, `voci_dettaglio[${index}].importo`),
       categoria: categoria as "materia_energia" | "rete_oneri" | "imposte" | "altro" | undefined,
-      spiegazione: requireString(voce.spiegazione, `voci_dettaglio[${index}].spiegazione`),
+      spiegazione: heading(voce.spiegazione),
     };
   });
+
+  if (reading(root.importo_totale) == null && !consumi && !voci.length &&
+      reading(materia.totale_eur) == null && !(heading(root.fornitore) && heading(root.periodo))) {
+    throw new Error("Output AI non valido: bolletta senza dati leggibili.");
+  }
 
   return {
     tipo_rilevato: detected as "luce" | "gas" | "internet",
     tipo: tipo as BollettaRaw["tipo"],
-    fornitore: requireString(root.fornitore, "fornitore"),
-    offerta_nome: root.offerta_nome == null ? undefined : requireString(root.offerta_nome, "offerta_nome"),
-    periodo: requireString(root.periodo, "periodo"),
-    periodo_giorni: requireNullableNumber(root.periodo_giorni, "periodo_giorni"),
-    scadenza: root.scadenza === undefined ? undefined : requireNullableString(root.scadenza, "scadenza"),
+    fornitore: heading(root.fornitore),
+    offerta_nome: heading(root.offerta_nome) || undefined,
+    periodo: heading(root.periodo),
+    periodo_giorni: reading(root.periodo_giorni),
+    scadenza: heading(root.scadenza) || null,
     potenza_impegnata_kw:
       root.potenza_impegnata_kw === undefined
         ? undefined
-        : requireNullableNumber(root.potenza_impegnata_kw, "potenza_impegnata_kw"),
+        : reading(root.potenza_impegnata_kw),
     consumi,
     materia_energia: {
-      quota_variabile_eur: requireNullableNumber(materia.quota_variabile_eur, "materia_energia.quota_variabile_eur"),
-      quota_variabile_prezzo_kwh: requireNullableNumber(
-        materia.quota_variabile_prezzo_kwh,
-        "materia_energia.quota_variabile_prezzo_kwh"
-      ),
-      quota_fissa_eur: requireNullableNumber(materia.quota_fissa_eur, "materia_energia.quota_fissa_eur"),
-      quota_fissa_mensile_eur: requireNullableNumber(
-        materia.quota_fissa_mensile_eur,
-        "materia_energia.quota_fissa_mensile_eur"
-      ),
-      totale_eur: requireNullableNumber(materia.totale_eur, "materia_energia.totale_eur"),
+      quota_variabile_eur: reading(materia.quota_variabile_eur),
+      quota_variabile_prezzo_kwh: reading(materia.quota_variabile_prezzo_kwh),
+      quota_fissa_eur: reading(materia.quota_fissa_eur),
+      quota_fissa_mensile_eur: reading(materia.quota_fissa_mensile_eur),
+      totale_eur: reading(materia.totale_eur),
     },
     rete_e_oneri: {
-      trasporto_rete_eur: requireNullableNumber(rete.trasporto_rete_eur ?? null, "rete_e_oneri.trasporto_rete_eur"),
-      oneri_sistema_eur: requireNullableNumber(rete.oneri_sistema_eur ?? null, "rete_e_oneri.oneri_sistema_eur"),
-      quota_potenza_eur: requireNullableNumber(rete.quota_potenza_eur ?? null, "rete_e_oneri.quota_potenza_eur"),
-      totale_eur: requireNullableNumber(rete.totale_eur ?? null, "rete_e_oneri.totale_eur"),
+      trasporto_rete_eur: reading(rete.trasporto_rete_eur),
+      oneri_sistema_eur: reading(rete.oneri_sistema_eur),
+      quota_potenza_eur: reading(rete.quota_potenza_eur),
+      totale_eur: reading(rete.totale_eur),
     },
     imposte: {
-      accise_eur: requireNullableNumber(imposte.accise_eur ?? null, "imposte.accise_eur"),
-      iva_eur: requireNullableNumber(imposte.iva_eur ?? null, "imposte.iva_eur"),
-      totale_eur: requireNullableNumber(imposte.totale_eur ?? null, "imposte.totale_eur"),
+      accise_eur: reading(imposte.accise_eur),
+      iva_eur: reading(imposte.iva_eur),
+      totale_eur: reading(imposte.totale_eur),
     },
     altro: {
-      canone_rai_eur: requireNullableNumber(altro.canone_rai_eur ?? null, "altro.canone_rai_eur"),
-      altri_eur: requireNullableNumber(altro.altri_eur ?? null, "altro.altri_eur"),
+      canone_rai_eur: reading(altro.canone_rai_eur),
+      altri_eur: reading(altro.altri_eur),
     },
-    importo_totale: requireNumber(root.importo_totale, "importo_totale"),
+    importo_totale: reading(root.importo_totale),
     voci_dettaglio: voci,
+    righe_incomplete: rows.length - voci.length,
   };
 }
 
@@ -177,7 +187,8 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
     throw new Error("Output AI non valido: tipo_rilevato non è una busta paga supportata.");
   }
 
-  const voci = requireArray(root.voci, "voci").map((item, index) => {
+  const rows = requireArray(root.voci ?? [], "voci");
+  const voci = rows.filter((item) => isRecord(item) && heading(item.nome) && reading(item.importo) != null).map((item, index) => {
     const voce = requireRecord(item, `voci[${index}]`);
     const tipo = voce.tipo;
     if (tipo !== "competenza" && tipo !== "trattenuta") {
@@ -187,29 +198,34 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
       nome: requireString(voce.nome, `voci[${index}].nome`),
       importo: requireNumber(voce.importo, `voci[${index}].importo`),
       tipo: tipo as "competenza" | "trattenuta",
-      spiegazione: requireString(voce.spiegazione, `voci[${index}].spiegazione`),
+      spiegazione: heading(voce.spiegazione),
     };
   });
 
+  if (!voci.length && [root.stipendio_netto, root.stipendio_lordo, root.competenze_totali,
+      root.trattenute_totali, root.contributi_inps, root.irpef].every((v) => reading(v) == null)) {
+    throw new Error("Output AI non valido: cedolino senza importi leggibili.");
+  }
   return {
     tipo_rilevato: "busta_paga",
-    datore_lavoro: requireString(root.datore_lavoro, "datore_lavoro"),
-    competenza: requireString(root.competenza, "competenza"),
-    stipendio_lordo: requireNumber(root.stipendio_lordo, "stipendio_lordo"),
-    stipendio_netto: requireNumber(root.stipendio_netto, "stipendio_netto"),
+    datore_lavoro: heading(root.datore_lavoro),
+    competenza: heading(root.competenza),
+    stipendio_lordo: reading(root.stipendio_lordo),
+    stipendio_netto: reading(root.stipendio_netto),
     voci,
-    contributi_inps: requireNumber(root.contributi_inps, "contributi_inps"),
-    irpef: requireNumber(root.irpef, "irpef"),
-    tfr_maturato: requireNullableNumber(root.tfr_maturato, "tfr_maturato"),
-    tfr_progressivo: requireNullableNumber(root.tfr_progressivo ?? null, "tfr_progressivo"),
+    righe_incomplete: rows.length - voci.length,
+    contributi_inps: reading(root.contributi_inps),
+    irpef: reading(root.irpef),
+    tfr_maturato: reading(root.tfr_maturato),
+    tfr_progressivo: reading(root.tfr_progressivo),
     saldi_assenze: validatePayrollBalances(root.saldi_assenze),
     eventi_periodo: validatePayrollEvents(root.eventi_periodo),
-    competenze_totali: requireNullableNumber(root.competenze_totali ?? null, "competenze_totali"),
-    trattenute_totali: requireNullableNumber(root.trattenute_totali ?? null, "trattenute_totali"),
-    imponibile_previdenziale: requireNullableNumber(root.imponibile_previdenziale ?? null, "imponibile_previdenziale"),
-    imponibile_fiscale: requireNullableNumber(root.imponibile_fiscale ?? null, "imponibile_fiscale"),
-    irpef_lorda: requireNullableNumber(root.irpef_lorda ?? null, "irpef_lorda"),
-    detrazioni: requireNullableNumber(root.detrazioni ?? null, "detrazioni"),
-    addizionali: requireNullableNumber(root.addizionali ?? null, "addizionali"),
+    competenze_totali: reading(root.competenze_totali),
+    trattenute_totali: reading(root.trattenute_totali),
+    imponibile_previdenziale: reading(root.imponibile_previdenziale),
+    imponibile_fiscale: reading(root.imponibile_fiscale),
+    irpef_lorda: reading(root.irpef_lorda),
+    detrazioni: reading(root.detrazioni),
+    addizionali: reading(root.addizionali),
   };
 }

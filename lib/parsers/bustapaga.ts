@@ -1,12 +1,13 @@
 import type { BustaPagaData, PayrollCheck, PayrollVerification } from "../../types/bustapaga.ts";
 
-export function calcolaAliquotaEffettiva(busta: BustaPagaData): number {
-  if (busta.stipendio_lordo === 0) return 0;
+export function calcolaAliquotaEffettiva(busta: BustaPagaData): number | null {
+  if (!busta.stipendio_lordo || busta.irpef == null || busta.contributi_inps == null) return null;
   const totale_trattenute = busta.irpef + busta.contributi_inps;
   return Math.round((totale_trattenute / busta.stipendio_lordo) * 1000) / 10;
 }
 
-export function calcolaRateoTfr(busta: BustaPagaData): number {
+export function calcolaRateoTfr(busta: BustaPagaData): number | null {
+  if (busta.stipendio_lordo == null) return busta.tfr_maturato ?? null;
   return busta.tfr_maturato ?? Math.round((busta.stipendio_lordo / 13.5) * 100) / 100;
 }
 
@@ -76,7 +77,7 @@ export function verificaBustaPaga(busta: BustaPagaData): PayrollVerification {
   const checks: PayrollCheck[] = [];
   let scostamentoQuadratura: number | null = null;
 
-  if (busta.competenze_totali != null && busta.trattenute_totali != null) {
+  if (busta.stipendio_netto != null && busta.competenze_totali != null && busta.trattenute_totali != null) {
     const nettoAtteso = busta.competenze_totali - busta.trattenute_totali;
     scostamentoQuadratura = Math.round((busta.stipendio_netto - nettoAtteso) * 100) / 100;
     const tolleranza = Math.max(2, Math.abs(busta.stipendio_netto) * 0.01);
@@ -101,11 +102,11 @@ export function verificaBustaPaga(busta: BustaPagaData): PayrollVerification {
       id: "quadratura-netto",
       level: "info",
       title: "Quadratura del netto non disponibile",
-      summary: "Nel documento non sono stati trovati sia il totale competenze sia il totale trattenute.",
+      summary: "Per il controllo servono netto, totale competenze e totale trattenute.",
     });
   }
 
-  const aliquotaContributiva = busta.imponibile_previdenziale != null
+  const aliquotaContributiva = busta.contributi_inps != null && busta.imponibile_previdenziale != null
     ? pct(busta.contributi_inps, busta.imponibile_previdenziale)
     : null;
 
@@ -127,8 +128,8 @@ export function verificaBustaPaga(busta: BustaPagaData): PayrollVerification {
     }
   }
 
-  const incidenzaIrpef = busta.imponibile_fiscale != null ? pct(busta.irpef, busta.imponibile_fiscale) : null;
-  if (incidenzaIrpef != null) {
+  const incidenzaIrpef = busta.irpef != null && busta.imponibile_fiscale != null ? pct(busta.irpef, busta.imponibile_fiscale) : null;
+  if (incidenzaIrpef != null && busta.irpef != null) {
     if (busta.irpef < 0 || busta.irpef > (busta.imponibile_fiscale ?? 0)) {
       checks.push({
         id: "irpef",
@@ -146,7 +147,8 @@ export function verificaBustaPaga(busta: BustaPagaData): PayrollVerification {
     }
   }
 
-  const rapportoNettoLordo = pct(busta.stipendio_netto, busta.stipendio_lordo);
+  const rapportoNettoLordo = busta.stipendio_netto == null || busta.stipendio_lordo == null
+    ? null : pct(busta.stipendio_netto, busta.stipendio_lordo);
   if (rapportoNettoLordo != null) {
     checks.push({
       id: "netto-lordo",
@@ -156,7 +158,8 @@ export function verificaBustaPaga(busta: BustaPagaData): PayrollVerification {
     });
   }
 
-  if (busta.stipendio_lordo < 0 || busta.stipendio_netto < 0 || busta.contributi_inps < 0 || busta.irpef < 0) {
+  const primary = [busta.stipendio_lordo, busta.stipendio_netto, busta.contributi_inps, busta.irpef];
+  if (primary.some((v) => v != null && v < 0)) {
     checks.push({
       id: "valori-negativi",
       level: "warning",
@@ -189,7 +192,7 @@ export function verificaBustaPaga(busta: BustaPagaData): PayrollVerification {
     };
   }
 
-  if (positives > 0) {
+  if (positives > 0 && primary.every((v) => v != null)) {
     return {
       verdict: "coerente",
       title: "Nessuna anomalia evidente",

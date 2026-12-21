@@ -55,7 +55,7 @@ function moneyValue(value: number | null): string {
 }
 
 export default function BustaPagaReport({ data, ...history }: BustaPagaReportProps) {
-  const aliquota = data.stipendio_lordo > 0 && data.contributi_inps != null && data.irpef != null ? calcolaAliquotaEffettiva(data) : null;
+  const aliquota = data.stipendio_lordo != null && data.stipendio_lordo > 0 && data.contributi_inps != null && data.irpef != null ? calcolaAliquotaEffettiva(data) : null;
   const verifica = data.verifica;
   const warnings = verifica?.checks.filter((check) => check.level === "warning") ?? [];
   const otherChecks = verifica?.checks.filter((check) => check.level !== "warning") ?? [];
@@ -69,7 +69,7 @@ export default function BustaPagaReport({ data, ...history }: BustaPagaReportPro
         <div className="bg-brand-dark p-5 text-white sm:p-6">
           <h2 className="font-semibold">Netto in busta · {data.competenza || "Periodo da verificare"}</h2>
           <p className="mt-2 text-4xl font-bold tabular-nums">{moneyValue(data.stipendio_netto)}</p>
-          <p className="mt-3 text-sm">Lordo {moneyValue(data.stipendio_lordo)} · {data.datore_lavoro}</p>
+          <p className="mt-3 text-sm">Lordo {moneyValue(data.stipendio_lordo)} · {data.datore_lavoro || "Datore da verificare"}</p>
         </div>
         <PeriodComparison {...history} payroll />
         <div className="space-y-3 p-5 text-sm leading-6 text-ink sm:p-6">

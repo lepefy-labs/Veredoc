@@ -1,3 +1,4 @@
+import { conflictingDays } from "../ai/review.ts";
 import { gapBetween } from "./period.ts";
 import { normalized, numeric, record, type Entry, type Fields, type Missing } from "./series.ts";
 
@@ -139,7 +140,9 @@ function usage(a: Fields, b: Fields, service: string, notes: string[]) {
     rows.push({ label, before: fmt(x), current: fmt(y), change: signed(delta, fmt) });
   }
   const daysA = numeric(a.periodo_giorni), daysB = numeric(b.periodo_giorni);
-  const days = daysA != null && daysB != null && daysA > 0 && daysB > 0;
+  const invalidDays = conflictingDays(a.periodo, daysA) || conflictingDays(b.periodo, daysB);
+  if (invalidDays) notes.push("Durata da verificare. Medie giornaliere e proiezioni sospese.");
+  const days = !invalidDays && daysA != null && daysB != null && daysA > 0 && daysB > 0;
   if (days) {
     measure("Giorni fatturati", daysA, daysB, "gg");
     if (daysA !== daysB) {
@@ -156,6 +159,10 @@ function usage(a: Fields, b: Fields, service: string, notes: string[]) {
   const x = numeric(from.valore), y = numeric(to.valore);
   const px = numeric(record(a.materia_energia).quota_variabile_prezzo_kwh);
   const py = numeric(record(b.materia_energia).quota_variabile_prezzo_kwh);
+  if ((x != null && x < 0) || (y != null && y < 0) || (px != null && px < 0) || (py != null && py < 0)) {
+    notes.push("Quantità o prezzo negativi. Verifica eventuali rettifiche prima di confrontare i consumi.");
+    return rows;
+  }
   if (x != null && y != null) {
     measure("Consumi", x, y, unit, 3);
     if (days) measure("Consumo medio al giorno", x / daysA, y / daysB, unit, 3);
@@ -165,10 +172,10 @@ function usage(a: Fields, b: Fields, service: string, notes: string[]) {
       notes.push(daily === 0 ? "Il consumo giornaliero è invariato." :
         "Il consumo medio giornaliero è " + (daily > 0 ? "aumentato" : "diminuito") + " di " + number(Math.abs(daily), 3) + " " + unit + ".");
     }
-    if (!days) notes.push("Durata non disponibile per entrambi i periodi. I consumi totali potrebbero coprire un numero diverso di giorni.");
+    if (!invalidDays && !days) notes.push("Durata non disponibile per entrambi i periodi. I consumi totali potrebbero coprire un numero diverso di giorni.");
   }
   const estimatedA = numeric(from.mensile_stimato), estimatedB = numeric(to.mensile_stimato);
-  if (!days && estimatedA != null && estimatedB != null) {
+  if (!invalidDays && !days && estimatedA != null && estimatedB != null) {
     measure("Consumi stimati su 30 giorni", estimatedA, estimatedB, unit, 3);
     if (estimatedA !== estimatedB) notes.push(`A parità di 30 giorni risultano consumi ${estimatedB > estimatedA ? "più alti" : "più bassi"} di ${number(Math.abs(estimatedB - estimatedA), 3)} ${unit} (stima).`);
   }

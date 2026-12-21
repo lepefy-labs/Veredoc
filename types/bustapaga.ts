@@ -60,11 +60,12 @@ export interface PayrollVerification {
 export interface BustaPagaData {
   datore_lavoro: string;
   competenza: string;
-  stipendio_lordo: number;
-  stipendio_netto: number;
+  stipendio_lordo: number | null;
+  stipendio_netto: number | null;
+  righe_incomplete?: number;
   voci: VoceBustaPaga[];
-  contributi_inps: number;
-  irpef: number;
+  contributi_inps: number | null;
+  irpef: number | null;
   tfr_maturato: number | null;
   tfr_progressivo?: number | null;
   saldi_assenze?: PayrollBalance[];

@@ -65,10 +65,10 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
   const unitaLabel = unitaConsumi === 'SMC' ? '€/Smc' : '€/kWh';
 
   const materiaEur = data.materia_energia?.totale_eur ?? 0;
-  const totale = data.importo_totale ?? 0;
+  const totale = data.importo_totale;
   const canoRai = data.altro?.canone_rai_eur ?? 0;
-  const baseConfronto = totale - canoRai;
-  const quotaMateria = baseConfronto > 0 ? Math.round((materiaEur / baseConfronto) * 100) : null;
+  const baseConfronto = totale == null ? null : totale - canoRai;
+  const quotaMateria = baseConfronto != null && baseConfronto > 0 ? Math.round((materiaEur / baseConfronto) * 100) : null;
 
   const haBreakdown = isEnergy && (materiaEur > 0 || (data.rete_e_oneri?.totale_eur ?? 0) > 0);
 
@@ -78,18 +78,18 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
 
       <Card>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat label="Fornitore" value={data.fornitore} />
-          <Stat label="Periodo" value={data.periodo} />
+          <Stat label="Fornitore" value={data.fornitore || "Da verificare"} />
+          <Stat label="Periodo" value={data.periodo || "Da verificare"} />
           <Stat label="Importo totale" value={fmt(data.importo_totale)} mono />
           {data.scadenza && <Stat label="Scadenza" value={data.scadenza} />}
           {data.consumi && (
             <Stat label="Consumi" value={`${data.consumi.valore} ${data.consumi.unita}`} mono />
           )}
-          {data.consumi?.mensile_stimato && (
+          {data.consumi?.mensile_stimato != null && (
             <Stat label="Consumi/mese (stimati)" value={`${data.consumi.mensile_stimato} ${data.consumi.unita}`} mono />
           )}
           {data.offerta_nome && <Stat label="Offerta" value={data.offerta_nome} />}
-          {data.potenza_impegnata_kw && (
+          {data.potenza_impegnata_kw != null && (
             <Stat label="Potenza impegnata" value={`${data.potenza_impegnata_kw} kW`} mono />
           )}
         </div>
@@ -129,26 +129,17 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
             </div>
           )}
 
-          {(data.rete_e_oneri?.totale_eur ?? 0) + (data.imposte?.totale_eur ?? 0) > 0 && (
-            <div className="mb-3">
-              <div className="flex justify-between items-baseline">
-                <span className="text-sm font-semibold text-muted">Rete, oneri e imposte</span>
-                <span className="font-mono text-sm font-semibold text-muted">
-                  {fmt((data.rete_e_oneri?.totale_eur ?? 0) + (data.imposte?.totale_eur ?? 0))}
-                </span>
-              </div>
-              <p className="text-xs text-faint pl-4 mt-0.5">rete, oneri, potenza, accise, IVA</p>
+          {([
+            ["Rete e oneri", data.rete_e_oneri?.totale_eur],
+            ["Imposte", data.imposte?.totale_eur],
+            ["Canone TV", data.altro?.canone_rai_eur],
+            ["Altre voci", data.altro?.altri_eur],
+          ] as const).map(([label, amount]) => amount != null && (
+            <div key={label} className="mb-3 flex justify-between gap-3 text-sm text-muted">
+              <span className="font-semibold">{label}</span>
+              <span className="font-mono">{fmt(amount)}</span>
             </div>
-          )}
-
-          {(canoRai > 0 || data.altro?.altri_eur) ? (
-            <div className="mb-3">
-              <div className="flex justify-between items-baseline">
-                <span className="text-sm font-semibold text-muted">Altre voci</span>
-                <span className="font-mono text-sm font-semibold text-muted">{fmt(canoRai + (data.altro?.altri_eur ?? 0))}</span>
-              </div>
-            </div>
-          ) : null}
+          ))}
 
           {materiaEur > 0 && quotaMateria !== null && quotaMateria <= 100 && (
             <div className="mt-4 pt-3 border-t border-line">

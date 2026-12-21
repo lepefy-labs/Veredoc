@@ -42,7 +42,8 @@ export interface BollettaRaw {
     canone_rai_eur: number | null;
     altri_eur: number | null;
   };
-  importo_totale: number;
+  importo_totale: number | null;
+  righe_incomplete?: number;
   voci_dettaglio: VoceDettaglio[];
 }
 

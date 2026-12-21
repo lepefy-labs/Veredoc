@@ -15,14 +15,17 @@ TIPI SUPPORTATI:
 
 NON usare il nome del file o un hint esterno per decidere il tipo: riconoscilo dal contenuto reale.
 Restituisci SOLO JSON, senza testo prima o dopo.
+Se il dato è assente, oscurato o incerto usa null. Zero solo se esplicito. Non ricostruire importi per far tornare i conti.
+Usa numeri JSON (1.234,56 diventa 1234.56). Non includere nomi del cliente o dipendente, recapiti, codici identificativi o dati bancari.
+Riporta nelle liste soltanto righe complete, senza duplicare riepiloghi e dettagli.
 
 SE È UNA BOLLETTA restituisci:
 {
   "tipo_rilevato": "luce" | "gas" | "internet",
   "tipo": "luce" | "gas" | "internet" | "telefonia",
-  "fornitore": string,
+  "fornitore": string | null,
   "offerta_nome": string | null,
-  "periodo": string,
+  "periodo": string | null,
   "periodo_giorni": number | null,
   "scadenza": string | null,
   "potenza_impegnata_kw": number | null,
@@ -49,11 +52,13 @@ SE È UNA BOLLETTA restituisci:
     "canone_rai_eur": number | null,
     "altri_eur": number | null
   } | null,
-  "importo_totale": number,
+  "importo_totale": number | null,
   "voci_dettaglio": [{ "nome": string, "importo": number, "categoria": "materia_energia"|"rete_oneri"|"imposte"|"altro", "spiegazione": string }]
 }
 
 Regole bolletta:
+- Per importo_totale cerca il totale da pagare, inclusi canone e ricalcoli. Distinguilo dal subtotale della fornitura e dai pagamenti precedenti.
+- Usa il consumo fatturato nel periodo, mai l'annuo o la lettura del contatore. Per la scadenza usa AAAA-MM-GG.
 - periodo indica la fornitura fatturata. Usa "GG/MM/AAAA - GG/MM/AAAA" con entrambi gli estremi se presenti, altrimenti "MM/AAAA" per un mese esplicito. Non usare la data di emissione o scadenza. Conserva la dicitura originale se il periodo è incerto.
 - materia_energia è la parte negoziabile col fornitore.
 - rete_e_oneri e imposte sono componenti regolate/non negoziabili.
@@ -66,16 +71,16 @@ Regole bolletta:
 SE È UNA BUSTA PAGA restituisci:
 {
   "tipo_rilevato": "busta_paga",
-  "datore_lavoro": string,
-  "competenza": string,
-  "stipendio_lordo": number,
-  "stipendio_netto": number,
+  "datore_lavoro": string | null,
+  "competenza": string | null,
+  "stipendio_lordo": number | null,
+  "stipendio_netto": number | null,
   "competenze_totali": number | null,
   "trattenute_totali": number | null,
   "imponibile_previdenziale": number | null,
   "imponibile_fiscale": number | null,
-  "contributi_inps": number,
-  "irpef": number,
+  "contributi_inps": number | null,
+  "irpef": number | null,
   "irpef_lorda": number | null,
   "detrazioni": number | null,
   "addizionali": number | null,
@@ -101,6 +106,7 @@ SE È UNA BUSTA PAGA restituisci:
 Regole busta paga:
 - estrai i totali esattamente come stampati sul cedolino; non ricostruire importi mancanti per supposizione.
 - competenza indica il mese retributivo, in formato "MM/AAAA" quando è esplicito. Per mensilità aggiuntive, arretrati separati o periodi incerti conserva la dicitura completa. Non usare la data del pagamento.
+- stipendio_netto è il netto da pagare del periodo. Escludi quinto cedibile e progressivi. Distingui le colonne trattenute e competenze dalle singole voci.
 - stipendio_lordo è il lordo/competenze lorde del periodo indicato dal cedolino.
 - contributi_inps è la quota a carico del lavoratore quando distinguibile.
 - irpef è l'IRPEF effettivamente trattenuta nel periodo, al netto delle detrazioni quando il cedolino la espone così.

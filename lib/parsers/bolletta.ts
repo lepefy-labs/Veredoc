@@ -1,3 +1,4 @@
+import { conflictingDays } from "@/lib/ai/review";
 import { prisma } from "@/lib/prisma";
 import { BollettaRaw, BollettaAnalysis, ConfrontoMercato, OffertaMercato } from "@/types/bolletta";
 import { isOfferCurrentlyValid, validOfferWhere } from "@/lib/parsers/market-offers";
@@ -68,17 +69,16 @@ export async function arricchisciConFrontoMercato(
   const categoria = rawExtracted.tipo;
   const kwh_mese = rawExtracted.consumi?.mensile_stimato ?? null;
   const prezzo_kwh_pagato = rawExtracted.materia_energia?.quota_variabile_prezzo_kwh ?? null;
-  const quota_fissa_mensile_pagata = rawExtracted.materia_energia?.quota_fissa_mensile_eur ?? 0;
-
-  const costo_materia_mensile_pagato =
-    prezzo_kwh_pagato !== null && kwh_mese !== null
-      ? (prezzo_kwh_pagato * kwh_mese) + quota_fissa_mensile_pagata
-      : null;
-
-  // Se non abbiamo il prezzo al kWh non possiamo fare confronto sensato
-  if (prezzo_kwh_pagato === null) {
+  const quota_fissa_mensile_pagata = rawExtracted.materia_energia?.quota_fissa_mensile_eur;
+  const unit = categoria === "luce" ? "kwh" : categoria === "gas" ? "smc" : null;
+  if (!unit || !rawExtracted.consumi || rawExtracted.consumi.unita?.toLowerCase() !== unit || rawExtracted.consumi.valore < 0 ||
+      conflictingDays(rawExtracted.periodo, rawExtracted.periodo_giorni) ||
+      quota_fissa_mensile_pagata == null || prezzo_kwh_pagato == null || prezzo_kwh_pagato < 0 ||
+      kwh_mese == null || kwh_mese < 0) {
     return { ...rawExtracted, confronto_mercato: null };
   }
+
+  const costo_materia_mensile_pagato = prezzo_kwh_pagato * kwh_mese + quota_fissa_mensile_pagata;
 
   const { offerte: tariffe, aggiornatoAl } = await getOfferteBilanciate(categoria, 20);
 
@@ -164,7 +164,7 @@ export async function arricchisciConFrontoMercato(
       : null;
 
   const percentuale_sopra_media =
-    costo_materia_mensile_pagato !== null && media_mercato_mensile !== null
+    costo_materia_mensile_pagato !== null && media_mercato_mensile !== null && media_mercato_mensile > 0
       ? Math.round(((costo_materia_mensile_pagato - media_mercato_mensile) / media_mercato_mensile) * 100)
       : null;
 

@@ -1,3 +1,4 @@
+import { inconsistentNet } from "../ai/review.ts";
 // Riepilogo dei documenti per la dashboard: al browser arrivano solo i campi mostrati
 // nella lista (niente analisi completa, dati estratti o testo anonimizzato).
 
@@ -50,7 +51,7 @@ export function summarizeDocument(document: {
     fileName: document.fileName,
     status: document.status,
     createdAt: document.createdAt.toISOString(),
-    amount: analysis ? finiteNumber(analysis.importo_totale ?? analysis.stipendio_netto) : null,
+    amount: analysis && !inconsistentNet(analysis) ? finiteNumber(analysis.importo_totale ?? analysis.stipendio_netto) : null,
     period: analysis ? shortText(document.type === "BUSTA_PAGA" ? analysis.competenza : analysis.periodo) : null,
     counterparty: analysis ? shortText(analysis.fornitore ?? analysis.datore_lavoro) : null,
   };

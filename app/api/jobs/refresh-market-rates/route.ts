@@ -8,8 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { arricchisciConFrontoMercato } from "@/lib/parsers/bolletta";
 import { elapsedMs, logOperationalEvent } from "@/lib/observability/operations";
 import { isJobRequestAuthorized } from "@/lib/security/access";
-import { AnalysisStatus, DocumentType } from "@prisma/client";
-import type { BollettaRaw } from "@/types/bolletta";
+import { AnalysisStatus, DocumentType, Prisma } from "@prisma/client";
+import { effectiveBill } from "@/lib/parsers/rebuild";
 
 export async function POST(req: NextRequest) {
   if (!isJobRequestAuthorized(req.headers.get("authorization"))) {
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
       type: { in: [DocumentType.BOLLETTA_LUCE, DocumentType.BOLLETTA_GAS, DocumentType.BOLLETTA_INTERNET] },
       deletedAt: null,
     },
-    select: { id: true, rawExtracted: true },
+    select: { id: true, rawExtracted: true, analysis: true },
   });
 
   let updated = 0;
@@ -36,13 +36,14 @@ export async function POST(req: NextRequest) {
       continue;
     }
     try {
-      const rawExtracted = doc.rawExtracted as unknown as BollettaRaw;
+      const rawExtracted = effectiveBill(doc.rawExtracted, doc.analysis);
       const analysis = await arricchisciConFrontoMercato(rawExtracted);
-      await prisma.document.update({
-        where: { id: doc.id },
+      const saved = await prisma.document.updateMany({
+        where: { id: doc.id, status: AnalysisStatus.DONE, deletedAt: null,
+          analysis: { equals: doc.analysis === null ? Prisma.DbNull : doc.analysis as Prisma.InputJsonValue } },
         data: { analysis: analysis as object },
       });
-      updated++;
+      updated += saved.count;
     } catch (err) {
       errors.push(`${doc.id}: ${err instanceof Error ? err.message : "Errore"}`);
     }

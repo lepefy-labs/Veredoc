@@ -1,3 +1,4 @@
+import { inconsistentNet, validParty } from "../ai/review.ts";
 import { parsePeriod, type Period } from "./period.ts";
 
 export const INSIGHT_DOCUMENT_LIMIT = 4;
@@ -29,7 +30,7 @@ export interface Entry {
   amount: number;
   key: string;
 }
-export type Missing = "date" | "party" | "amount" | "none" | "overlap" | "unavailable";
+export type Missing = "date" | "party" | "amount" | "conflict" | "none" | "overlap" | "unavailable";
 
 export function identify(doc: HistoryDocument): Entry | Missing {
   if (doc.status !== "DONE" || doc.deletedAt) return "unavailable";
@@ -45,7 +46,8 @@ export function identify(doc: HistoryDocument): Entry | Missing {
   if (!period) return "date";
   const name = payroll ? data.datore_lavoro : data.fornitore;
   const party = normalized(name);
-  if (typeof name !== "string" || !/[a-z0-9à-ü]/i.test(party) || /^(n[./ ]?a\.?|n[./ ]?d\.?|non (disponibile|indicato|leggibile|rilevato)|sconosciuto|omissis|oscurato|unknown|null)$/.test(party)) return "party";
+  if (typeof name !== "string" || !validParty(party)) return "party";
+  if (payroll && inconsistentNet(data)) return "conflict";
   const amount = numeric(payroll ? data.stipendio_netto : data.importo_totale);
   if (amount === null || !Number.isSafeInteger(Math.round(amount * 100))) return "amount";
   return { doc, period, service, amount, party: name.trim(), key: JSON.stringify([doc.profileId, doc.type, service, party]) };

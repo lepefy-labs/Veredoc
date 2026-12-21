@@ -161,3 +161,47 @@ test("@mobile il report usa periodi reali, segue il profilo e non espone l’ana
   await expect(panel.getByRole("status")).toContainText("Netto 60,00 € in meno");
   await expect(panel.getByRole("status")).toContainText("Trattenute totali +60,00 €");
 });
+test("@mobile correzioni dell’utente, conflitti, ricalcolo e aggiornamento offerte", async ({ page }) => {
+  const email = uniqueEmail("review");
+  await register(page, email);
+  const account = await prisma.user.findUniqueOrThrow({ where: { email }, include: { profiles: true } });
+  const owner = { userId: account.id, profileId: account.profiles[0].id };
+  const raw = { tipo: "luce", fornitore: "Energia", periodo: "04/2026", importo_totale: null,
+    materia_energia: { totale_eur: 20 }, voci_dettaglio: [] };
+  const doc = await prisma.document.create({ data: {
+    ...owner, status: "DONE", type: "BOLLETTA_LUCE", fileName: "luce.pdf", analysis: raw, rawExtracted: raw,
+  } });
+  const endpoint = "/api/documents/" + doc.id;
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const stale = (await (await page.request.get(endpoint)).json()).updatedAt;
+  await page.goto("/analyze?id=" + doc.id);
+  const review = page.getByRole("region", { name: "Controllo dei dati" });
+  await review.getByRole("button", { name: "Controlla e correggi i dati" }).click();
+  await review.getByText("Leggi alcune righe dal PDF").click();
+  await review.getByLabel("Righe del documento").fill("Totale da pagare 86,20 €");
+  await review.getByRole("button", { name: /Usa · Totale da pagare/ }).click();
+  await review.getByRole("button", { name: "Salva e aggiorna il report" }).click();
+  await expect(review).toContainText("Dati modificati da te");
+  expect((await page.request.patch(endpoint, { data: { updatedAt: stale, changes: { importo_totale: "10" } } })).status()).toBe(409);
+  expect((await page.request.post(endpoint + "/refresh-market")).ok()).toBe(true);
+  const saved = await (await page.request.get(endpoint)).json();
+  expect(saved.analysis.importo_totale).toBe(86.2);
+  expect(saved.rawExtracted.importo_totale).toBeNull();
+  expect(saved.analysis.confronto_mercato).toBeNull();
+  expect((await page.request.patch(endpoint, { data: { updatedAt: saved.updatedAt, changes: { userId: "x" } } })).status()).toBe(400);
+
+  const pay = { datore_lavoro: "Ditta", competenza: "04/2026", stipendio_netto: 1700, stipendio_lordo: 2000,
+    competenze_totali: 2000, trattenute_totali: 500, contributi_inps: 180, irpef: 320, voci: [] };
+  const payroll = await prisma.document.create({ data: {
+    ...owner, status: "DONE", type: "BUSTA_PAGA", fileName: "paga.pdf", analysis: pay, rawExtracted: pay,
+  } });
+  const path = "/api/documents/" + payroll.id;
+  const before = await (await page.request.get(path)).json();
+  expect(before.comparison.reason).toBe("conflict");
+  expect((await page.request.patch(path, { data: { updatedAt: before.updatedAt, changes: { stipendio_netto: "1.500,00" } } })).ok()).toBe(true);
+  const after = await (await page.request.get(path)).json();
+  expect(after.analysis.verifica.metrics.scostamento_quadratura).toBe(0);
+  expect(after.rawExtracted.stipendio_netto).toBe(1700);
+  expect(after.comparison.reason).toBe("none");
+});
