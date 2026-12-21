@@ -2,7 +2,9 @@ import Card from "@/components/ui/Card";
 import { BustaPagaData, PayrollBalance, PayrollCheck, PayrollPeriodEvent } from "@/types/bustapaga";
 import { calcolaAliquotaEffettiva } from "@/lib/parsers/bustapaga";
 
-interface BustaPagaReportProps {
+import PeriodComparison, { type HistoryProps } from "./PeriodComparison";
+
+interface BustaPagaReportProps extends HistoryProps {
   data: BustaPagaData;
 }
 
@@ -52,7 +54,7 @@ function moneyValue(value: number | null): string {
   return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 }
 
-export default function BustaPagaReport({ data }: BustaPagaReportProps) {
+export default function BustaPagaReport({ data, ...history }: BustaPagaReportProps) {
   const aliquota = data.stipendio_lordo > 0 && data.contributi_inps != null && data.irpef != null ? calcolaAliquotaEffettiva(data) : null;
   const verifica = data.verifica;
   const warnings = verifica?.checks.filter((check) => check.level === "warning") ?? [];
@@ -69,7 +71,9 @@ export default function BustaPagaReport({ data }: BustaPagaReportProps) {
           <p className="mt-2 text-4xl font-bold tabular-nums">{moneyValue(data.stipendio_netto)}</p>
           <p className="mt-3 text-sm">Lordo {moneyValue(data.stipendio_lordo)} · {data.datore_lavoro}</p>
         </div>
+        <PeriodComparison {...history} payroll />
         <div className="space-y-3 p-5 text-sm leading-6 text-ink sm:p-6">
+          {!history.periodHistory?.changes.length && <>
           <h3 className="text-lg font-semibold">Se il netto è cambiato</h3>
           <p>Confronta il lordo e le trattenute con il cedolino precedente. Cerca premi, assenze o conguagli. Una singola busta paga può dare indizi sulla differenza.</p>
           {events.length > 0 && <p><strong>Da confrontare questo mese</strong> · {events.slice(0, 3).map((event) => event.descrizione || EVENT_LABELS[event.tipo]).join(" · ")}</p>}
@@ -78,6 +82,7 @@ export default function BustaPagaReport({ data }: BustaPagaReportProps) {
             <p>{warnings.length ? `«Potete aiutarmi a verificare questa segnalazione sul cedolino? ${warnings[0].title}. Quali voci devo confrontare?»` :
               "«Quali voci hanno inciso sul netto questo mese? Quali si ripeteranno sul prossimo cedolino?»"}</p>
           </div>
+          </>}
           <a className="inline-flex min-h-11 items-center font-semibold text-brand underline" href="#trattenute">Controlla contributi, imposte e voci</a>
         </div>
       </section>

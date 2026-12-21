@@ -1,4 +1,5 @@
-export const INSIGHT_DOCUMENT_LIMIT = 4;
+import { archiveSeries, INSIGHT_DOCUMENT_LIMIT, normalized } from "./series.ts";
+export { INSIGHT_DOCUMENT_LIMIT } from "./series.ts";
 
 export type TrendTone = "positive" | "warning" | "neutral";
 
@@ -88,12 +89,6 @@ function signedMoney(value: number): string {
   })}`;
 }
 
-function dateValue(value: Date | string): number {
-  const date = value instanceof Date ? value : new Date(value);
-  const timestamp = date.getTime();
-  return Number.isFinite(timestamp) ? timestamp : 0;
-}
-
 function profileScoped(documents: TrendDocument[], profileId?: string | null): TrendDocument[] {
   if (!profileId) return documents.filter((document) => !document.profileId);
   return documents.filter((document) => document.profileId === profileId);
@@ -151,14 +146,16 @@ function buildBillTrend(documents: TrendDocument[], type: string): TrendInsight 
     finiteNumber(currentAnalysis.importo_totale),
     finiteNumber(referenceAnalysis.importo_totale)
   );
-  const priceDelta = percentageChange(
+  const unit = type === "BOLLETTA_LUCE" ? "kwh" : type === "BOLLETTA_GAS" ? "smc" : null;
+  const compatible = unit && [currentAnalysis, referenceAnalysis].every((data) => normalized(asRecord(data.consumi)?.unita) === unit);
+  const priceDelta = compatible ? percentageChange(
     nestedNumber(currentAnalysis, "materia_energia", "quota_variabile_prezzo_kwh"),
     nestedNumber(referenceAnalysis, "materia_energia", "quota_variabile_prezzo_kwh")
-  );
-  const consumptionDelta = percentageChange(
-    nestedNumber(currentAnalysis, "consumi", "mensile_stimato") ?? nestedNumber(currentAnalysis, "consumi", "valore"),
-    nestedNumber(referenceAnalysis, "consumi", "mensile_stimato") ?? nestedNumber(referenceAnalysis, "consumi", "valore")
-  );
+  ) : null;
+  const consumptionDelta = compatible ? percentageChange(
+    nestedNumber(currentAnalysis, "consumi", "mensile_stimato"),
+    nestedNumber(referenceAnalysis, "consumi", "mensile_stimato")
+  ) : null;
 
   if (amountDelta === null && priceDelta === null && consumptionDelta === null) return null;
 
@@ -189,7 +186,7 @@ function buildBillTrend(documents: TrendDocument[], type: string): TrendInsight 
   const metrics: TrendMetric[] = [];
   if (amountDelta !== null) metrics.push({ label: "Spesa nel periodo", value: percent(amountDelta)! });
   if (priceDelta !== null) metrics.push({ label: "Prezzo unitario", value: percent(priceDelta)! });
-  if (consumptionDelta !== null) metrics.push({ label: "Consumi", value: percent(consumptionDelta)! });
+  if (consumptionDelta !== null) metrics.push({ label: "Consumi su 30 giorni", value: percent(consumptionDelta)! });
 
   return {
     id: `trend:${type}:${current.id}:${reference.id}`,
@@ -310,17 +307,16 @@ function buildPayrollTrend(documents: TrendDocument[]): TrendInsight | null {
 }
 
 export function buildMultiPeriodTrends(documents: TrendDocument[], profileId?: string | null): TrendInsight[] {
-  const completed = profileScoped(documents, profileId)
-    .filter((document) => document.status === "DONE" && asRecord(document.analysis))
-    .sort((a, b) => dateValue(b.createdAt) - dateValue(a.createdAt));
-
   const trends: TrendInsight[] = [];
-  for (const type of Object.keys(BILL_LABELS)) {
-    const trend = buildBillTrend(completed, type);
-    if (trend) trends.push(trend);
+  for (const group of archiveSeries(profileScoped(documents, profileId))) {
+    const ordered = group.map((entry) => entry.doc);
+    const latest = group[0];
+    const trend = latest.service === "cedolino" ? buildPayrollTrend(ordered) : buildBillTrend(ordered, latest.doc.type);
+    if (!trend) continue;
+    const title = latest.service === "cedolino" ? "Busta paga" : "Bolletta " + latest.service;
+    trends.push({ ...trend, title: title + " · " + latest.party,
+      summary: group[group.length - 1].period.label + " → " + latest.period.label + ". " + trend.summary });
   }
-  const payroll = buildPayrollTrend(completed);
-  if (payroll) trends.push(payroll);
 
   const priority: Record<TrendTone, number> = { warning: 0, positive: 1, neutral: 2 };
   return trends.sort((a, b) => priority[a.tone] - priority[b.tone]);

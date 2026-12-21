@@ -1,4 +1,6 @@
 import Link from "next/link";
+import PeriodComparison from "@/components/PeriodComparison";
+import { exampleHistory } from "@/lib/insights/examples";
 import AnalysisPrivacy from "@/components/AnalysisPrivacy";
 import { ANALYSIS_LIMITS } from "@/lib/config/constants";
 
@@ -21,8 +23,6 @@ const examples = {
       ["Ricalcolo", "+12,00 €", "Il fornitore ha corretto una stima precedente. Cerca nella fattura il periodo ricalcolato e le letture utilizzate."],
       ["Imposte e IVA", "7,80 €", "Sono già comprese nel totale da pagare."],
     ],
-    change: "12,00 € in più rispetto a marzo",
-    reason: "A marzo il totale era 74,40 €. In questo esempio i consumi sono identici e la differenza viene dal ricalcolo.",
     ask: "Chiedi al fornitore",
     message: "A quali letture si riferiscono i 12 € di ricalcolo? Potete mostrarmi il dettaglio?",
     action: "Analizza la tua bolletta",
@@ -39,8 +39,6 @@ const examples = {
       ["Trattenute fiscali", "−298,75 €", "Nell’esempio questa voce raggruppa le imposte ordinarie del mese."],
       ["Conguaglio a debito", "−60,00 €", "È una rettifica aggiuntiva. Cerca il periodo di riferimento e controlla se sono previste altre rate."],
     ],
-    change: "60,00 € in meno rispetto a marzo",
-    reason: "A marzo il netto era 1.608,25 €. Qui il lordo e le trattenute ordinarie sono invariati. La differenza viene dal conguaglio.",
     ask: "Chiedi all’ufficio paghe",
     message: "A quale periodo si riferisce il conguaglio di 60 €? Sono previste altre trattenute?",
     action: "Analizza la tua busta paga",
@@ -67,11 +65,10 @@ export default async function Examples({ searchParams }: { searchParams: Promise
             <h2 className="mt-4 text-2xl font-bold">{sample.question}</h2>
             <p className="mt-5 text-sm">{sample.metric}</p>
             <p className="mt-1 text-4xl font-bold tabular-nums">{sample.amount}</p>
-            <p className="mt-3 font-semibold">{sample.change}</p>
           </div>
+          <PeriodComparison payroll={type === "busta-paga"} demo periodHistory={exampleHistory(type === "busta-paga")} />
           <div className="p-5 sm:p-7">
-            <p className="leading-6">{sample.reason}</p>
-            <h3 className="mt-6 font-bold">Come si arriva al totale</h3>
+            <h3 className="font-bold">Come si arriva al totale di aprile</h3>
             <p className="mt-1 text-sm text-muted">Apri una voce per capire cosa controllare.</p>
             <div className="mt-3 divide-y divide-line border-y border-line">
               {sample.rows.map(([label, amount, hint]) => (
@@ -93,7 +90,7 @@ export default async function Examples({ searchParams }: { searchParams: Promise
         <aside className="rounded-2xl border border-line bg-white p-5 sm:p-6">
           <h2 className="text-xl font-bold">Vuoi usare il tuo documento?</h2>
           <p className="mt-3 text-sm leading-6">Accedi e scegli un PDF, JPG o PNG fino a 10 MB. Puoi controllare file e profilo prima dell’invio.</p>
-          <p className="mt-3 text-sm leading-6">L’analisi automatica può sbagliare. Le voci disponibili dipendono dal file. Per confrontare i mesi tieni a portata di mano anche il documento precedente.</p>
+          <p className="mt-3 text-sm leading-6">L’analisi automatica può sbagliare. Le voci disponibili dipendono dal file. Carica un documento per volta nello stesso profilo. Con due periodi diversi dello stesso tipo e dello stesso fornitore o datore di lavoro, il confronto appare nel report senza consumare altre analisi.</p>
           <p className="mt-4 border-t border-line pt-4 text-sm leading-6"><strong>Piano gratuito</strong> · {ANALYSIS_LIMITS.FREE} analisi al mese<br /><strong>PRO</strong> · {ANALYSIS_LIMITS.PRO} al mese e oscuramento manuale prima dell’invio</p>
           <AnalysisPrivacy />
           <Link href="/analyze" prefetch={false} className="mt-2 flex min-h-12 items-center justify-center rounded-xl bg-brand px-3 py-3 text-center font-semibold text-white hover:bg-brand-dark">{sample.action}</Link>

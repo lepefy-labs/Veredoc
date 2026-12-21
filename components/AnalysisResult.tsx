@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import BollettaReport from "@/components/BollettaReport";
 import BustaPagaReport from "@/components/BustaPagaReport";
+import type { Comparison } from "@/lib/insights/compare";
 import { BollettaAnalysis } from "@/types/bolletta";
 import { BustaPagaData } from "@/types/bustapaga";
 
@@ -12,6 +13,8 @@ export interface DocMeta {
 }
 
 export interface DocumentData {
+  profileId?: string;
+  comparison?: Comparison;
   id: string;
   type: string;
   status: "PENDING" | "PROCESSING" | "AWAITING_CONFIRMATION" | "DONE" | "ERROR";
@@ -298,9 +301,10 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
 
   const isBustaPaga = doc.type === "BUSTA_PAGA";
 
+  const history = { periodHistory: doc.comparison, profileId: doc.profileId };
   if (isBustaPaga) {
-    return <BustaPagaReport data={doc.analysis as BustaPagaData} />;
+    return <BustaPagaReport {...history} data={doc.analysis as BustaPagaData} />;
   }
 
-  return <BollettaReport data={doc.analysis as BollettaAnalysis} documentId={doc.id} />;
+  return <BollettaReport {...history} data={doc.analysis as BollettaAnalysis} documentId={doc.id} />;
 }

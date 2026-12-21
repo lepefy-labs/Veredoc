@@ -17,6 +17,7 @@ export interface DashboardDocumentSummary {
   createdAt: string;
   amount: number | null;
   counterparty: string | null;
+  period: string | null;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -50,6 +51,7 @@ export function summarizeDocument(document: {
     status: document.status,
     createdAt: document.createdAt.toISOString(),
     amount: analysis ? finiteNumber(analysis.importo_totale ?? analysis.stipendio_netto) : null,
+    period: analysis ? shortText(document.type === "BUSTA_PAGA" ? analysis.competenza : analysis.periodo) : null,
     counterparty: analysis ? shortText(analysis.fornitore ?? analysis.datore_lavoro) : null,
   };
 }

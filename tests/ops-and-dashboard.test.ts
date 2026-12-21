@@ -16,7 +16,7 @@ test("riepilogo dashboard: solo i campi mostrati", () => {
   const summary = summarizeDocument({
     ...BASE,
     status: "DONE",
-    analysis: { importo_totale: 84.2, fornitore: "  Fornitore Sintetico ", pod: "IT001E00000000", consumo_kwh: 210 },
+    analysis: { importo_totale: 84.2, periodo: "Febbraio 2026", fornitore: "  Fornitore Sintetico ", pod: "IT001E00000000", consumo_kwh: 210 },
   });
   assert.deepEqual(summary, {
     id: "doc-1",
@@ -26,6 +26,7 @@ test("riepilogo dashboard: solo i campi mostrati", () => {
     status: "DONE",
     createdAt: "2026-10-01T10:00:00.000Z",
     amount: 84.2,
+    period: "Febbraio 2026",
     counterparty: "Fornitore Sintetico",
   });
   assert.ok(!JSON.stringify(summary).includes("IT001E"));

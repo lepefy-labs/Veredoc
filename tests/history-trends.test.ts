@@ -10,9 +10,12 @@ function bill(id: string, profileId: string, createdAt: string, amount: number, 
     status: "DONE",
     createdAt,
     analysis: {
+      tipo: "luce",
+      periodo: createdAt.slice(0, 7),
+      fornitore: "Fornitore",
       importo_totale: amount,
       materia_energia: { quota_variabile_prezzo_kwh: price },
-      consumi: { mensile_stimato: consumption },
+      consumi: { mensile_stimato: consumption, unita: "kWh" },
     },
   };
 }
@@ -31,7 +34,7 @@ function payroll(
     type: "BUSTA_PAGA",
     status: "DONE",
     createdAt,
-    analysis: { stipendio_netto: net, stipendio_lordo: gross, ...extra },
+    analysis: { competenza: createdAt.slice(0, 7), datore_lavoro: "Azienda", stipendio_netto: net, stipendio_lordo: gross, ...extra },
   };
 }
 

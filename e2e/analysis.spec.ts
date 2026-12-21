@@ -5,11 +5,16 @@ import { login, register, uniqueEmail } from "./helpers";
 test("@mobile esempi pubblici, poi accesso contestuale per usare il proprio file", async ({ page }) => {
   await page.goto("/guide?q=busta+paga");
   await page.getByRole("link", { name: "Analizza una busta paga" }).click();
-  await expect(page.getByText("1.548,25 €", { exact: true })).toBeVisible();
-  await page.getByText("Conguaglio a debito", { exact: false }).first().click();
+  const comparison = page.getByRole("region", { name: "Confronto tra periodi" });
+  await expect(comparison.getByText("1.548,25 €", { exact: true })).toBeVisible();
+  await expect(comparison.getByRole("status")).toContainText("60,00 € in meno");
+  await comparison.getByRole("combobox").selectOption({ label: "febbraio 2026" });
+  await expect(comparison.getByRole("status")).toContainText("33,75 € in meno");
+  await page.locator("summary").filter({ hasText: "Conguaglio a debito" }).click();
   await expect(page.getByText(/È una rettifica aggiuntiva/)).toBeVisible();
   await page.getByRole("link", { name: "Bolletta", exact: true }).click();
-  await expect(page.getByText("86,40 €", { exact: true })).toBeVisible();
+  await expect(comparison.getByText("86,40 €", { exact: true })).toBeVisible();
+  await expect(comparison.getByRole("status")).toContainText("12,00 € in più");
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await page.getByRole("link", { name: "Analizza la tua bolletta" }).click();
   await expect(page.getByRole("heading", { name: "Accedi per l’analisi del documento" })).toBeVisible();
@@ -97,4 +102,62 @@ test("PRO conserva gli oscuramenti tornando dalla conferma e invia soltanto la c
   await page.getByRole("button", { name: "Invia e analizza" }).click();
   await expect(page.getByText("Quota esaurita")).toBeVisible();
   expect(uploads).toBe(1);
+});
+
+test("@mobile il report usa periodi reali, segue il profilo e non espone l’analisi precedente", async ({ page }) => {
+  const email = uniqueEmail("periods");
+  await register(page, email);
+  const account = await prisma.user.findUniqueOrThrow({ where: { email }, include: { profiles: true } });
+  const userId = account.id;
+  const profileId = account.profiles[0].id;
+  const other = await prisma.analysisProfile.create({ data: { userId, label: "Altro profilo" } });
+  async function addBill(periodo: string, total: number, profile = profileId) {
+    return prisma.document.create({ data: {
+      userId, profileId: profile, status: "DONE", type: "BOLLETTA_LUCE", fileName: "luce.pdf",
+      analysis: { tipo: "luce", fornitore: "Energia", periodo, importo_totale: total,
+        materia_energia: { totale_eur: total }, voci_dettaglio: [],
+        internal: periodo === "04/2026" ? "" : "RISERVATO-PRECEDENTE" },
+    } });
+  }
+  const april = await addBill("04/2026", 86.4);
+  const march = await addBill("03/2026", 74.4);
+  const february = await addBill("02/2026", 65);
+  await addBill("03/2026", 999, other.id);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const endpoint = "/api/documents/" + april.id;
+  const response = await page.request.get(endpoint);
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  const payload = await response.json();
+  expect(JSON.stringify(payload)).not.toContain("RISERVATO-PRECEDENTE");
+  expect(payload.comparison.changes.map((item: { id: string }) => item.id)).toEqual([march.id, february.id]);
+  await page.goto("/dashboard/documenti");
+  await page.getByRole("link", { name: /Scopri cosa è cambiato/ }).click();
+  await expect(page).toHaveURL("/analyze?id=" + april.id);
+  const panel = page.getByRole("region", { name: "Confronto tra periodi" });
+  await expect(panel.getByRole("status")).toContainText("12,00 € in più");
+  await panel.getByText("Confronta le singole voci").click();
+  await expect(panel.getByText("Materia energia", { exact: true })).toBeVisible();
+  await panel.getByRole("combobox").selectOption({ label: "febbraio 2026" });
+  await expect(panel.getByRole("status")).toContainText("21,40 € in più");
+  await panel.getByRole("link", { name: /Apri il documento di febbraio/ }).click();
+  await expect(panel.getByRole("link", { name: /Vai al periodo più recente/ })).toHaveAttribute("href", "/analyze?id=" + april.id);
+  expect((await page.request.patch("/api/documents/" + march.id + "/profile", { data: { profileId: other.id } })).ok()).toBe(true);
+  expect((await (await page.request.get(endpoint)).json()).comparison.changes[0].id).toBe(february.id);
+  expect((await page.request.delete("/api/documents/" + february.id)).ok()).toBe(true);
+  expect((await (await page.request.get(endpoint)).json()).comparison.changes).toEqual([]);
+
+  async function addPay(competenza: string, withheld: number) {
+    return prisma.document.create({ data: {
+      userId, profileId, status: "DONE", type: "BUSTA_PAGA", fileName: "cedolino.pdf",
+      analysis: { datore_lavoro: "Ditta", competenza, stipendio_netto: 2000 - withheld, stipendio_lordo: 2000,
+        competenze_totali: 2000, trattenute_totali: withheld, contributi_inps: 180, irpef: 220, voci: [] },
+    } });
+  }
+  const current = await addPay("Aprile 2026", 460);
+  await addPay("Marzo 2026", 400);
+  await page.goto("/analyze?id=" + current.id);
+  await expect(panel.getByRole("status")).toContainText("Netto 60,00 € in meno");
+  await expect(panel.getByRole("status")).toContainText("Trattenute totali +60,00 €");
 });

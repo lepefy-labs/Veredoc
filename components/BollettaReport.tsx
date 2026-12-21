@@ -8,7 +8,9 @@ import { billComparison } from "@/lib/parsers/bill-summary";
 import { getProviderDisplay } from "@/lib/utils/provider";
 import { getMarketFreshness } from "@/lib/parsers/market-offers";
 
-interface BollettaReportProps {
+import type { HistoryProps } from "./PeriodComparison";
+
+interface BollettaReportProps extends HistoryProps {
   data: BollettaAnalysis;
   documentId: string;
 }
@@ -35,7 +37,7 @@ function fmtKwh(value: number | null | undefined): string {
   return value.toLocaleString("it-IT", { minimumFractionDigits: 3, maximumFractionDigits: 5 });
 }
 
-export default function BollettaReport({ data, documentId }: BollettaReportProps) {
+export default function BollettaReport({ data, documentId, ...history }: BollettaReportProps) {
   const [refreshing, setRefreshing] = useState(false);
 
   const [refreshError, setRefreshError] = useState(false);
@@ -72,7 +74,7 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
 
   return (
     <div className="space-y-6 wrap-anywhere">
-      <BollettaDecisionSummary data={data} comparison={comparison} />
+      <BollettaDecisionSummary {...history} data={data} comparison={comparison} />
 
       <Card>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

@@ -1,3 +1,4 @@
+import PeriodComparison, { type HistoryProps } from "./PeriodComparison";
 import type { BollettaAnalysis } from "@/types/bolletta";
 import type { billComparison } from "@/lib/parsers/bill-summary";
 import { RISPARMIO_MINIMO_BANNER_EURO } from "@/lib/config/constants";
@@ -6,11 +7,11 @@ function eur(value: number) {
   return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 }
 
-export default function BollettaDecisionSummary({ data, comparison }: {
+export default function BollettaDecisionSummary({ data, comparison: marketView, ...history }: HistoryProps & {
   data: BollettaAnalysis;
   comparison: ReturnType<typeof billComparison>;
 }) {
-  const { energy, reliable, available, outdated } = comparison;
+  const { energy, reliable, available, outdated } = marketView;
   const market = data.confronto_mercato;
   const month = market?.miglior_risparmio_mensile;
   const year = market?.miglior_risparmio_annuo;
@@ -25,12 +26,15 @@ export default function BollettaDecisionSummary({ data, comparison }: {
           {data.consumi && <> · {data.consumi.valore} {data.consumi.unita}</>}
         </p>
       </div>
+      <PeriodComparison {...history} payroll={false} />
       <div className="space-y-3 p-5 text-sm leading-6 text-ink sm:p-6">
+        {!history.periodHistory?.changes.length && <>
         <h3 className="text-lg font-semibold">Se il totale è aumentato</h3>
         <p>{energy
           ? "Confronta i giorni fatturati e i consumi con la bolletta precedente. Controlla se le letture sono stimate e cerca eventuali ricalcoli."
           : "Confronta il canone con il mese precedente. Cerca rate, servizi extra o sconti in scadenza."}</p>
         <p><strong>Chiedi al fornitore</strong> · {energy ? "«Quali letture avete usato? Ci sono rettifiche di periodi precedenti?»" : "«Quali addebiti sono ricorrenti e quali sono una tantum?»"}</p>
+        </>}
         <p>Verifica i valori letti automaticamente sul documento originale.</p>
         {energy && <div className="rounded-xl bg-brand-soft px-4 pt-3">
           <h3 className="font-semibold">Confronto sulla materia energia</h3>

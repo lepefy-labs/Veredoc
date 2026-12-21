@@ -10,9 +10,12 @@ function bill(id: string, createdAt: string, amount: number, price: number, cons
     status: "DONE",
     createdAt,
     analysis: {
+      tipo: type === "BOLLETTA_GAS" ? "gas" : "luce",
+      periodo: createdAt.slice(0, 7),
+      fornitore: "Fornitore",
       importo_totale: amount,
       materia_energia: { quota_variabile_prezzo_kwh: price },
-      consumi: { mensile_stimato: consumption },
+      consumi: { mensile_stimato: consumption, unita: "kWh" },
     },
   };
 }
@@ -25,7 +28,7 @@ function payroll(id: string, createdAt: string, net: number, gross: number, cont
     status: "DONE",
     createdAt,
     analysis: {
-      stipendio_netto: net,
+      competenza: createdAt.slice(0, 7), datore_lavoro: "Azienda", stipendio_netto: net,
       stipendio_lordo: gross,
       contributi_inps: contributions,
       irpef,
@@ -52,7 +55,7 @@ test("evidenzia un calo del netto con lordo stabile e trattenute in aumento", ()
   assert.equal(insights.length, 1);
   assert.equal(insights[0].kind, "payroll");
   assert.equal(insights[0].tone, "warning");
-  assert.match(insights[0].summary, /contributi \+ IRPEF estratti sono aumentati/);
+  assert.match(insights[0].summary, /contributi e IRPEF sono aumentati/);
 });
 
 test("non confronta categorie di bolletta diverse", () => {

@@ -113,6 +113,7 @@ function AnalyzeFlow({ initialDocumentId, profileId }: { initialDocumentId: stri
               <ProfileSelector initialProfileId={profile?.id ?? profileId} selectedProfileId={profile?.id ?? null} onSelect={selectProfile} />
               <div className="text-sm leading-6">
                 <p>Il file resta sul dispositivo fino alla conferma. {isPro ? "Nel prossimo passaggio puoi coprire i dati personali." : "Se vuoi coprire dati personali, prepara una copia oscurata prima di sceglierla."}</p>
+                <p className="mt-2">Se hai già un documento dello stesso tipo, con lo stesso fornitore o datore di lavoro, confronteremo i periodi in questo profilo. Usa profili distinti per persone o utenze diverse.</p>
                 <AnalysisPrivacy />
               </div>
               {profile && <FileUploader onUpload={(file) => changeDraft({ file })} loading={false} />}

@@ -1,4 +1,5 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { readReportComparison } from "@/lib/dashboard/documents";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AnalysisStatus, Prisma } from "@prisma/client";
@@ -60,9 +61,14 @@ export async function GET(
     scheduleRecovery(document.id);
   }
 
+  // Comparison is read-only and optional. A history failure must not block a completed report.
+  const comparison = document.status === AnalysisStatus.DONE && !document.deletedAt
+    ? await readReportComparison(session.user.id, document).catch(() => ({ changes: [], reason: "unavailable" }))
+    : undefined;
   const job = getAnalysisJob(document.analysis);
   return NextResponse.json({
     ...document,
+    comparison,
     processing: {
       attempts: job.attempts,
       maxAttempts: MAX_ANALYSIS_ATTEMPTS,
@@ -71,7 +77,7 @@ export async function GET(
     },
     // true solo se notifiche, provider email e indirizzo dell'account sono utilizzabili.
     emailNotification: canNotifyByEmail(session.user.email, process.env, session.user.emailStatus),
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function DELETE(

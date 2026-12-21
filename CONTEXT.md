@@ -11,7 +11,7 @@ Veredoc aiuta a trovare guide e servizi ufficiali, preparare una pratica con una
 - **Bollette:** totale e periodo, voci da verificare e confronto mercato per luce e gas.
 - **Buste paga:** lettura strutturata, controlli deterministici di coerenza/anomalia, ferie/permessi/ROL, TFR e voci variabili quando esplicitamente presenti.
 - **Profili di analisi:** uno stesso account può separare i documenti di persone, case/nuclei e attività diverse.
-- **Storico intelligente:** i confronti longitudinali vengono calcolati esclusivamente tra documenti dello stesso profilo e dello stesso tipo.
+- **Confronto automatico** nel report e in Documenti per periodo effettivo, account, profilo, servizio e fornitore o datore di lavoro.
 - **Trend multi-periodo:** da 3 documenti comparabili in poi Veredoc aggiunge una lettura del periodo usando fino alle 4 analisi più recenti.
 - **PWA:** il frontend è installabile su dispositivi compatibili con manifest, icone dedicate, service worker e una UX mobile dedicata.
 
@@ -98,10 +98,14 @@ components/
   ProfileSelector.tsx               selezione profilo prima dell'upload
   ProfileDashboard.tsx
   DocumentList.tsx
+  PeriodComparison.tsx              confronto nel report e negli esempi pubblici
   HistoricalInsights.tsx
   BustaPagaReport.tsx               netto, verifiche e dati operativi payroll
 lib/
   profiles/selection.ts
+  insights/period.ts                parsing dei periodi italiani
+  insights/series.ts                selezione dei periodi compatibili
+  insights/compare.ts               confronto deterministico e riconciliazione in centesimi
   insights/history.ts
   insights/trends.ts                trend bollette + payroll intelligence v2
   parsers/bustapaga.ts              payroll-coherence-v2
@@ -296,9 +300,13 @@ Diagnosi: `select status, "lastErrorCode", count(*) from "NotificationOutbox" gr
 
 ## Storico longitudinale
 
-### Ultimo vs precedente
+### Confronto tra periodi
 
-`lib/insights/history.ts` lavora sui documenti `DONE` con analisi valida e confronta l'ultima analisi con la precedente dello stesso tipo all'interno del profilo visualizzato.
+Il GET autenticato `/api/documents/[id]` per un documento DONE include `comparison`, ricalcolato alla lettura senza nuove estrazioni, chiamate AI, persistenza o uso di quota. In caso di errore dello storico il report rimane consultabile. Il browser riceve i risultati dei confronti e i riferimenti per la navigazione, senza file o analisi complete degli altri documenti. Le risposte sono private e non memorizzabili nella cache HTTP.
+
+`lib/dashboard/documents.ts` legge i soli campi di selezione delle analisi concluse e non eliminate dell’account. Per il report applica anche i vincoli di profilo e tipo. `lib/insights/period.ts` interpreta mesi e intervalli espliciti. `series.ts` ordina i periodi e richiede stesso profilo, tipo, servizio e nome del fornitore o datore normalizzato per maiuscole e spazi. Esclude periodi illeggibili, sovrapposti o ambigui e non ripiega sulle date di caricamento. L’utente deve separare persone e utenze omonime in profili distinti. Si caricano i dettagli dei soli periodi selezionati. Un report può avere fino a tre precedenti e un link al periodo più recente per i caricamenti fuori ordine. Archivio e trend riusano la serie più recente confrontabile per tipo e profilo.
+
+`compare.ts` calcola in centesimi la variazione del totale o del netto. Le spiegazioni distinguono le voci che ricostruiscono entrambi i totali dalle variazioni parziali, senza sommare di nuovo componenti già incluse nei totali. Le righe abbinate per nome e verso sono aggregate. Una voce assente non viene trattata come zero. Per luce e gas si confrontano consumi e prezzo solo con unità compatibili. Si separano quantità e tariffa solo quando i prodotti ricostruiscono entrambe le quote variabili. I valori su periodi di durata diversa sono accompagnati dalle medie giornaliere se disponibili. Gli esempi pubblici usano gli stessi calcoli su dati fittizi.
 
 ### Trend multi-periodo
 
@@ -322,7 +330,7 @@ Il motore trend applica anche un filtro `profileId` interno. L’archivio può e
 
 ### Bollette
 
-Il riepilogo in `BollettaReport.tsx` parte dal totale al centesimo e dal periodo. `lib/parsers/bill-summary.ts` limita le stime ai confronti luce e gas aggiornati con quote note, offerte valide, stima affidabile e dati sufficienti per la media. Il report cedolino evidenzia il netto e le segnalazioni, con i controlli secondari espandibili. Il confronto con il mese precedente è un suggerimento di verifica manuale.
+Il riepilogo in `BollettaReport.tsx` parte dal totale al centesimo e dal periodo. `lib/parsers/bill-summary.ts` limita le stime ai confronti luce e gas aggiornati con quote note, offerte valide, stima affidabile e dati sufficienti per la media. Il report cedolino evidenzia il netto e le segnalazioni, con i controlli secondari espandibili. Il confronto tra periodi è distinto dalle stime sulle offerte di mercato.
 
 Offerte nel confronto (`lib/parsers/market-offers.ts`): il confronto include offerte nel periodo di validità e nell'ultimo snapshot della categoria. La finestra di 12 ore rimane compatibile con le righe storiche importate una alla volta. I nuovi snapshot assegnano a tutte le offerte la stessa data del file ARERA. Il confronto salva `offerte_aggiornate_al`. Il report mostra la data e avvisa quando manca, supera i sette giorni o contiene offerte scadute. In questi casi la sintesi per luce e gas invita ad aggiornare il confronto prima di usare le stime. Il ricalcolo usa il job `refresh-market-rates` o il pulsante `Aggiorna confronto mercato`.
 
@@ -403,7 +411,7 @@ Quote mensili e accesso all’upload PDF via API si risolvono in `lib/account/en
 ## Prestazioni e osservabilità
 
 - **Home autenticata** (`/dashboard`): quando Pratiche è attivo, mostra fino a tre pratiche aperte, stato, requisiti completati, documenti da preparare e azione successiva, calcolati sul workflow salvato. Un caso già modificato si apre sul primo passaggio richiesto ancora da fare, sulla domanda che blocca il caso oppure sul portale per una pratica pronta, da qualsiasi ingresso. Il wizard permette di scaricare un riepilogo PDF versionato della checklist applicabile. Il PDF usa i dati correnti del caso ed esclude risposte, file allegati e nomi di profilo. Dopo la dichiarazione dell’invio, il wizard rimanda al canale ufficiale per l’esito e consente di segnare il caso come concluso. Il wizard mostra gli ultimi eventi di preparazione e consente di caricare la revisione corrente dopo un conflitto senza sovrascrivere il salvataggio concorrente. I log `pratiche.dashboard_resumed` e `pratiche.dashboard_resume_advanced` condividono un ID casuale della visita per misurare quante riprese incrementano il numero di passaggi obbligatori completati. Contano le visite distinte nel periodo e includono l'ID della visita come unico campo applicativo.
-- **Storico documenti** (`lib/dashboard/documents.ts`): l’archivio `/dashboard/documenti` legge una pagina di dieci riepiloghi per profilo con un elemento sentinella. `Mostra altri` carica la pagina seguente da `GET /api/profiles/[id]/documents`, con filtro per account e profilo e cursore stabile su data e ID. Lo storico e i trend usano al massimo quattro analisi valide per tipo e profilo. Il conteggio dei documenti è separato e al browser arrivano riepiloghi e risultati aggregati.
+- **Storico documenti** (`lib/dashboard/documents.ts`): l’archivio `/dashboard/documenti` legge una pagina di dieci riepiloghi per profilo con un elemento sentinella. `Mostra altri` carica la pagina seguente da `GET /api/profiles/[id]/documents`, con filtro per account e profilo e cursore stabile su data e ID. La lista mostra separatamente periodo del documento e data di caricamento. Dopo la selezione sui metadati, storico e trend usano al massimo quattro analisi valide per tipo e profilo. Il conteggio dei documenti è separato e al browser arrivano riepiloghi e risultati aggregati.
 - **Stato sessione** (`lib/account/state.ts`): il callback `jwt` usa una cache per istanza di 15 s (massimo 5.000 utenti). Le scritture della stessa istanza la invalidano; tra istanze diverse un cambio di piano/email o la revoca delle sessioni dopo un cambio password si propagano entro 15 s. Login, pagina account, API email e dispatcher notifiche leggono senza cache. Un token con versione superiore a quella in cache forza una nuova lettura prima della verifica, anche su un’altra istanza.
 - **Avvisi operativi** (`instrumentation.ts`, `lib/observability/alerts.ts`): con `OPS_ALERT_EMAIL` configurata, ogni evento di log di livello `error` (escluso `analysis.failed`, coperto da `analysis.attempts_exhausted`) e ogni errore server non gestito (`onRequestError`, solo percorso senza query string, tipo e digest) inviano un'email via Brevo. Massimo un'email all'ora per tipo di evento (rate limit su Postgres, condiviso tra istanze); senza rate limit verificabile l'avviso non parte. Nessun contenuto dei documenti.
 - **Dominio canonico**: `https://www.veredoc.it` per metadati (`metadataBase`, canonical, Open Graph), link delle email (`getAppBaseUrl()`, incluso il reset password), workflow n8n e documentazione.
@@ -520,7 +528,7 @@ PR solo se richiesta, imposta da policy o realmente necessaria per validare in s
 
 1. Validare l'estrazione payroll v2 su un corpus di cedolini reali eterogenei e anonimizzati prima di attribuire affidabilità ai nuovi campi.
 2. Trasformare gli errori osservati sui cedolini reali in fixture/regressioni permanenti, mantenendo separata la validazione dell'AI dai test deterministici.
-3. Evolvere le bollette da trend a monitoraggio tariffa/consumo con spiegazione della causa dominante.
+3. Valutare il riconoscimento di più utenze dello stesso fornitore all’interno di un profilo senza esporre identificativi di fornitura.
 4. Valutare l'archiviazione dei profili (rinomina ed eliminazione dei profili vuoti sono disponibili da `/account`).
 5. Billing reale PRO solo previa approvazione esplicita.
 6. Monitorare il job di recupero delle analisi e verificare i tempi di coda in caso di aumento del volume.

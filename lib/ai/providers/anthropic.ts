@@ -54,6 +54,7 @@ SE È UNA BOLLETTA restituisci:
 }
 
 Regole bolletta:
+- periodo indica la fornitura fatturata. Usa "GG/MM/AAAA - GG/MM/AAAA" con entrambi gli estremi se presenti, altrimenti "MM/AAAA" per un mese esplicito. Non usare la data di emissione o scadenza. Conserva la dicitura originale se il periodo è incerto.
 - materia_energia è la parte negoziabile col fornitore.
 - rete_e_oneri e imposte sono componenti regolate/non negoziabili.
 - quota_fissa_mensile_eur = quota_fissa_eur / periodo_giorni * 30 quando calcolabile.
@@ -99,6 +100,7 @@ SE È UNA BUSTA PAGA restituisci:
 
 Regole busta paga:
 - estrai i totali esattamente come stampati sul cedolino; non ricostruire importi mancanti per supposizione.
+- competenza indica il mese retributivo, in formato "MM/AAAA" quando è esplicito. Per mensilità aggiuntive, arretrati separati o periodi incerti conserva la dicitura completa. Non usare la data del pagamento.
 - stipendio_lordo è il lordo/competenze lorde del periodo indicato dal cedolino.
 - contributi_inps è la quota a carico del lavoratore quando distinguibile.
 - irpef è l'IRPEF effettivamente trattenuta nel periodo, al netto delle detrazioni quando il cedolino la espone così.
