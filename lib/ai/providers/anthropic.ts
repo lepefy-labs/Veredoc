@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { AIProvider, AnalyzeDocumentParams, AnalyzeDocumentResult } from '../types'
+import type { AIProvider, AnalyzeDocumentParams, AnalyzeDocumentResult } from '../types'
 
-const MODEL = process.env.ANTHROPIC_MODEL ?? 'claude-haiku-4-5'
+export const MODEL = process.env.ANTHROPIC_MODEL ?? 'claude-haiku-4-5'
 
 function buildPrompt(): string {
   return `Sei un analista documentale italiano. Devi prima riconoscere il documento e poi estrarre i dati corretti in una singola risposta JSON.
