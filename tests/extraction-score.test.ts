@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { PDFDocument } from "pdf-lib";
+import pdfLib from "pdf-lib";
 import { evaluate, parseBatch, preflight } from "../scripts/extraction/batch.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { checkReference, score, type Reference } from "../scripts/extraction/score.ts";
 
+const { PDFDocument } = pdfLib;
 const bill: Reference = {
   type: "BOLLETTA_LUCE", format: "pdf",
   expected: {

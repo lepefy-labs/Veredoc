@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import { PDFDocument, PDFName } from "pdf-lib";
+import pdfLib from "pdf-lib";
 import { validateDocumentBuffer } from "../../lib/documents/upload-validation.ts";
 import type { AnalyzeDocumentParams, AnalyzeDocumentResult } from "../../lib/ai/types.ts";
 import { checkReference, object, score, type Reference, type Outcome } from "./score.ts";
+
+const { PDFDocument, PDFName } = pdfLib;
 
 type Item = Reference & { sha256: string; pages: number };
 type Batch = { items: Item[]; approvedForModel: boolean };
@@ -21,10 +23,10 @@ export function parseBatch(input: unknown): Batch {
     if (!object(row) || typeof row.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(row.sha256) ||
         seen.has(row.sha256) || typeof row.pages !== "number" || !Number.isInteger(row.pages) || row.pages < 1)
       throw new Error("Campione duplicato o incompleto.");
-    const { sha256, pages } = row;
+    const { sha256, pages, cameraOriginal } = row;
     seen.add(sha256);
     checkReference(row);
-    if (row.format === "photo" && (pages !== 1 || row.cameraOriginal !== true))
+    if (row.format === "photo" && (pages !== 1 || cameraOriginal !== true))
       throw new Error("Serve una fotografia completa di un documento di una pagina.");
     return { type: row.type, format: row.format, expected: row.expected, sha256, pages };
   });
