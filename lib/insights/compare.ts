@@ -26,7 +26,7 @@ export type Comparison = {
   newer?: { id: string; period: string };
 };
 
-const euros = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const euros = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" });
 function cents(value: number) {
   return Math.round(value * 100);
 }

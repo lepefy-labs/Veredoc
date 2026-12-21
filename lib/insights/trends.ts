@@ -84,7 +84,7 @@ function signedNumber(value: number, unit: string): string {
 function signedMoney(value: number): string {
   return `${value > 0 ? "+" : ""}${value.toLocaleString("it-IT", {
     style: "currency",
-    currency: "EUR",
+    currency: "EUR", useGrouping: "always",
     maximumFractionDigits: 2,
   })}`;
 }

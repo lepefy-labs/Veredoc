@@ -51,7 +51,7 @@ function numberValue(value: number | null, unit: string | null): string {
 
 function moneyValue(value: number | null): string {
   if (value == null) return "—";
-  return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+  return value.toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" });
 }
 
 export default function BustaPagaReport({ data, ...history }: BustaPagaReportProps) {
@@ -191,7 +191,7 @@ export default function BustaPagaReport({ data, ...history }: BustaPagaReportPro
                   <p className="text-xs text-muted mt-0.5">{voce.spiegazione}</p>
                 </div>
                 <p className={`font-mono text-sm font-semibold w-28 text-right ${voce.tipo === "trattenuta" ? "text-danger" : "text-success"}`}>
-                  {voce.tipo === "trattenuta" ? "-" : "+"}{Math.abs(voce.importo).toLocaleString("it-IT", { style: "currency", currency: "EUR" })}
+                  {voce.tipo === "trattenuta" ? "-" : "+"}{Math.abs(voce.importo).toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" })}
                 </p>
                 <span className={`hidden sm:block text-xs px-2 py-0.5 rounded-full w-28 text-center ${voce.tipo === "trattenuta" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
                   {voce.tipo === "trattenuta" ? "Trattenuta" : "Competenza"}

@@ -141,7 +141,7 @@ export default function DocumentList({ initialPage, documentCount, profiles, cur
                     {fornitore && <p className="mt-0.5 truncate text-xs text-muted">{fornitore}</p>}
                   </div>
                   <div className="shrink-0 text-right">
-                    {importo !== null && <p className="font-mono text-sm font-bold text-ink">{importo.toLocaleString("it-IT", { style: "currency", currency: "EUR" })}</p>}
+                    {importo !== null && <p className="font-mono text-sm font-bold text-ink">{importo.toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" })}</p>}
                     <p className="mt-0.5 text-xs text-muted">Caricato il<br />{new Date(doc.createdAt).toLocaleDateString("it-IT")}</p>
                   </div>
                 </div>

@@ -26,7 +26,7 @@ function fmt(value: number | null | undefined, decimals = 2): string {
   if (value == null) return "—";
   return value.toLocaleString("it-IT", {
     style: "currency",
-    currency: "EUR",
+    currency: "EUR", useGrouping: "always",
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });

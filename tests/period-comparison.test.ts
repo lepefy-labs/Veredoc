@@ -124,5 +124,7 @@ test("esempi pubblici usano gli stessi confronti con un riferimento alternativo"
   assert.deepEqual(payExamples.map((change) => change.delta), [-6000, -3375]);
   assert.match(billExamples[0].explanation, /Ricalcolo/);
   assert.match(payExamples[0].explanation, /Conguaglio/);
+  assert.match(payExamples[0].current, /^1\.548,25\s€$/);
+  assert.match(payExamples[0].previous, /^1\.608,25\s€$/);
   assert.ok([...billExamples, ...payExamples].every((item) => item.reconciled));
 });

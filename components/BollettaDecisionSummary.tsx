@@ -4,7 +4,7 @@ import type { billComparison } from "@/lib/parsers/bill-summary";
 import { RISPARMIO_MINIMO_BANNER_EURO } from "@/lib/config/constants";
 
 function eur(value: number) {
-  return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+  return value.toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" });
 }
 
 export default function BollettaDecisionSummary({ data, comparison: marketView, ...history }: HistoryProps & {
