@@ -9,7 +9,7 @@ type DocumentRow = Parameters<typeof summarizeDocument>[0];
 const summaryColumns = Prisma.sql`
   d.id, d."profileId", d.type::text AS type, d."fileName", d.status::text AS status, d."createdAt",
   jsonb_build_object(
-    'competenze_totali', d.analysis->'competenze_totali', 'trattenute_totali', d.analysis->'trattenute_totali',
+    'campi_ambigui', d.analysis->'campi_ambigui', 'competenze_totali', d.analysis->'competenze_totali', 'trattenute_totali', d.analysis->'trattenute_totali',
     'importo_totale', d.analysis->'importo_totale', 'stipendio_netto', d.analysis->'stipendio_netto',
     'fornitore', d.analysis->'fornitore', 'datore_lavoro', d.analysis->'datore_lavoro',
     'periodo', d.analysis->'periodo', 'competenza', d.analysis->'competenza'
@@ -81,7 +81,7 @@ async function historyIndex(userId: string, scope?: InsightRow) {
       jsonb_build_object(
         'tipo', d.analysis->'tipo', 'periodo', d.analysis->'periodo', 'competenza', d.analysis->'competenza',
         'fornitore', d.analysis->'fornitore', 'datore_lavoro', d.analysis->'datore_lavoro',
-        'competenze_totali', d.analysis->'competenze_totali', 'trattenute_totali', d.analysis->'trattenute_totali',
+        'campi_ambigui', d.analysis->'campi_ambigui', 'competenze_totali', d.analysis->'competenze_totali', 'trattenute_totali', d.analysis->'trattenute_totali',
         'importo_totale', d.analysis->'importo_totale', 'stipendio_netto', d.analysis->'stipendio_netto'
       ) AS analysis
     FROM "Document" d

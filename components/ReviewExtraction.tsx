@@ -65,7 +65,7 @@ export default function ReviewExtraction({ id, type, updatedAt, data, original, 
       {flagged.length > 0 && <>
         <h2 className="font-semibold text-base">Dati da verificare sul documento</h2>
         <p>{flagged.map((f) => f.label).join(" · ")}</p>
-        {flagged.filter((f) => issues[f.key] !== "Dato mancante").map((f) => <p key={f.key}>{issues[f.key]}</p>)}
+        {[...new Set(flagged.map((f) => issues[f.key]).filter((s) => s !== "Dato mancante"))].map((s) => <p key={s}>{s}</p>)}
       </>}
       {edited.length > 0 && <p className="font-medium">Dati modificati da te · {edited.map((f) => f.label).join(" · ")}</p>}
       <button type="button" className="min-h-11 font-semibold text-brand underline underline-offset-4"
@@ -76,10 +76,10 @@ export default function ReviewExtraction({ id, type, updatedAt, data, original, 
         <p>Ricopia solo ciò che trovi sul documento. Usa la virgola per i decimali. Lascia vuoti i dati che non conosci. Le modifiche aggiornano il report e i confronti. Il file originale resta invariato.</p>
         <details className="rounded-xl border border-line bg-white px-3">
           <summary className="cursor-pointer py-3 font-semibold">Leggi alcune righe dal PDF</summary>
-          <p>Incolla solo le righe dei totali con le etichette, senza dati personali. Il testo resta nel browser. Scegli i valori suggeriti e controllali prima di salvare.</p>
+          <p>{type === "BUSTA_PAGA" && "Per due totali affiancati, includi le intestazioni nello stesso ordine del cedolino. "}Incolla solo le righe dei totali con le etichette, senza dati personali. Il testo resta nel browser. Scegli i valori suggeriti e controllali prima di salvare.</p>
           <textarea aria-label="Righe del documento" className="my-2 w-full rounded-lg border border-line p-2 text-base" rows={3}
             value={lines} maxLength={12000} onChange={(e) => setLines(e.target.value)}
-            placeholder={type === "BUSTA_PAGA" ? "Totale netto 1.450,72" : "Totale da pagare 86,20 €"} />
+            placeholder={type === "BUSTA_PAGA" ? "Trattenute | Competenze\nTotali del mese | 350,00 | 1.800,72" : "Totale da pagare 86,20 €"} />
           {lines && <div aria-live="polite" className="mb-3">
             {suggestions.ambiguous.length > 0 && <p>Valori discordanti o incompleti. Ricopia a mano le voci dubbie.</p>}
             {!Object.keys(suggestions.values).length && <p>Nessun valore univoco riconosciuto. Puoi inserirlo a mano.</p>}
@@ -105,7 +105,10 @@ export default function ReviewExtraction({ id, type, updatedAt, data, original, 
                 onChange={(e) => change(f.key, e.target.value)} />
               <p id={"note-" + f.key} className={bad ? "text-red-800" : "text-muted"}>
                 {bad ? "Verifica il formato. " + (hint || (f.kind === "party" ? "Ricopia il nome." : "Usa la virgola per i decimali.")) :
-                  f.key in changes ? "Modifica da salvare" : issues[f.key]}
+                  f.key in changes ? "Modifica da salvare" :
+                    issues[f.key] === "Dato mancante" && f.key === "stipendio_lordo"
+                      ? "Cerca la retribuzione lorda del mese. Le competenze possono includere anche rimborsi."
+                      : issues[f.key]}
               </p>
               {original && (edited.includes(f) || f.key in changes) &&
                 <p className="text-muted">Prima lettura · {display(fieldValue(original, f.key)) || "Dato assente"}</p>}

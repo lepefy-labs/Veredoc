@@ -63,6 +63,7 @@ export interface BustaPagaData {
   stipendio_lordo: number | null;
   stipendio_netto: number | null;
   righe_incomplete?: number;
+  campi_ambigui?: string[];
   voci: VoceBustaPaga[];
   contributi_inps: number | null;
   irpef: number | null;

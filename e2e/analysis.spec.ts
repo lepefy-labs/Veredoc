@@ -205,3 +205,37 @@ test("@mobile correzioni dell’utente, conflitti, ricalcolo e aggiornamento off
   expect(after.rawExtracted.stipendio_netto).toBe(1700);
   expect(after.comparison.reason).toBe("none");
 });
+
+test("@mobile un cedolino fotografato con colonne discordanti torna confrontabile dopo la correzione", async ({ page }) => {
+  const email = uniqueEmail("columns");
+  await register(page, email);
+  const account = await prisma.user.findUniqueOrThrow({ where: { email }, include: { profiles: true } });
+  const raw = { datore_lavoro: "Ditta", competenza: "04/2026", stipendio_netto: 1091.71, stipendio_lordo: 1085.4,
+    competenze_totali: null, trattenute_totali: null, contributi_inps: 99.75, irpef: 0, voci: [],
+    campi_ambigui: ["competenze_totali", "trattenute_totali"] };
+  const doc = await prisma.document.create({ data: {
+    userId: account.id, profileId: account.profiles[0].id, status: "DONE", type: "BUSTA_PAGA",
+    fileName: "cedolino.jpg", analysis: raw, rawExtracted: raw,
+  } });
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const endpoint = "/api/documents/" + doc.id;
+  expect((await (await page.request.get(endpoint)).json()).comparison.reason).toBe("conflict");
+  await page.goto("/analyze?id=" + doc.id);
+  const review = page.getByRole("region", { name: "Controllo dei dati" });
+  await expect(review).toContainText("Le colonne riportano importi discordanti");
+  await review.getByRole("button", { name: "Controlla e correggi i dati" }).click();
+  await review.getByText("Leggi alcune righe dal PDF").click();
+  await review.getByLabel("Righe del documento").fill("Trattenute | Competenze\nTotali del mese | 129,19 | 1.220,90");
+  await review.getByRole("button", { name: /Usa · Totale competenze/ }).click();
+  await review.getByRole("button", { name: /Usa · Totale trattenute/ }).click();
+  await review.getByRole("button", { name: "Salva e aggiorna il report" }).click();
+  await expect(review).toContainText("Dati modificati da te");
+  await expect(review).not.toContainText("Le colonne riportano importi discordanti");
+  const saved = await (await page.request.get(endpoint)).json();
+  expect(saved.analysis.competenze_totali).toBe(1220.9);
+  expect(saved.analysis.trattenute_totali).toBe(129.19);
+  expect(saved.analysis.verifica.metrics.scostamento_quadratura).toBe(0);
+  expect(saved.rawExtracted.campi_ambigui).toEqual(raw.campi_ambigui);
+  expect(saved.comparison.reason).toBe("none");
+});

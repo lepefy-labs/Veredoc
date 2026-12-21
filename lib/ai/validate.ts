@@ -1,3 +1,4 @@
+import { ambiguousFee, payrollAmounts } from "./amounts.ts";
 import type { BollettaRaw } from "@/types/bolletta";
 import type { BustaPagaData, PayrollBalance, PayrollPeriodEvent } from "@/types/bustapaga";
 
@@ -104,7 +105,11 @@ export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilev
     throw new Error("Output AI non valido: bolletta senza dati leggibili.");
   }
 
+  const fee = reading(materia.quota_fissa_eur);
+  const uncertainFee = (tipo === "gas" || tipo === "luce") &&
+    ambiguousFee(fee, reading(rete.trasporto_rete_eur), voci);
   return {
+    ...(uncertainFee ? { campi_ambigui: ["materia_energia.quota_fissa_eur"] } : {}),
     tipo_rilevato: detected as "luce" | "gas" | "internet",
     tipo: tipo as BollettaRaw["tipo"],
     fornitore: heading(root.fornitore),
@@ -120,8 +125,8 @@ export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilev
     materia_energia: {
       quota_variabile_eur: reading(materia.quota_variabile_eur),
       quota_variabile_prezzo_kwh: reading(materia.quota_variabile_prezzo_kwh),
-      quota_fissa_eur: reading(materia.quota_fissa_eur),
-      quota_fissa_mensile_eur: reading(materia.quota_fissa_mensile_eur),
+      quota_fissa_eur: uncertainFee ? null : fee,
+      quota_fissa_mensile_eur: uncertainFee ? null : reading(materia.quota_fissa_mensile_eur),
       totale_eur: reading(materia.totale_eur),
     },
     rete_e_oneri: {
@@ -202,8 +207,14 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
     };
   });
 
-  if (!voci.length && [root.stipendio_netto, root.stipendio_lordo, root.competenze_totali,
-      root.trattenute_totali, root.contributi_inps, root.irpef].every((v) => reading(v) == null)) {
+  const amounts = payrollAmounts({
+    competenze_totali: reading(root.competenze_totali),
+    trattenute_totali: reading(root.trattenute_totali),
+    contributi_inps: reading(root.contributi_inps),
+    irpef: reading(root.irpef),
+  }, reading(root.stipendio_netto), root.colonne_totali, voci, root.campi_ambigui);
+  if (!voci.length && [root.stipendio_netto, root.stipendio_lordo, amounts.competenze_totali,
+      amounts.trattenute_totali, amounts.contributi_inps, amounts.irpef].every((v) => reading(v) == null)) {
     throw new Error("Output AI non valido: cedolino senza importi leggibili.");
   }
   return {
@@ -214,14 +225,11 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
     stipendio_netto: reading(root.stipendio_netto),
     voci,
     righe_incomplete: rows.length - voci.length,
-    contributi_inps: reading(root.contributi_inps),
-    irpef: reading(root.irpef),
+    ...amounts,
     tfr_maturato: reading(root.tfr_maturato),
     tfr_progressivo: reading(root.tfr_progressivo),
     saldi_assenze: validatePayrollBalances(root.saldi_assenze),
     eventi_periodo: validatePayrollEvents(root.eventi_periodo),
-    competenze_totali: reading(root.competenze_totali),
-    trattenute_totali: reading(root.trattenute_totali),
     imponibile_previdenziale: reading(root.imponibile_previdenziale),
     imponibile_fiscale: reading(root.imponibile_fiscale),
     irpef_lorda: reading(root.irpef_lorda),

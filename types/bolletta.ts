@@ -44,6 +44,7 @@ export interface BollettaRaw {
   };
   importo_totale: number | null;
   righe_incomplete?: number;
+  campi_ambigui?: string[];
   voci_dettaglio: VoceDettaglio[];
 }
 

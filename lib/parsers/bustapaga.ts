@@ -170,6 +170,14 @@ export function verificaBustaPaga(busta: BustaPagaData): PayrollVerification {
     });
   }
 
+  if (busta.campi_ambigui?.length) {
+    checks.push({
+      id: "importi-discordanti",
+      level: "warning",
+      title: "Importi da ricontrollare",
+      summary: "Alcuni valori discordanti sono stati esclusi. Controlla intestazioni, totali del mese e righe di trattenuta prima di usare il report.",
+    });
+  }
   checks.push(...payrollOperationalChecks(busta));
 
   const warnings = checks.filter((check) => check.level === "warning").length;

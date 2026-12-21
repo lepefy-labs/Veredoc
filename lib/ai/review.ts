@@ -73,6 +73,9 @@ export function netCheck(net: number, gross: number, withheld: number) {
 }
 
 export function inconsistentNet(data: Values) {
+  if (Array.isArray(data.campi_ambigui) && data.campi_ambigui.some(
+    (k) => k === "competenze_totali" || k === "trattenute_totali" || k === "stipendio_netto"
+  )) return true;
   const { stipendio_netto: net, competenze_totali: gross, trattenute_totali: held } = data;
   return typeof net === "number" && typeof gross === "number" && typeof held === "number" &&
     !netCheck(net, gross, held).consistent;
@@ -97,7 +100,17 @@ export function reviewIssues(type: string, data: Values) {
       issues[field.key] = "Formato da verificare";
     }
   }
-  if (type === "BUSTA_PAGA" && inconsistentNet(data))
+  const doubtful = Array.isArray(data.campi_ambigui) ? data.campi_ambigui : [];
+  for (const key of doubtful) {
+    if (key === "materia_energia.quota_fissa_eur")
+      issues[key] = "Verifica la quota fissa di vendita separatamente dal trasporto. Il confronto delle offerte è sospeso.";
+    else if (key === "competenze_totali" || key === "trattenute_totali")
+      issues[key] = "Le colonne riportano importi discordanti. Ricopia il totale dalla riga del mese.";
+    else if (key === "contributi_inps" || key === "irpef")
+      issues[key] = "La voce e il riepilogo non coincidono. Verifica la trattenuta del mese.";
+  }
+  if (type === "BUSTA_PAGA" && !doubtful.includes("competenze_totali") &&
+      !doubtful.includes("trattenute_totali") && inconsistentNet(data))
     issues.stipendio_netto = "Il netto differisce dalle competenze meno le trattenute. Controlla anche eventuali conguagli.";
   if (conflictingDays(data.periodo, data.periodo_giorni))
     issues.periodo_giorni = "Controlla la durata e le date di inizio e fine.";
@@ -138,6 +151,10 @@ export function correct(type: string, data: Values, changes: unknown): Values | 
   if (next.materia_energia && (durationChanged || "materia_energia.quota_fissa_eur" in changes)) {
     const energy = next.materia_energia as Values;
     energy.quota_fissa_mensile_eur = monthly(energy.quota_fissa_eur);
+  }
+  if (Array.isArray(data.campi_ambigui)) {
+    next.campi_ambigui = data.campi_ambigui.filter((k) =>
+      !Object.hasOwn(changes, k) || fieldValue(next, k) == null);
   }
   next.correzioni = [...edited];
   return next;

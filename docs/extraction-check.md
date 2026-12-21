@@ -16,6 +16,32 @@ La prova confronta l’insieme esatto dei campi proposti con i valori attesi. Un
 
 Le tre bollette sono estratti pubblicati in guide. I due cedolini condividono il formato. Il campione ha guidato lo sviluppo delle regole. È una prova di regressione su input selezionati. Non misura la capacità di leggere un documento completo, scansioni, altre impaginazioni o la precisione del modello. Le pagine integrali non sono state certificate come anonime né inviate al provider.
 
+## Facsimili completi · confronto tra fase 5 e fase 6
+
+Quattro documenti sintetici di una pagina, ciascuno in PDF e JPEG con inclinazione, prospettiva, illuminazione, rumore e compressione simulati. Il test di anteprima ha verificato l’identità degli otto file di ingresso tramite SHA-256, dei riferimenti e del modello configurato `claude-haiku-4-5`. Tutti e otto sono stati riconosciuti e validati. Una lettura per file per versione, senza correzioni umane. Le quattro immagini sono state raddrizzate nella versione finale. Le due scadenze assenti sul gas sono rimaste vuote e sono escluse dal denominatore.
+
+| Facsimile | Fase 5 | Prova intermedia | Fase 6 prima dei nuovi controlli | Fase 6 validata |
+| --- | ---: | ---: | ---: | ---: |
+| Luce PDF | 9/9 | 9/9 | 9/9 | 9/9 |
+| Luce JPEG | 9/9 | 9/9 | 8/9 | 8/9 |
+| Gas PDF | 7/7 | 7/7 | 7/7 | 7/7 |
+| Gas JPEG | 6/7 | 5/7 | 7/7 | 7/7 |
+| Straordinari PDF | 7/8 | 8/8 | 8/8 | 8/8 |
+| Straordinari JPEG | 6/8 | 8/8 | 6/8 | 7/8 |
+| Rimborso PDF | 7/8 | 8/8 | 8/8 | 8/8 |
+| Rimborso JPEG | 3/8 | 5/8 | 5/8 | 6/8 |
+| **Totale** | **54/64** | **59/64** | **58/64** | **60/64** |
+
+La [prova intermedia](https://veredoc-oo8tw01td-robertinsmartinvestor-3745s-projects.vercel.app/) con il nuovo prompt e i primi controlli, senza raddrizzamento, dava quattro valori errati e un’omissione. Due trattenute erano state recuperate da righe disallineate con totali incoerenti. Per questo la versione finale richiede la quadratura esatta per completare questi campi. La penultima colonna applica il validatore precedente alle stesse risposte IA della versione finale.
+
+I [risultati per campo](https://veredoc-azwlmghyg-robertinsmartinvestor-3745s-projects.vercel.app/) e il [JSON con le impronte](https://veredoc-azwlmghyg-robertinsmartinvestor-3745s-projects.vercel.app/risultati.json) sono nell’anteprima Vercel ad accesso riservato. Il totale passa dall’84,4% al 93,8%. I due valori errati e le otto omissioni della fase 5 diventano zero valori errati e quattro omissioni dopo la validazione.
+
+- Sulle foto dei cedolini i campi corretti passano da 9/16 a 13/16. Le competenze e le trattenute sono corrette in entrambe, anche quando il rimborso porta le competenze a 1.220,90 € e il lordo è inferiore. I controlli recuperano l’IRPEF di 311,90 € e lo zero esplicito. Sul cedolino con rimborso escludono l’INPS discordante di 226,70 € invece dei 99,75 € attesi.
+- Tre campi prima corretti restano vuoti sulle foto. Sono i lordi di 2.342,80 € e 1.085,40 € e la quota fissa luce di 16,00 €. Sul gas torna corretta la quota di 11,50 € prima confusa con 21,80 € di trasporto.
+- Tutti i netti e i totali da pagare erano e rimangono corretti. Cinque file su otto hanno tutti i campi leggibili corretti nella verifica finale.
+
+Il lotto ha guidato le modifiche. I formati condividono gli stessi contenuti, il modello può variare tra esecuzioni e le singole modifiche non sono isolate sperimentalmente. Questa verifica di regressione riguarda solo i facsimili. Non stima l’affidabilità su foto da telefono o file reali.
+
 ## Prova su documenti integrali e fotografie
 
 1. In un ambiente di prova autorizzato usare un insieme indipendente con fornitori e impaginazioni differenti, PDF nativi, scansioni e foto. Controllare ogni pagina, livello testuale, metadati, codici e QR. Escludere i campioni dubbi.

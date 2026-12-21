@@ -1,3 +1,4 @@
+import { payrollColumn } from "./amounts.ts";
 import { parseInput, reviewFields } from "./review.ts";
 
 // Browser-only second reading of explicitly labelled rows. Never infer a
@@ -21,14 +22,28 @@ export function readLines(type: string, text: string) {
   };
 
   const rows = text.slice(0, 12000).split(/\r?\n/).map((s) => s.replace(/[|:\s]+/g, " ").trim());
-  const columns = rows.some((s) => /\britenute competenze$/i.test(s)) &&
-    !rows.some((s) => /\bcompetenze ritenute$/i.test(s));
+  const headers = rows.flatMap((s) => {
+    const m = /\b(competenze|trattenute|ritenute) (competenze|trattenute|ritenute)$/i.exec(s);
+    if (!m) return [];
+    return [[payrollColumn(m[1]), payrollColumn(m[2])] as const];
+  });
+  const columns = headers[0];
+  const conflicting = columns && (columns[0] === columns[1] ||
+    headers.some(([a, b]) => a !== columns[0] || b !== columns[1]));
   for (const row of rows) {
     if (type === "BUSTA_PAGA") {
-      const pair = /^totale (-?[\d.,]+) (-?[\d.,]+)$/i.exec(row);
-      if (pair && columns) {
-        add("trattenute_totali", pair[1]);
-        add("competenze_totali", pair[2]);
+      const pair = /^(?:totale|totali)(?: del mese)? €? *(-?[\d.,]+) *€? +€? *(-?[\d.,]+) *€?$/i.exec(row);
+      if (pair && conflicting) {
+        ambiguous.add("trattenute_totali");
+        ambiguous.add("competenze_totali");
+      } else if (pair && columns?.[0] && columns[1]) {
+        add(columns[0], pair[1]);
+        add(columns[1], pair[2]);
+      }
+      const single = /^(?:totale|totali) (competenze|trattenute|ritenute) €? *(-?[\d.,]+) *€?$/i.exec(row);
+      if (single) {
+        const key = payrollColumn(single[1]);
+        if (key) add(key, single[2]);
       }
       const net = /^(?:totale netto|netto (?:in busta|a pagare|da pagare)) €? *(-?[\d.,]+) *€?$/i.exec(row);
       if (net) add("stipendio_netto", net[1]);
@@ -46,6 +61,10 @@ export function readLines(type: string, text: string) {
       add("materia_energia.quota_variabile_prezzo_kwh", price[2]);
     const use = /^consumo (?:fatturato|del periodo) ([\d.,]+) (kwh|smc)$/i.exec(row);
     if (use && use[2].toLowerCase() === unit) add("consumi.valore", use[1]);
+  }
+  if (type === "BUSTA_PAGA" && (ambiguous.has("competenze_totali") || ambiguous.has("trattenute_totali"))) {
+    ambiguous.add("competenze_totali");
+    ambiguous.add("trattenute_totali");
   }
   const values: Record<string, string> = {};
   for (const [key, options] of hits) if (!ambiguous.has(key)) values[key] = [...options][0];
