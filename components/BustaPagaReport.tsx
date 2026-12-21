@@ -53,59 +53,49 @@ function moneyValue(value: number | null): string {
 }
 
 export default function BustaPagaReport({ data }: BustaPagaReportProps) {
-  const aliquota = calcolaAliquotaEffettiva(data);
+  const aliquota = data.stipendio_lordo > 0 && data.contributi_inps != null && data.irpef != null ? calcolaAliquotaEffettiva(data) : null;
   const verifica = data.verifica;
+  const warnings = verifica?.checks.filter((check) => check.level === "warning") ?? [];
+  const otherChecks = verifica?.checks.filter((check) => check.level !== "warning") ?? [];
   const balances = data.saldi_assenze ?? [];
   const events = data.eventi_periodo ?? [];
   const hasOperationalData = balances.length > 0 || events.length > 0 || data.tfr_progressivo != null;
 
   return (
-    <div className="space-y-6">
-      {verifica && (
-        <section className={`rounded-2xl border p-6 ${verdictStyle(verifica.verdict)}`}>
-          <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Controllo automatico del cedolino</p>
-          <h2 className="text-2xl font-bold mt-1">{verifica.title}</h2>
-          <p className="text-sm mt-2 max-w-2xl">{verifica.summary}</p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
-            {verifica.checks.map((check) => (
-              <div key={check.id} className={`rounded-xl border p-4 ${checkStyle(check.level)}`}>
-                <div className="flex items-start gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-current text-xs font-bold">
-                    {checkIcon(check.level)}
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold">{check.title}</p>
-                    <p className="text-xs mt-1 opacity-80">{check.summary}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
+    <div className="space-y-6 wrap-anywhere">
+      <section className="overflow-hidden rounded-2xl border border-line bg-white">
+        <div className="bg-brand-dark p-5 text-white sm:p-6">
+          <h2 className="font-semibold">Netto in busta · {data.competenza || "Periodo da verificare"}</h2>
+          <p className="mt-2 text-4xl font-bold tabular-nums">{moneyValue(data.stipendio_netto)}</p>
+          <p className="mt-3 text-sm">Lordo {moneyValue(data.stipendio_lordo)} · {data.datore_lavoro}</p>
+        </div>
+        <div className="space-y-3 p-5 text-sm leading-6 text-ink sm:p-6">
+          <h3 className="text-lg font-semibold">Se il netto è cambiato</h3>
+          <p>Confronta il lordo e le trattenute con il cedolino precedente. Cerca premi, assenze o conguagli. Una singola busta paga può dare indizi sulla differenza.</p>
+          {events.length > 0 && <p><strong>Da confrontare questo mese</strong> · {events.slice(0, 3).map((event) => event.descrizione || EVENT_LABELS[event.tipo]).join(" · ")}</p>}
+          <div className="rounded-xl bg-brand-soft p-4">
+            <h3 className="font-semibold">Chiedi all’ufficio paghe</h3>
+            <p>{warnings.length ? `«Potete aiutarmi a verificare questa segnalazione sul cedolino? ${warnings[0].title}. Quali voci devo confrontare?»` :
+              "«Quali voci hanno inciso sul netto questo mese? Quali si ripeteranno sul prossimo cedolino?»"}</p>
           </div>
-
-          <p className="text-xs mt-5 opacity-70">
-            Veredoc controlla coerenza matematica e valori anomali visibili nel cedolino. Contratto, conguagli e situazione fiscale annuale possono richiedere una verifica professionale.
-          </p>
+          <a className="inline-flex min-h-11 items-center font-semibold text-brand underline" href="#trattenute">Controlla contributi, imposte e voci</a>
+        </div>
+      </section>
+      {verifica && (
+        <section className={`rounded-2xl border p-5 ${verdictStyle(verifica.verdict)}`}>
+          <p className="text-sm font-semibold">Controllo automatico del cedolino</p>
+          <h2 className="mt-1 text-xl font-bold">{verifica.title}</h2>
+          <p className="mt-2 text-sm leading-6">{verifica.summary}</p>
+          {warnings.map((check) => <Check key={check.id} check={check} />)}
+          {otherChecks.length > 0 && (
+            <details className="mt-3">
+              <summary className="cursor-pointer py-3 text-sm font-semibold underline">Altri controlli ({otherChecks.length})</summary>
+              {otherChecks.map((check) => <Check key={check.id} check={check} />)}
+            </details>
+          )}
+          <p className="mt-3 text-sm">Verifica le segnalazioni sul cedolino originale. Il controllo automatico può sbagliare e non verifica il contratto o la situazione fiscale annuale.</p>
         </section>
       )}
-
-      <Card>
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Il tuo mese in breve</p>
-            <h3 className="font-semibold text-ink mt-1">Da lordo a netto</h3>
-          </div>
-          <span className="text-2xl font-bold font-mono text-success">
-            {data.stipendio_netto.toLocaleString("it-IT", { style: "currency", currency: "EUR" })}
-          </span>
-        </div>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat label="Datore di lavoro" value={data.datore_lavoro} />
-          <Stat label="Competenza" value={data.competenza} />
-          <Stat label="Lordo" value={data.stipendio_lordo.toLocaleString("it-IT", { style: "currency", currency: "EUR" })} mono />
-          <Stat label="Netto" value={data.stipendio_netto.toLocaleString("it-IT", { style: "currency", currency: "EUR" })} mono highlight />
-        </div>
-      </Card>
 
       {hasOperationalData && (
         <Card>
@@ -163,11 +153,11 @@ export default function BustaPagaReport({ data }: BustaPagaReportProps) {
       )}
 
       <Card>
-        <h3 className="font-semibold text-ink mb-4">Trattenute e imponibili</h3>
+        <h3 id="trattenute" className="scroll-mt-24 font-semibold text-ink mb-4">Trattenute e imponibili</h3>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat label="Contributi INPS" value={data.contributi_inps.toLocaleString("it-IT", { style: "currency", currency: "EUR" })} mono />
-          <Stat label="IRPEF" value={data.irpef.toLocaleString("it-IT", { style: "currency", currency: "EUR" })} mono />
-          <Stat label="Incidenza trattenute principali" value={`${aliquota}%`} mono />
+          <Stat label="Contributi INPS" value={moneyValue(data.contributi_inps)} mono />
+          <Stat label="IRPEF" value={moneyValue(data.irpef)} mono />
+          <Stat label="Incidenza trattenute principali" value={aliquota == null ? "—" : `${aliquota}%`} mono />
           {data.tfr_maturato != null && <Stat label="TFR maturato nel periodo" value={moneyValue(data.tfr_maturato)} mono />}
           {data.imponibile_previdenziale != null && <Stat label="Imponibile previdenziale" value={moneyValue(data.imponibile_previdenziale)} mono />}
           {data.imponibile_fiscale != null && <Stat label="Imponibile fiscale" value={moneyValue(data.imponibile_fiscale)} mono />}
@@ -188,7 +178,8 @@ export default function BustaPagaReport({ data }: BustaPagaReportProps) {
               <span className="w-28 text-right">Importo</span>
               <span className="w-28 text-right hidden sm:block">Tipo</span>
             </div>
-            {data.voci.map((voce, i) => (
+            {!data.voci?.length && <p className="text-sm">Nessuna voce di dettaglio leggibile. Verifica il file originale.</p>}
+            {data.voci?.map((voce, i) => (
               <div key={i} className="flex items-start gap-4 px-3 py-3 rounded-lg hover:bg-page border-b border-line last:border-0">
                 <div className="flex-1">
                   <p className="text-sm font-medium text-ink">{voce.nome}</p>
@@ -205,6 +196,18 @@ export default function BustaPagaReport({ data }: BustaPagaReportProps) {
           </div>
         </details>
       </Card>
+    </div>
+  );
+}
+
+function Check({ check }: { check: PayrollCheck }) {
+  return (
+    <div className={`mt-3 flex items-start gap-3 rounded-xl border p-4 text-sm leading-6 text-ink ${checkStyle(check.level)}`}>
+      <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full border border-current font-bold">{checkIcon(check.level)}</span>
+      <div>
+        <p className="font-semibold">{check.level === "warning" && "Da verificare · "}{check.title}</p>
+        <p>{check.summary}</p>
+      </div>
     </div>
   );
 }

@@ -239,12 +239,28 @@ test("@mobile la guida pubblica conserva le spunte e si può stampare", async ({
   await page.goto(`/guide/${slug}`);
 
   const documents = page.getByRole("region", { name: "Documenti e dati da preparare" });
+  await expect(documents.getByRole("checkbox")).toHaveCount(1);
+  const rented = documents.getByRole("radio", { name: "Affitto o comodato registrato" });
+  await rented.check();
   const rental = documents.getByRole("checkbox", { name: "Se sei in affitto o in comodato registrato" });
   await expect(rental).not.toBeChecked();
   await rental.check();
   await expect(documents.getByRole("status")).toContainText("1 voce spuntata");
   await page.reload();
   await expect(rental).toBeChecked();
+  await documents.getByRole("radio", { name: "Casa di proprietà" }).check();
+  await expect(rental).toHaveCount(0);
+  await expect(documents.getByRole("status")).toContainText("0 su 2");
+  await rented.check();
+  await expect(rental).toBeChecked();
+  const common = documents.getByRole("checkbox", { name: "Indirizzo e persone che si trasferiscono" });
+  await common.check();
+  await expect(documents.getByRole("status")).toContainText("Da verificare");
+  await documents.getByRole("combobox").selectOption("needed");
+  await expect(documents.getByRole("checkbox")).toHaveCount(3);
+  await documents.getByRole("combobox").selectOption("none");
+  await expect(documents.getByRole("status")).toContainText("Promemoria completato");
+  await common.uncheck();
   await expect(page.getByRole("button", { name: "Stampa la guida" })).toBeVisible();
 
   await page.emulateMedia({ media: "print" });
@@ -320,7 +336,7 @@ test("le guide su bollette, casa e agevolazioni sono accessibili senza account",
   });
   const example = page.getByRole("table", { name: "Esempio di lettura dello scontrino luce" });
   await expect(example.getByRole("row", { name: /Subtotale dell’esempio/ })).toContainText("39,40 €");
-  await expect(page.getByRole("link", { name: "Vai all’analisi della bolletta" })).toHaveAttribute("href", "/analyze");
+  await expect(page.getByRole("link", { name: "Vai all’analisi della bolletta" })).toHaveAttribute("href", "/analisi?tipo=bolletta");
   await page.getByRole("region", { name: "Guide collegate" }).locator('a[href="/guide/bonus-sociale-luce-gas-acqua"]').click();
   await expect(page.getByRole("region", { name: "Guide collegate" }).locator('a[href="/guide/preparazione-dsu-isee"]')).toBeVisible();
 });
@@ -410,6 +426,7 @@ test("gli eventi delle guide usano solo esito e identificativo pubblico", async 
   }));
 
   await page.goto(`/guide/${slug}`);
+  await page.getByRole("radio", { name: "Affitto o comodato registrato" }).check();
   await page.getByRole("checkbox", { name: "Se sei in affitto o in comodato registrato" }).check();
   const portal = page.getByRole("link", { name: "Vai al cambio di residenza su ANPR" });
   await portal.evaluate((element) => element.addEventListener("click", (event) => event.preventDefault()));

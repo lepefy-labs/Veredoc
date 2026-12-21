@@ -62,7 +62,7 @@ export default async function GuidesPage({ searchParams }: Props) {
               {results.map(({ title, href, description, authority }) => (
                 <li key={href + title} className="relative rounded-xl border border-line bg-white px-5 py-4 hover:border-brand focus-within:ring-2 focus-within:ring-brand">
                   <p className="text-sm font-medium text-ink">
-                    {authority ? "Sito ufficiale · " + authority + " ↗" : href === "/analyze" ? "Analisi · Richiede accesso" :
+                    {authority ? "Sito ufficiale · " + authority + " ↗" : href.startsWith("/analisi?") ? "Esempio gratuito · Senza accesso" :
                       href === cafPath ? "Promemoria gratuito" : "Guida gratuita"}
                   </p>
                   <h3 className="mt-1 text-lg font-semibold text-brand">

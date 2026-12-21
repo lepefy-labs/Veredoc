@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const origin = "https://www.veredoc.it";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const entries: MetadataRoute.Sitemap = ["/", "/privacy", "/termini"].map((pathname) => ({
+  const entries: MetadataRoute.Sitemap = ["/", "/analisi", "/privacy", "/termini"].map((pathname) => ({
     url: new URL(pathname, origin).href,
   }));
 

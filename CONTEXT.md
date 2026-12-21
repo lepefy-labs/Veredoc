@@ -8,7 +8,7 @@
 
 Veredoc aiuta a trovare guide e servizi ufficiali, preparare una pratica con una checklist e riprendere le attività salvate. L’analisi di bollette (luce, gas, internet) e buste paga resta accessibile da Documenti e direttamente da `/analyze`: l’utente carica PDF/JPG/PNG e la pipeline riconosce il tipo supportato.
 
-- **Bollette:** lettura strutturata, confronto mercato, verdetto sintetico e azione consigliata.
+- **Bollette:** totale e periodo, voci da verificare e confronto mercato per luce e gas.
 - **Buste paga:** lettura strutturata, controlli deterministici di coerenza/anomalia, ferie/permessi/ROL, TFR e voci variabili quando esplicitamente presenti.
 - **Profili di analisi:** uno stesso account può separare i documenti di persone, case/nuclei e attività diverse.
 - **Storico intelligente:** i confronti longitudinali vengono calcolati esclusivamente tra documenti dello stesso profilo e dello stesso tipo.
@@ -71,6 +71,7 @@ app/
   account/                          spazio account: email, password, piano, profili, notifiche, privacy
   verify-email/                     conferma email da link (verifica o cambio)
   arrivederci/                      conferma dopo l'eliminazione dell'account
+  analisi/                          esempi pubblici bolletta e cedolino
   analyze/                          upload auto-detect, selezione profilo esplicita
   dashboard/                        Home autenticata: ricerca, attività e accesso ai documenti
     documenti/                      archivio: filtro profilo, storico e analisi
@@ -98,7 +99,7 @@ components/
   ProfileDashboard.tsx
   DocumentList.tsx
   HistoricalInsights.tsx
-  BustaPagaReport.tsx               report anomaly-first + dati operativi payroll
+  BustaPagaReport.tsx               netto, verifiche e dati operativi payroll
 lib/
   profiles/selection.ts
   insights/history.ts
@@ -121,13 +122,19 @@ supabase/rls.sql
 
 ---
 
+## Percorsi pubblici e invio dei documenti
+
+La guida cambio di residenza con edizione `pv_residenza_1` usa `lib/pratiche/residence-checklist.ts` per filtrare i cinque elementi editoriali (comuni, tre titoli alternativi, allegati). Mantiene le spunte per titolo nella chiave locale esistente, legge anche i vecchi array e non deduce il titolo. Cambiare casa selezionata riapre la verifica degli allegati. Le risposte irrisolte restano in stampa e impediscono il completamento. Promemoria locale e pratica autenticata restano separati.
+
+La home e la ricerca portano a `/analisi?tipo=bolletta` o `/analisi?tipo=busta-paga`. Gli esempi sono dati di fantasia statici, senza caricamento o consumo della quota. `/analyze` resta protetta, anche per i collegamenti diretti ai report.
+
 ## Flusso upload
 
 1. Utente autenticato.
 2. `/analyze` carica i profili e risolve il profilo richiesto; un id assente o non valido ricade sul profilo default lato UI.
 3. L'utente vede `Per chi è questo documento?` e può cambiare profilo prima dell'upload.
 4. Su mobile l'utente può scegliere `Scatta foto` (fotocamera posteriore quando supportata) oppure `Scegli file`; su desktop resta disponibile drag & drop/file picker.
-5. Piano e quota sono verificati prima dello Storage.
+5. La selezione resta in memoria nel browser. PRO prepara localmente una copia PDF con oscuramenti manuali facoltativi. Entrambi i piani mostrano nome, profilo, dimensione e dati inviati prima della conferma. Solo «Invia e analizza» avvia il POST. In caso di esito incerto la UI richiede di verificare Documenti prima del reinvio. Piano e quota sono verificati sul server prima dello Storage.
 6. File validato tramite magic bytes/MIME e limite 10 MB.
 7. Il backend accetta `profileId` solo se appartiene allo stesso `userId`; senza id usa il profilo default.
 8. Il documento nasce `PENDING` con `userId + profileId`.
@@ -315,7 +322,7 @@ Il motore trend applica anche un filtro `profileId` interno. L’archivio può e
 
 ### Bollette
 
-`BollettaDecisionSummary.tsx` porta in alto verdetto, risparmio potenziale e azione consigliata. `BollettaReport.tsx` mantiene il dettaglio tecnico e le offerte.
+Il riepilogo in `BollettaReport.tsx` parte dal totale al centesimo e dal periodo. `lib/parsers/bill-summary.ts` limita le stime ai confronti luce e gas aggiornati con quote note, offerte valide, stima affidabile e dati sufficienti per la media. Il report cedolino evidenzia il netto e le segnalazioni, con i controlli secondari espandibili. Il confronto con il mese precedente è un suggerimento di verifica manuale.
 
 Offerte nel confronto (`lib/parsers/market-offers.ts`): il confronto include offerte nel periodo di validità e nell'ultimo snapshot della categoria. La finestra di 12 ore rimane compatibile con le righe storiche importate una alla volta. I nuovi snapshot assegnano a tutte le offerte la stessa data del file ARERA. Il confronto salva `offerte_aggiornate_al`. Il report mostra la data e avvisa quando manca, supera i sette giorni o contiene offerte scadute. In questi casi la sintesi per luce e gas invita ad aggiornare il confronto prima di usare le stime. Il ricalcolo usa il job `refresh-market-rates` o il pulsante `Aggiorna confronto mercato`.
 

@@ -19,6 +19,7 @@ export default function FileUploader({ onUpload, loading }: FileUploaderProps) {
 
   function validateFile(file: File): string | null {
     if (!ACCEPTED_FILE_TYPES.includes(file.type)) return "Tipo file non supportato. Usa PDF, JPG o PNG.";
+    if (!file.size) return "Il file è vuoto. Scegli un altro documento.";
     if (file.size > MAX_FILE_SIZE_BYTES) return "File troppo grande. Massimo 10MB.";
     return null;
   }
@@ -26,6 +27,7 @@ export default function FileUploader({ onUpload, loading }: FileUploaderProps) {
   function handleFile(file: File) {
     const err = validateFile(file);
     if (err) {
+      setSelectedFile(null);
       setError(err);
       return;
     }
@@ -36,6 +38,11 @@ export default function FileUploader({ onUpload, loading }: FileUploaderProps) {
   function onDrop(e: DragEvent) {
     e.preventDefault();
     setDragging(false);
+    if (e.dataTransfer.files.length > 1) {
+      setSelectedFile(null);
+      setError("Scegli un solo file per volta. Per più pagine usa un unico PDF.");
+      return;
+    }
     const file = e.dataTransfer.files[0];
     if (file) handleFile(file);
   }
@@ -54,7 +61,7 @@ export default function FileUploader({ onUpload, loading }: FileUploaderProps) {
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-brand/20 bg-brand-soft px-4 py-3">
-        <p className="text-sm font-medium text-ink">Non devi scegliere il tipo di documento.</p>
+        <p className="text-sm font-medium text-ink">Scegli un documento completo e leggibile.</p>
         <p className="mt-1 text-xs leading-5 text-muted">Veredoc riconosce automaticamente bollette luce, gas, internet/telefonia e buste paga.</p>
       </div>
 
@@ -149,7 +156,7 @@ export default function FileUploader({ onUpload, loading }: FileUploaderProps) {
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
       <Button onClick={handleSubmit} disabled={!selectedFile || loading} loading={loading} size="lg" className="min-h-12 w-full">
-        {loading ? TEXTS.upload.analyzing : TEXTS.upload.analyzeButton}
+        {loading ? TEXTS.upload.analyzing : "Rivedi prima di inviare"}
       </Button>
     </div>
   );

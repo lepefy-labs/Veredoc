@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useState, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams, useRouter } from "next/navigation";
 import FileUploader from "@/components/FileUploader";
@@ -9,170 +9,151 @@ import DocumentRedactor from "@/components/DocumentRedactor";
 import ProfileSelector from "@/components/ProfileSelector";
 import Card from "@/components/ui/Card";
 import Link from "next/link";
-import { TEXTS } from "@/lib/config/texts";
+import AnalysisPrivacy from "@/components/AnalysisPrivacy";
+import { resolveEntitlements } from "@/lib/account/entitlements";
+import { MAX_FILE_SIZE_BYTES } from "@/lib/config/constants";
 
-type FlowState = "idle" | "redacting" | "uploading" | "done";
+type Draft = { file: File; pdf?: { base64: string; areas: number } };
+type Issue = { message: string; uncertain?: boolean; expired?: boolean };
 
 function AnalyzeFlow({ initialDocumentId, profileId }: { initialDocumentId: string | null; profileId: string | null }) {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const [documentId, setDocumentId] = useState<string | null>(initialDocumentId);
-  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(profileId);
-  const [flowState, setFlowState] = useState<FlowState>("idle");
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<{ id: string; label: string } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [issue, setIssue] = useState<Issue | null>(null);
+  const [sending, setSending] = useState(false);
+  const [checkedArchive, setCheckedArchive] = useState(false);
+  const busy = useRef(false);
   const [docMeta, setDocMeta] = useState<DocMeta | null>(null);
+  const { plan, monthlyAnalyses } = resolveEntitlements(session?.user?.plan);
+  const isPro = plan === "PRO";
+  const editing = isPro && draft && !draft.pdf;
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const handleProfileSelect = useCallback((nextProfileId: string) => {
-    setSelectedProfileId(nextProfileId);
-    setUploadError(null);
-    if (profileId !== nextProfileId) {
-      router.replace(`/analyze?profile=${encodeURIComponent(nextProfileId)}`, { scroll: false });
-    }
-  }, [profileId, router]);
+  const selectProfile = useCallback((id: string, label: string) => setProfile({ id, label }), []);
 
-  function resetToForm() {
-    setDocumentId(null);
-    setDocMeta(null);
-    setFlowState("idle");
-    setPendingFile(null);
-    setUploadError(null);
-    router.replace(selectedProfileId ? `/analyze?profile=${encodeURIComponent(selectedProfileId)}` : "/analyze");
-  }
-
-  async function handleUpload(file: File) {
-    setUploadError(null);
-    if (!selectedProfileId) {
-      setUploadError("Seleziona il profilo a cui appartiene il documento prima di continuare.");
-      return;
-    }
-
-    const isPro = session?.user?.plan === "PRO";
-
-    if (isPro) {
-      setPendingFile(file);
-      setFlowState("redacting");
-      return;
-    }
-
-    setPendingFile(file);
-    setFlowState("uploading");
-
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("profileId", selectedProfileId);
-    const res = await fetch("/api/documents/upload", {
-      method: "POST",
-      body: formData,
+  function changeDraft(next: Draft | null) {
+    setIssue(null);
+    setCheckedArchive(false);
+    setDraft(next);
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
     });
+  }
 
-    if (!res.ok) {
-      const data = await res.json() as { error: string; message?: string };
-      setUploadError(data.message ?? data.error ?? "Errore durante l'upload.");
-      setFlowState("idle");
-      return;
+  async function send() {
+    if (!draft || !profile || busy.current || editing || (issue?.uncertain && !checkedArchive)) return;
+    busy.current = true;
+    setSending(true);
+    setCheckedArchive(false);
+    setIssue(null);
+    let received = false;
+    try {
+      const { file, pdf } = draft;
+      const options: RequestInit = { method: "POST", signal: AbortSignal.timeout(90000) };
+      if (pdf) {
+        options.headers = { "Content-Type": "application/json" };
+        options.body = JSON.stringify({ fileBase64: pdf.base64, mimeType: "application/pdf", fileName: file.name, profileId: profile.id });
+      } else {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("profileId", profile.id);
+        options.body = form;
+      }
+      const res = await fetch("/api/documents/upload", options);
+      const data = await res.json().catch(() => null);
+      if (res.status >= 400 && res.status < 500 && res.status !== 408) {
+        const message = res.status === 401 ? "Sessione scaduta. Accedi di nuovo e riseleziona il file."
+          : res.status === 413 ? "Il file supera il limite di invio. Prova con un PDF più leggero."
+          : res.status === 429 ? data?.message ?? "Limite raggiunto. Controlla il tuo piano in Account."
+          : data?.error ?? "File non accettato. Verifica il documento e il profilo.";
+        setIssue({ message, expired: res.status === 401 });
+        return;
+      }
+      if (!res.ok || typeof data?.id !== "string" || !data.id) throw new Error("unconfirmed");
+      router.replace("/analyze?id=" + encodeURIComponent(data.id));
+      received = true;
+    } catch {
+      setIssue({ uncertain: true, message: "Ricezione da verificare. Controlla se il file è già in Documenti prima di riprovare, per evitare una seconda analisi." });
+    } finally {
+      if (!received) {
+        busy.current = false;
+        setSending(false);
+      }
     }
-
-    const data = await res.json() as { id: string };
-    setDocumentId(data.id);
-    setFlowState("done");
-    router.replace(`/analyze?id=${data.id}`);
   }
 
-  async function handleRedacted(redactedPdfBase64: string) {
-    if (!pendingFile || !selectedProfileId) {
-      setUploadError("Profilo del documento non disponibile. Torna al caricamento e selezionalo di nuovo.");
-      setFlowState("idle");
-      return;
-    }
+  if (status === "loading") return <main className="p-8 text-center" role="status">Caricamento…</main>;
+  if (!session) return <main className="p-8 text-center"><Link className="text-brand underline" href={"/login?callbackUrl=" + encodeURIComponent(initialDocumentId ? "/analyze?id=" + encodeURIComponent(initialDocumentId) : "/analyze")}>Accedi per continuare</Link></main>;
 
-    setFlowState("uploading");
-    setUploadError(null);
-
-    const res = await fetch("/api/documents/upload", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fileBase64: redactedPdfBase64,
-        mimeType: "application/pdf",
-        fileName: pendingFile.name,
-        profileId: selectedProfileId,
-      }),
-    });
-
-    if (!res.ok) {
-      const data = await res.json() as { error: string; message?: string };
-      setUploadError(data.message ?? data.error ?? "Errore durante l'upload.");
-      setFlowState("idle");
-      return;
-    }
-
-    const data = await res.json() as { id: string };
-    setDocumentId(data.id);
-    setFlowState("done");
-    router.replace(`/analyze?id=${data.id}`);
-  }
-
-  const pageTitle = documentId && docMeta ? docMeta.title : TEXTS.upload.title;
-  const pageSubtitle = documentId && docMeta ? docMeta.subtitle : TEXTS.upload.subtitle;
-
-  if (status === "loading") {
-    return <main className="min-h-screen flex items-center justify-center px-4"><p className="text-sm text-muted">Caricamento...</p></main>;
-  }
-
-  if (!session) {
-    return (
-      <main className="min-h-screen flex items-center justify-center px-4">
-        <div className="text-center space-y-4">
-          <p className="text-ink font-medium">Non sei autenticato.</p>
-          <div className="flex gap-3 justify-center">
-            <Link href="/login" className="inline-flex items-center justify-center px-5 py-2 bg-brand text-white rounded-lg font-medium hover:bg-brand-dark transition-colors text-sm">Accedi</Link>
-            <span className="self-center text-muted text-sm">oppure</span>
-            <Link href="/register" className="inline-flex items-center justify-center px-5 py-2 bg-white text-ink border border-line rounded-lg font-medium hover:bg-page transition-colors text-sm">Registrati</Link>
-          </div>
-        </div>
-      </main>
-    );
-  }
+  const bytes = draft?.pdf ? Math.floor(draft.pdf.base64.replace(/=+$/, "").length * 3 / 4) : draft?.file.size ?? 0;
+  const oversize = bytes > MAX_FILE_SIZE_BYTES;
+  const step = !draft ? 1 : editing ? 2 : isPro ? 3 : 2;
+  const title = initialDocumentId ? docMeta?.title ?? "La tua analisi" : !draft ? "Scegli il documento" : editing ? "Oscura i dati personali" : "Controlla prima di inviare";
 
   return (
     <main className="min-h-screen px-4 pb-28 pt-6 sm:py-10">
-      <div className="max-w-2xl mx-auto space-y-6 sm:space-y-8">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            {!documentId && <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-brand sm:hidden">Nuova analisi</p>}
-            <h1 className="text-2xl font-bold text-ink">{pageTitle}</h1>
-            {pageSubtitle && <p className="text-sm text-muted mt-1">{pageSubtitle}</p>}
-          </div>
-          <Link href="/dashboard/documenti" className="hidden text-sm text-brand hover:underline sm:block">Documenti →</Link>
+      <div className="mx-auto max-w-2xl space-y-5 text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-brand">
+          <span>{initialDocumentId ? "Analisi documento" : `Passaggio ${step} di ${isPro ? 3 : 2}`}</span>
+          <Link className="inline-flex min-h-11 items-center underline" href="/dashboard/documenti">I miei documenti</Link>
         </div>
-
-        {documentId ? (
-          <AnalysisResult documentId={documentId} onReset={resetToForm} onDocLoaded={setDocMeta} />
-        ) : flowState === "redacting" && pendingFile ? (
+        <div>
+          <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{title}</h1>
+          {docMeta?.subtitle && <p className="mt-1 wrap-anywhere text-sm text-muted">{docMeta.subtitle}</p>}
+          {!initialDocumentId && <p className="mt-2 text-sm">Piano {isPro ? "PRO" : "gratuito"} · fino a {monthlyAnalyses} analisi al mese · <Link href="/account" target="_blank" rel="noopener" className="text-brand underline">Controlla utilizzo ↗</Link></p>}
+        </div>
+        {initialDocumentId ? (
+          <AnalysisResult documentId={initialDocumentId} onReset={() => router.replace("/analyze")} onDocLoaded={setDocMeta} />
+        ) : !draft ? (
           <Card>
-            <div className="mb-4 rounded-lg border border-line bg-page px-3 py-2">
-              <p className="text-xs text-muted">Il documento resterà associato al profilo scelto prima dell&apos;upload.</p>
-            </div>
-            <p className="text-sm font-medium text-ink mb-4">Oscura i dati personali prima di inviare il documento</p>
-            <DocumentRedactor file={pendingFile} onReady={handleRedacted} onCancel={resetToForm} />
-          </Card>
-        ) : flowState === "uploading" ? (
-          <Card><div className="flex items-center justify-center py-12"><p className="text-sm text-muted">Invio documento in corso...</p></div></Card>
-        ) : (
-          <Card>
-            <div className="space-y-5">
-              <ProfileSelector
-                initialProfileId={profileId}
-                selectedProfileId={selectedProfileId}
-                onSelect={handleProfileSelect}
-              />
-              <div className="border-t border-line pt-5">
-                <FileUploader onUpload={handleUpload} loading={false} />
+            <div className="space-y-4">
+              <ProfileSelector initialProfileId={profile?.id ?? profileId} selectedProfileId={profile?.id ?? null} onSelect={selectProfile} />
+              <div className="text-sm leading-6">
+                <p>Il file resta sul dispositivo fino alla conferma. {isPro ? "Nel prossimo passaggio puoi coprire i dati personali." : "Se vuoi coprire dati personali, prepara una copia oscurata prima di sceglierla."}</p>
+                <AnalysisPrivacy />
               </div>
+              {profile && <FileUploader onUpload={(file) => changeDraft({ file })} loading={false} />}
+              <Link className="inline-flex min-h-11 items-center font-semibold text-brand underline" href="/analisi">Guarda gli esempi gratuiti</Link>
             </div>
-            {uploadError && <p className="mt-3 text-sm text-danger" role="alert">{uploadError}</p>}
           </Card>
+        ) : (
+          <>
+            {isPro && <div hidden={!editing}><Card>
+              <p className="mb-4 text-sm leading-6">Trascina sui dati da coprire. Lascia leggibili importi, date e voci. Controlla tutte le pagine prima di proseguire.</p>
+              <DocumentRedactor file={draft.file} onReady={(base64, areas) => changeDraft({ file: draft.file, pdf: { base64, areas } })} onCancel={() => changeDraft(null)} />
+            </Card></div>}
+            {!editing && <Card>
+              <div className="space-y-4 text-sm leading-6">
+                <dl className="grid gap-3 rounded-xl bg-brand-soft p-4">
+                  <div><dt>Profilo</dt><dd className="wrap-anywhere font-semibold">{profile?.label}</dd></div>
+                  <div><dt>Nome del file inviato</dt><dd className="wrap-anywhere font-semibold">{draft.file.name}</dd></div>
+                  <div><dt>Contenuto · {Math.ceil(bytes / 1024).toLocaleString("it-IT")} KB</dt>
+                    <dd className="font-semibold">{draft.pdf ? "Copia PDF · " + (draft.pdf.areas ? "aree coperte manualmente " + draft.pdf.areas : "nessuna area oscurata") : "File originale, senza modifiche di Veredoc"}</dd></div>
+                </dl>
+                <p>Il nome del file e tutti i dati visibili saranno inviati per l’analisi. Controlla che il documento sia quello giusto. Potrai eliminarlo da Documenti.</p>
+                <AnalysisPrivacy />
+                {oversize && <p role="alert" className="font-semibold text-danger">La copia supera 10 MB. Scegli un file più leggero.</p>}
+                {issue && <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">
+                  <p role="alert">{issue.message}</p>
+                  {issue.expired && <Link className="font-semibold underline" href="/login?callbackUrl=%2Fanalyze">Accedi di nuovo</Link>}
+                  {issue.uncertain && <>
+                    <Link href="/dashboard/documenti" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold underline">Apri Documenti ↗</Link>
+                    <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={checkedArchive} onChange={(e) => setCheckedArchive(e.target.checked)} />Ho verificato che il file manca</label>
+                  </>}
+                </div>}
+                {sending && <p role="status">Invio in corso. Tieni aperta questa pagina.</p>}
+                <button type="button" disabled={sending || oversize || issue?.expired || (issue?.uncertain && !checkedArchive)}
+                  className="min-h-12 w-full rounded-lg bg-brand px-4 font-semibold text-white hover:bg-brand-dark disabled:opacity-50" onClick={send}>Invia e analizza</button>
+                <div className="flex flex-wrap justify-between gap-2">
+                  <button disabled={sending} className="min-h-11 font-semibold text-brand underline" onClick={() => changeDraft(null)}>Cambia file o profilo</button>
+                  {draft.pdf && <button disabled={sending} className="min-h-11 font-semibold text-brand underline" onClick={() => changeDraft({ file: draft.file })}>Rivedi oscuramenti</button>}
+                </div>
+              </div>
+            </Card>}
+          </>
         )}
       </div>
     </main>
@@ -184,7 +165,7 @@ function AnalyzeContent() {
   const urlId = searchParams.get("id");
   const profileId = searchParams.get("profile");
 
-  return <AnalyzeFlow key={urlId ?? "new"} initialDocumentId={urlId} profileId={profileId} />;
+  return <AnalyzeFlow key={urlId ? "result:" + urlId : "new:" + (profileId ?? "")} initialDocumentId={urlId} profileId={profileId} />;
 }
 
 export default function AnalyzePage() {

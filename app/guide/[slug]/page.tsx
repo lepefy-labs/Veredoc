@@ -161,10 +161,10 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           {isBillGuide
-            ? "Accedi per caricare una bolletta e vedere un riepilogo di costi, consumi e condizioni."
-            : "Accedi per salvare i passaggi della pratica nel tuo account. Le spunte di questa pagina restano nel browser."}
+            ? "Guarda un esempio gratuito di costi e consumi. Per usare la tua bolletta potrai accedere dopo."
+            : "Accedi per salvare i passaggi della pratica nel tuo account. La pratica è separata. Le scelte e le spunte di questa pagina restano nel browser."}
         </p>
-        <Link href={isBillGuide ? "/analyze" : `/pratiche/${item.slug}?da=${entryPoint}`} prefetch={false} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+        <Link href={isBillGuide ? "/analisi?tipo=bolletta" : `/pratiche/${item.slug}?da=${entryPoint}`} prefetch={false} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
           {isBillGuide ? "Vai all’analisi della bolletta" : "Continua con la checklist"}
         </Link>
       </section>

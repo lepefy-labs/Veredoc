@@ -57,7 +57,9 @@ function LoginContent() {
     <main className="flex flex-1 items-start justify-center px-4 py-10 sm:py-16">
       <div className="w-full max-w-sm">
         <h1 className="mb-4 text-center text-2xl font-bold text-ink">
-          Accedi{registrationCallback.split("?")[0] === "/pratiche/preparazione-dsu-isee" ? " per la pratica ISEE" : ""}
+          Accedi{registrationCallback.split("?")[0] === "/pratiche/preparazione-dsu-isee" ? " per la pratica ISEE" :
+            registrationCallback.split("?")[0] === "/analyze" ? " per l’analisi del documento" :
+            registrationCallback.split("?")[0] === "/pratiche/cambio-residenza" ? " per il cambio di residenza" : ""}
         </h1>
         <p className="text-sm text-center text-muted mb-6">
           {TEXTS.auth.noAccount}{" "}

@@ -16,7 +16,7 @@ const KIND_LABELS: Record<string, string> = {
 interface ProfileSelectorProps {
   initialProfileId: string | null;
   selectedProfileId: string | null;
-  onSelect: (profileId: string) => void;
+  onSelect: (profileId: string, label: string) => void;
 }
 
 export default function ProfileSelector({
@@ -24,7 +24,9 @@ export default function ProfileSelector({
   selectedProfileId,
   onSelect,
 }: ProfileSelectorProps) {
+  const [requestedId] = useState(initialProfileId);
   const [profiles, setProfiles] = useState<AnalysisProfileOption[]>([]);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +38,7 @@ export default function ProfileSelector({
       setError(null);
 
       try {
-        const response = await fetch("/api/profiles", { cache: "no-store" });
+        const response = await fetch("/api/profiles", { cache: "no-store", signal: AbortSignal.timeout(20000) });
         if (!response.ok) throw new Error("profiles_fetch_failed");
 
         const data = await response.json() as { profiles?: AnalysisProfileOption[] };
@@ -44,8 +46,9 @@ export default function ProfileSelector({
         if (cancelled) return;
 
         setProfiles(nextProfiles);
-        const resolved = resolveProfileId(nextProfiles, initialProfileId);
-        if (resolved && resolved !== selectedProfileId) onSelect(resolved);
+        const resolved = resolveProfileId(nextProfiles, requestedId);
+        const current = nextProfiles.find((profile) => profile.id === resolved);
+        if (current) onSelect(current.id, current.label);
       } catch {
         if (!cancelled) setError("Impossibile caricare i profili. Riprova tra poco.");
       } finally {
@@ -55,7 +58,7 @@ export default function ProfileSelector({
 
     void loadProfiles();
     return () => { cancelled = true; };
-  }, [initialProfileId, onSelect, selectedProfileId]);
+  }, [requestedId, onSelect, attempt]);
 
   if (loading) {
     return (
@@ -71,6 +74,7 @@ export default function ProfileSelector({
       <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-4">
         <p className="text-sm font-semibold text-danger">Profili non disponibili</p>
         <p className="text-xs text-danger mt-1">{error}</p>
+        <button type="button" className="min-h-11 font-semibold text-brand underline" onClick={() => setAttempt((n) => n + 1)}>Ricarica profili</button>
       </div>
     );
   }
@@ -79,9 +83,9 @@ export default function ProfileSelector({
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4">
         <p className="text-sm font-semibold text-ink">Nessun profilo disponibile</p>
-        <p className="text-xs text-muted mt-1">Crea un profilo dalla dashboard prima di caricare un documento.</p>
-        <Link href="/dashboard" className="inline-flex mt-3 text-sm font-semibold text-brand hover:text-brand-dark">
-          Vai alla dashboard →
+        <p className="text-xs text-muted mt-1">Crea un profilo dalla pagina Account prima di caricare un documento.</p>
+        <Link href="/account" className="inline-flex mt-3 text-sm font-semibold text-brand hover:text-brand-dark">
+          Vai ad Account →
         </Link>
       </div>
     );
@@ -99,7 +103,10 @@ export default function ProfileSelector({
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <select
           value={selectedProfileId ?? ""}
-          onChange={(event) => onSelect(event.target.value)}
+          onChange={(event) => {
+            const profile = profiles.find((item) => item.id === event.target.value);
+            if (profile) onSelect(profile.id, profile.label);
+          }}
           className="min-w-0 flex-1 rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-brand"
           aria-label="Profilo del documento"
         >
@@ -110,7 +117,7 @@ export default function ProfileSelector({
           ))}
         </select>
 
-        <Link href="/dashboard" className="shrink-0 text-xs font-semibold text-brand hover:text-brand-dark">
+        <Link href="/account" className="shrink-0 text-xs font-semibold text-brand hover:text-brand-dark">
           Gestisci profili
         </Link>
       </div>

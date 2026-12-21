@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import BollettaReport from "@/components/BollettaReport";
-import BollettaDecisionSummary from "@/components/BollettaDecisionSummary";
 import BustaPagaReport from "@/components/BustaPagaReport";
 import { BollettaAnalysis } from "@/types/bolletta";
 import { BustaPagaData } from "@/types/bustapaga";
@@ -45,31 +44,12 @@ const FAST_POLL_WINDOW_MS = 2 * 60 * 1000;
 const SLOW_THRESHOLD_MS = 90 * 1000;
 const MAX_WAIT_MS = 10 * 60 * 1000;
 
-const LOADING_MESSAGES = [
-  "Riconosco il tipo di documento...",
-  "Leggo le voci principali...",
-  "Controllo coerenza e dati...",
-  "Preparo il risultato...",
-];
-
 function LoadingSpinner({ title, note }: { title?: string; note?: string }) {
-  const [msgIdx, setMsgIdx] = useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    intervalRef.current = setInterval(() => {
-      setMsgIdx((i) => (i + 1) % LOADING_MESSAGES.length);
-    }, 3000);
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, []);
-
   return (
-    <div className="flex flex-col items-center gap-4 py-12 text-center">
+    <div role="status" className="flex flex-col items-center gap-4 py-12 text-center">
       <div className="w-10 h-10 border-4 border-brand border-t-transparent rounded-full animate-spin" />
-      <p className="text-sm font-medium text-ink transition-all">{title ?? LOADING_MESSAGES[msgIdx]}</p>
-      <p className="max-w-sm text-xs text-muted">{note ?? "L'analisi richiede circa 30-60 secondi"}</p>
+      <p className="text-sm font-medium text-ink transition-all">{title ?? "Analisi in corso…"}</p>
+      <p className="max-w-sm text-xs text-muted">{note ?? "La pagina si aggiorna automaticamente."}</p>
     </div>
   );
 }
@@ -85,7 +65,7 @@ function ReceivedNotice({ emailNotification }: { emailNotification: boolean }) {
           <p className="text-sm text-[#166534]/90">
             {emailNotification
               ? "Puoi lasciare questa pagina: riceverai un'email quando il risultato sarà disponibile."
-              : "Puoi lasciare questa pagina: ritroverai il risultato nella dashboard appena sarà pronto."}
+              : "Puoi lasciare questa pagina: ritroverai il risultato in Documenti appena sarà pronto."}
           </p>
         </div>
       </div>
@@ -117,6 +97,7 @@ function resolveDocMeta(doc: DocumentData): DocMeta {
 
 export default function AnalysisResult({ documentId, onReset, onDocLoaded }: AnalysisResultProps) {
   const [doc, setDoc] = useState<DocumentData | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [polls, setPolls] = useState(0);
   const [waitStartedAt, setWaitStartedAt] = useState(() => Date.now());
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -124,6 +105,7 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
   const [retryError, setRetryError] = useState<string | null>(null);
 
   function applyDoc(data: DocumentData, startedAt = waitStartedAt) {
+    setLoadError(false);
     setDoc(data);
     setPolls((p) => p + 1);
     setElapsedMs(Date.now() - startedAt);
@@ -133,9 +115,13 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
   }
 
   function fetchDoc(startedAt = waitStartedAt) {
-    return fetch(`/api/documents/${documentId}`)
+    return fetch(`/api/documents/${documentId}`, { cache: "no-store", signal: AbortSignal.timeout(20000) })
       .then((r) => r.ok ? r.json() : null)
-      .then((data) => data && applyDoc(data as DocumentData, startedAt));
+      .then((data) => {
+        if (!["PENDING", "PROCESSING", "AWAITING_CONFIRMATION", "DONE", "ERROR"].includes(data?.status) || (data.status === "DONE" && !data.analysis)) throw new Error("unavailable");
+        applyDoc(data as DocumentData, startedAt);
+      })
+      .catch(() => setLoadError(true));
   }
 
   useEffect(() => {
@@ -181,7 +167,17 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
     }
   }
 
-  if (!doc) return null;
+  if (loadError) return (
+    <div className="space-y-3 rounded-xl border border-line bg-white p-5 text-sm">
+      <p role="alert">Non riesco ad aprire il risultato. Controlla la connessione o verifica che il documento sia ancora nel tuo account.</p>
+      <button className="min-h-11 font-semibold text-brand underline" onClick={() => {
+        setLoadError(false);
+        setDoc(null);
+        resumeWaiting();
+      }}>Ricarica il risultato</button>
+    </div>
+  );
+  if (!doc) return <p role="status">Controllo lo stato del documento…</p>;
 
   if (doc.status === "AWAITING_CONFIRMATION") {
     return (
@@ -212,7 +208,7 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
           <p className="text-sm text-muted">
             {doc.emailNotification
               ? "Il documento resta in coda e il sistema lo riprende automaticamente: ti invieremo un'email quando il risultato sarà pronto."
-              : "Il documento resta in coda e il sistema lo riprende automaticamente: puoi ritrovarlo più tardi nella dashboard."}
+              : "Il documento resta in coda e il sistema lo riprende automaticamente: puoi ritrovarlo più tardi in Documenti."}
           </p>
           <div className="flex flex-wrap gap-3 justify-center">
             <button
@@ -222,10 +218,10 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
               Controlla di nuovo
             </button>
             <a
-              href="/dashboard"
+              href="/dashboard/documenti"
               className="inline-flex items-center justify-center px-4 py-2 bg-white text-ink border border-line rounded-lg text-sm font-medium hover:bg-page transition-colors"
             >
-              Vai alla dashboard
+              Vai a Documenti
             </a>
           </div>
         </div>
@@ -248,7 +244,7 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
     const note = slow
       ? emailNotification
         ? "Sta impiegando più del previsto. Puoi chiudere questa pagina: ti invieremo un'email quando il risultato sarà pronto."
-        : "Sta impiegando più del previsto. Puoi chiudere questa pagina: ritroverai il risultato nella dashboard."
+        : "Sta impiegando più del previsto. Puoi chiudere questa pagina: ritroverai il risultato in Documenti."
       : undefined;
 
     return (
@@ -306,13 +302,5 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
     return <BustaPagaReport data={doc.analysis as BustaPagaData} />;
   }
 
-  const bolletta = doc.analysis as BollettaAnalysis;
-  return (
-    <div className="space-y-6">
-      <BollettaDecisionSummary data={bolletta} />
-      <div id="confronto-mercato">
-        <BollettaReport data={bolletta} documentId={doc.id} />
-      </div>
-    </div>
-  );
+  return <BollettaReport data={doc.analysis as BollettaAnalysis} documentId={doc.id} />;
 }

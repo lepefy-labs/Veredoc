@@ -40,7 +40,7 @@ export default async function Home() {
             </ul>
             <div className="mt-3 flex flex-wrap gap-x-6">
               <Link href="/guide" className={action}>Leggi le guide gratuite</Link>
-              <Link href="/analyze" className={action}>Analizza un documento</Link>
+              <Link href="/analisi" className={action}>Analizza un documento</Link>
             </div>
           </div>
           {guides.some(supportsCaf) && (
@@ -96,7 +96,7 @@ function DocumentHome() {
         <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-20">
           <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-6xl">Capisci meglio bollette e buste paga.</h1>
           <p className="mt-4 max-w-xl text-lg leading-7 text-muted">Carica un documento per leggere le voci principali e capire quali punti meritano una verifica.</p>
-          <Link href="/analyze" className={`${action} mt-5`}>Analizza un documento</Link>
+          <Link href="/analisi" className={`${action} mt-5`}>Analizza un documento</Link>
         </div>
       </section>
       <section id="prezzi" className="mx-auto w-full max-w-4xl px-4 py-16 sm:px-6 sm:py-20">

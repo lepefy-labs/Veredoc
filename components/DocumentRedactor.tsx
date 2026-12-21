@@ -16,7 +16,7 @@ interface Rect {
 
 interface DocumentRedactorProps {
   file: File;
-  onReady: (redactedPdfBase64: string) => void;
+  onReady: (redactedPdfBase64: string, areas: number) => void;
   onCancel: () => void;
 }
 
@@ -31,7 +31,7 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
   const [preview, setPreview] = useState<Rect | null>(null);
   const [loading, setLoading] = useState(true);
   const [composing, setComposing] = useState(false);
-  const [skipModal, setSkipModal] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Render document to pages[]
   useEffect(() => {
@@ -44,6 +44,7 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
         const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         const pageDataUrls: string[] = [];
         for (let i = 1; i <= pdf.numPages; i++) {
+          if (cancelled) return;
           const page = await pdf.getPage(i);
           const viewport = page.getViewport({ scale: 1.5 });
           const canvas = document.createElement("canvas");
@@ -51,35 +52,41 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
           canvas.height = viewport.height;
           const ctx = canvas.getContext("2d")!;
           await page.render({ canvasContext: ctx, viewport }).promise;
-          pageDataUrls.push(canvas.toDataURL("image/png"));
+          const image = canvas.toDataURL("image/png");
+          if (image === "data:,") throw new Error("canvas");
+          pageDataUrls.push(image);
         }
         if (!cancelled) {
           setPages(pageDataUrls);
           setRects(pageDataUrls.map(() => []));
         }
       } else {
-        // JPEG or PNG: single page
-        const blob = new Blob([arrayBuffer], { type: file.type });
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
+        const url = URL.createObjectURL(file);
+        try {
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          if (cancelled) return;
           const canvas = document.createElement("canvas");
           canvas.width = img.naturalWidth;
           canvas.height = img.naturalHeight;
-          const ctx = canvas.getContext("2d")!;
-          ctx.drawImage(img, 0, 0);
+          canvas.getContext("2d")!.drawImage(img, 0, 0);
+          const image = canvas.toDataURL("image/png");
+          if (image === "data:,") throw new Error("canvas");
+          setPages([image]);
+          setRects([[]]);
+        } finally {
           URL.revokeObjectURL(url);
-          if (!cancelled) {
-            const dataUrl = canvas.toDataURL("image/png");
-            setPages([dataUrl]);
-            setRects([[]] );
-          }
-        };
-        img.src = url;
+        }
       }
       if (!cancelled) setLoading(false);
     }
-    loadFile();
+    void loadFile().catch(() => {
+      if (!cancelled) {
+        setLoading(false);
+        setError("Anteprima non disponibile. Verifica che il file sia leggibile e senza password, poi scegli di nuovo il documento.");
+      }
+    });
     return () => { cancelled = true; };
   }, [file]);
 
@@ -103,6 +110,7 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
       }
     };
     img.src = pages[currentPage];
+    return () => { img.onload = null; };
   }, [pages, currentPage, rects, preview]);
 
   function getCanvasCoords(e: React.MouseEvent | React.TouchEvent) {
@@ -168,7 +176,6 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
   function onTouchStart(e: React.TouchEvent) {
     touchCountRef.current = e.touches.length;
     if (e.touches.length > 1) return; // pinch/zoom: let browser handle
-    e.preventDefault();
     const pt = getCanvasCoords(e);
     setDrawing(true);
     setStartPoint(pt);
@@ -177,7 +184,6 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
 
   function onTouchMove(e: React.TouchEvent) {
     if (e.touches.length > 1 || !drawing || !startPoint) return;
-    e.preventDefault();
     const pt = getCanvasCoords(e);
     setPreview({
       x: Math.min(pt.x, startPoint.x),
@@ -194,7 +200,6 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
       setPreview(null);
       return;
     }
-    e.preventDefault();
     const changedTouch = e.changedTouches[0];
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
@@ -230,67 +235,54 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
     });
   }
 
-  const hasAnyRect = rects.some((arr) => arr.length > 0);
-
-  function handleSkip() {
-    if (!hasAnyRect) {
-      setSkipModal(true);
-    } else {
-      handleSubmit();
-    }
-  }
-
   const handleSubmit = useCallback(async () => {
+    if (!pages.length || composing) return;
+    setError(null);
     setComposing(true);
     try {
       const pdfDoc = await PDFDocument.create();
       for (let i = 0; i < pages.length; i++) {
         const offscreen = document.createElement("canvas");
         const img = new Image();
-        await new Promise<void>((res) => {
-          img.onload = () => {
-            offscreen.width = img.naturalWidth;
-            offscreen.height = img.naturalHeight;
-            const ctx = offscreen.getContext("2d")!;
-            ctx.drawImage(img, 0, 0);
-            (rects[i] ?? []).forEach((r) => {
-              ctx.fillStyle = "black";
-              ctx.fillRect(r.x, r.y, r.width, r.height);
-            });
-            res();
-          };
-          img.src = pages[i];
-        });
-
-        const pngBytes = await new Promise<Uint8Array>((res) => {
-          offscreen.toBlob((blob) => {
-            blob!.arrayBuffer().then((ab) => res(new Uint8Array(ab)));
-          }, "image/png");
-        });
-
+        img.src = pages[i];
+        await img.decode();
+        offscreen.width = img.naturalWidth;
+        offscreen.height = img.naturalHeight;
+        const ctx = offscreen.getContext("2d")!;
+        ctx.drawImage(img, 0, 0);
+        for (const r of rects[i] ?? []) {
+          ctx.fillStyle = "black";
+          ctx.fillRect(Math.floor(r.x), Math.floor(r.y), Math.ceil(r.width) + 1, Math.ceil(r.height) + 1);
+        }
+        const blob = await new Promise<Blob | null>((resolve) => offscreen.toBlob(resolve, "image/png"));
+        if (!blob) throw new Error("canvas");
+        const pngBytes = new Uint8Array(await blob.arrayBuffer());
         const pngImage = await pdfDoc.embedPng(pngBytes);
         const page = pdfDoc.addPage([pngImage.width, pngImage.height]);
         page.drawImage(pngImage, { x: 0, y: 0, width: pngImage.width, height: pngImage.height });
       }
 
       const pdfBytes = await pdfDoc.saveAsBase64();
-      onReady(pdfBytes);
+      onReady(pdfBytes, rects.reduce((sum, page) => sum + page.length, 0));
+    } catch {
+      setError("Impossibile preparare la copia. Nessun file inviato. Riprova o scegli un file più leggero.");
     } finally {
       setComposing(false);
     }
-  }, [pages, rects, onReady]);
+  }, [pages, rects, onReady, composing]);
 
-  if (loading) {
+  if (loading || !pages.length) {
     return (
-      <div className="flex items-center justify-center py-16">
-        <p className="text-sm text-muted">Caricamento documento...</p>
+      <div className="text-center text-sm">
+        {error ? <p role="alert">{error}</p> : <p role="status">Preparo l’anteprima…</p>}
+        <button className="min-h-11 font-semibold text-brand underline" onClick={onCancel}>Torna alla scelta del file</button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* Page header */}
+    <fieldset disabled={composing} className="min-w-0 space-y-4">
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-ink">
           Pagina {currentPage + 1} di {pages.length}
@@ -298,15 +290,15 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
         <div className="flex gap-2">
           <button
             onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
-            disabled={currentPage === 0}
-            className="px-3 py-1 rounded border border-line text-sm disabled:opacity-40 hover:bg-page"
+            aria-label="Pagina precedente" disabled={currentPage === 0}
+            className="min-h-11 min-w-11 rounded border border-line text-sm disabled:opacity-40 hover:bg-page"
           >
             ‹
           </button>
           <button
             onClick={() => setCurrentPage((p) => Math.min(pages.length - 1, p + 1))}
-            disabled={currentPage === pages.length - 1}
-            className="px-3 py-1 rounded border border-line text-sm disabled:opacity-40 hover:bg-page"
+            aria-label="Pagina successiva" disabled={currentPage === pages.length - 1}
+            className="min-h-11 min-w-11 rounded border border-line text-sm disabled:opacity-40 hover:bg-page"
           >
             ›
           </button>
@@ -318,7 +310,7 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
         <canvas
           ref={canvasRef}
           className="w-full h-auto block"
-          style={{ cursor: "crosshair" }}
+          style={{ cursor: "crosshair", touchAction: "pinch-zoom", pointerEvents: composing ? "none" : "auto" }}
           onMouseDown={onMouseDown}
           onMouseMove={onMouseMove}
           onMouseUp={onMouseUp}
@@ -352,46 +344,15 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
         </div>
         <div className="flex gap-2">
           <button
-            onClick={handleSkip}
-            className="px-4 py-2 rounded-lg border border-line text-sm text-muted hover:bg-page"
-          >
-            Salta
-          </button>
-          <button
             onClick={handleSubmit}
             disabled={composing}
             className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium hover:bg-brand-dark disabled:opacity-50"
           >
-            {composing ? "Preparazione..." : "Invia →"}
+            {composing ? "Preparazione..." : "Rivedi il documento"}
           </button>
         </div>
       </div>
 
-      {/* Skip confirmation modal */}
-      {skipModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-sm w-full space-y-4 shadow-xl">
-            <p className="text-ink font-medium">Nessuna area oscurata. Procedere?</p>
-            <p className="text-sm text-muted">
-              Il documento verrà inviato senza oscuramenti. I dati personali visibili saranno inclusi nell&apos;analisi.
-            </p>
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={() => setSkipModal(false)}
-                className="px-4 py-2 rounded-lg border border-line text-sm"
-              >
-                Torna indietro
-              </button>
-              <button
-                onClick={() => { setSkipModal(false); handleSubmit(); }}
-                className="px-4 py-2 rounded-lg bg-brand text-white text-sm font-medium"
-              >
-                Procedi
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </fieldset>
   );
 }

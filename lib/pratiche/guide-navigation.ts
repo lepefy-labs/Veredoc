@@ -160,10 +160,17 @@ const aliases: Readonly<Record<string, string>> = {
 };
 
 const documentAnalysis: DirectoryEntry = {
-  href: "/analyze",
+  href: "/analisi?tipo=busta-paga",
   title: "Analizza una busta paga",
-  description: "Carica un cedolino per leggere le voci principali e controllare i punti che meritano una verifica.",
+  description: "Esplora un esempio di cedolino con netto e trattenute. Accedi solo se vuoi caricare il tuo.",
   keywords: "stipendio cedolino",
+};
+
+const billAnalysis: DirectoryEntry = {
+  href: "/analisi?tipo=bolletta",
+  title: "Analizza la tua bolletta",
+  description: "Esplora un esempio di costi e consumi. Accedi solo se vuoi caricare il tuo documento.",
+  keywords: "luce gas energia",
 };
 
 function normalize(value: string) {
@@ -205,6 +212,7 @@ function matchDirectory(guides: readonly GuideSummary[], query: string) {
     })),
     ...immigrationDirectory(guides).filter((entry) => entry.authority),
     documentAnalysis,
+    billAnalysis,
   ];
 
   const words = queryTerms(query);
@@ -304,7 +312,7 @@ export function guideSearch(guides: readonly GuideSummary[], query: string): Sea
       !/\b(telefono|acqua|internet|bonus|voltura|subentro)\b/.test(phrase)) {
     return { prompt: "Vuoi capire la spesa per luce o gas?", results: [
       ...available(guides, "come-leggere-bolletta-luce-gas"),
-      { href: "/analyze", title: "Analizza la tua bolletta", description: "Carica il documento per esaminare costi e consumi.", keywords: "" },
+      billAnalysis,
     ] };
   }
   if (/\b(nat[oa] (mi[oa] |un |una )?(figli[oa]|bimb[oa]|bambin[oa])|ho avuto (un|una) (figli[oa]|bimb[oa]|bambin[oa])|nuov[oa] nat[oa])\b/.test(phrase)) {

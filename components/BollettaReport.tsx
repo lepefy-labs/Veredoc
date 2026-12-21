@@ -3,8 +3,8 @@
 import { useState, useRef, useEffect } from "react";
 import Card from "@/components/ui/Card";
 import { BollettaAnalysis, OffertaMercato } from "@/types/bolletta";
-import { RISPARMIO_MINIMO_BANNER_EURO } from "@/lib/config/constants";
-import { TEXTS } from "@/lib/config/texts";
+import BollettaDecisionSummary from "@/components/BollettaDecisionSummary";
+import { billComparison } from "@/lib/parsers/bill-summary";
 import { getProviderDisplay } from "@/lib/utils/provider";
 import { getMarketFreshness } from "@/lib/parsers/market-offers";
 
@@ -38,34 +38,27 @@ function fmtKwh(value: number | null | undefined): string {
 export default function BollettaReport({ data, documentId }: BollettaReportProps) {
   const [refreshing, setRefreshing] = useState(false);
 
+  const [refreshError, setRefreshError] = useState(false);
   const handleRefreshMarket = async () => {
+    setRefreshError(false);
     setRefreshing(true);
     try {
       const res = await fetch(`/api/documents/${documentId}/refresh-market`, {
-        method: "POST",
+        method: "POST", signal: AbortSignal.timeout(30000),
       });
-      if (res.ok) {
-        window.location.reload();
-      }
+      if (!res.ok) throw new Error("refresh");
+      window.location.reload();
     } catch {
-      // non critico
+      setRefreshError(true);
     } finally {
       setRefreshing(false);
     }
   };
 
   const confronto = data.confronto_mercato;
-  const risparmiAnnuo = confronto?.miglior_risparmio_annuo ?? 0;
   const [marketNow] = useState(() => new Date());
-  const isEnergy = data.tipo === "luce" || data.tipo === "gas";
-  const freshness = getMarketFreshness(
-    confronto?.offerte_aggiornate_al ?? data.ultimo_aggiornamento_mercato, confronto?.offerte ?? [], marketNow
-  );
-  const mostraBanner = (!isEnergy || !freshness.stale) && freshness.expiredCount === 0 && confronto?.miglior_risparmio_mensile !== null &&
-    (confronto?.miglior_risparmio_mensile ?? 0) > 0 &&
-    risparmiAnnuo > 0 &&
-    risparmiAnnuo >= RISPARMIO_MINIMO_BANNER_EURO;
-
+  const comparison = billComparison(data, marketNow);
+  const { energy: isEnergy, freshness, reliable, available, outdated } = comparison;
   const unitaConsumi = data.consumi?.unita?.toUpperCase() ?? 'KWH';
   const unitaLabel = unitaConsumi === 'SMC' ? '€/Smc' : '€/kWh';
 
@@ -73,21 +66,13 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
   const totale = data.importo_totale ?? 0;
   const canoRai = data.altro?.canone_rai_eur ?? 0;
   const baseConfronto = totale - canoRai;
-  const pctNegoziabile = baseConfronto > 0 ? Math.round((materiaEur / baseConfronto) * 100) : null;
+  const quotaMateria = baseConfronto > 0 ? Math.round((materiaEur / baseConfronto) * 100) : null;
 
-  const haBreakdown = materiaEur > 0 || (data.rete_e_oneri?.totale_eur ?? 0) > 0;
+  const haBreakdown = isEnergy && (materiaEur > 0 || (data.rete_e_oneri?.totale_eur ?? 0) > 0);
 
   return (
-    <div className="space-y-6">
-      {mostraBanner && (
-        <div className="bg-success rounded-xl p-6 text-white">
-          <p className="text-sm font-medium uppercase tracking-wide opacity-80">{TEXTS.analysis.savingBanner}</p>
-          <p className="font-mono text-4xl font-bold mt-1">
-            {risparmiAnnuo.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}
-          </p>
-          <p className="text-sm mt-1 opacity-80">{TEXTS.analysis.perYear}</p>
-        </div>
-      )}
+    <div className="space-y-6 wrap-anywhere">
+      <BollettaDecisionSummary data={data} comparison={comparison} />
 
       <Card>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -110,7 +95,7 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
 
       {haBreakdown && (
         <div className="rounded-xl border border-line bg-page p-5">
-          <h3 className="font-semibold text-ink mb-4">Cosa puoi negoziare cambiando fornitore</h3>
+          <h3 className="font-semibold text-ink mb-4">Come si compone la spesa</h3>
           {materiaEur > 0 && (
             <div className="mb-3">
               <div className="flex justify-between items-baseline">
@@ -145,7 +130,7 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
           {(data.rete_e_oneri?.totale_eur ?? 0) + (data.imposte?.totale_eur ?? 0) > 0 && (
             <div className="mb-3">
               <div className="flex justify-between items-baseline">
-                <span className="text-sm font-semibold text-muted">Costi fissi di sistema <span className="font-normal text-xs">(uguali per tutti)</span></span>
+                <span className="text-sm font-semibold text-muted">Rete, oneri e imposte</span>
                 <span className="font-mono text-sm font-semibold text-muted">
                   {fmt((data.rete_e_oneri?.totale_eur ?? 0) + (data.imposte?.totale_eur ?? 0))}
                 </span>
@@ -154,19 +139,19 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
             </div>
           )}
 
-          {canoRai > 0 && (
+          {(canoRai > 0 || data.altro?.altri_eur) ? (
             <div className="mb-3">
               <div className="flex justify-between items-baseline">
-                <span className="text-sm font-semibold text-muted">Altro <span className="font-normal text-xs">(canone RAI, ecc.)</span></span>
+                <span className="text-sm font-semibold text-muted">Altre voci</span>
                 <span className="font-mono text-sm font-semibold text-muted">{fmt(canoRai + (data.altro?.altri_eur ?? 0))}</span>
               </div>
             </div>
-          )}
+          ) : null}
 
-          {pctNegoziabile !== null && (
+          {materiaEur > 0 && quotaMateria !== null && quotaMateria <= 100 && (
             <div className="mt-4 pt-3 border-t border-line">
               <p className="text-sm font-medium text-brand">
-                ▸ Il {pctNegoziabile}% della tua bolletta è negoziabile cambiando fornitore
+                La materia energia rappresenta circa il {quotaMateria}% del totale{canoRai > 0 ? " escluso il canone RAI" : ""}.
               </p>
             </div>
           )}
@@ -176,7 +161,8 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
       <Card>
         <h3 className="font-semibold text-ink mb-4">Voci in dettaglio</h3>
         <div className="space-y-3">
-          {data.voci_dettaglio.map((voce, i) => (
+          {!data.voci_dettaglio?.length && <p className="text-sm">Nessuna voce di dettaglio leggibile. Verifica il file originale.</p>}
+          {data.voci_dettaglio?.map((voce, i) => (
             <div key={i} className="flex justify-between items-start gap-4 pb-3 border-b border-line last:border-0 last:pb-0">
               <div>
                 <p className="text-sm font-medium text-ink">{voce.nome}</p>
@@ -190,81 +176,32 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
         </div>
       </Card>
 
-      {confronto && confronto.prezzo_kwh_attuale !== null && (
+      {isEnergy && <section id="confronto-mercato" className="scroll-mt-24 space-y-3">
+      {confronto && available && (
         <Card>
           <h3 className="font-semibold text-ink mb-1">Confronto con il mercato</h3>
           <MarketFreshness {...freshness} showSource={isEnergy} />
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 mb-4">
+          {!reliable && <p className="mb-3 text-sm">Dati incompleti o da aggiornare. Le differenze di prezzo non sono disponibili.</p>}
+          {reliable && <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 mb-4">
             {confronto.costo_materia_mensile_attuale !== null && (
               <Stat label="Materia energia/mese" value={fmt(confronto.costo_materia_mensile_attuale)} mono />
             )}
             {confronto.media_mercato_mensile !== null && (
-              <Stat label="Media top 10 offerte/mese" value={fmt(confronto.media_mercato_mensile)} mono />
+              <Stat label="Media mensile (fino a 10 offerte)" value={fmt(confronto.media_mercato_mensile)} mono />
             )}
             {confronto.minimo_mercato_mensile !== null && (
-              <Stat label="Minimo mercato/mese" value={fmt(confronto.minimo_mercato_mensile)} mono />
+              <Stat label="Minimo mensile tra le offerte" value={fmt(confronto.minimo_mercato_mensile)} mono />
             )}
             {confronto.kwh_mese_stimati !== null && (
               <Stat label={`${unitaConsumi}/mese stimati`} value={`${confronto.kwh_mese_stimati}`} mono />
             )}
-          </div>
+          </div>}
 
-          {confronto.percentuale_sopra_media !== null && (() => {
-            const pct = confronto.percentuale_sopra_media;
-            if (pct > 5) {
-              return (
-                <div className="rounded-lg px-4 py-3 mb-4 bg-red-50">
-                  <p className="text-sm font-medium text-red-700">
-                    Stai pagando circa il {Math.abs(pct)}% in più della media delle migliori offerte sulla materia energia
-                  </p>
-                </div>
-              );
-            }
-            if (pct < -5) {
-              return (
-                <div className="rounded-lg px-4 py-3 mb-4" style={{ background: '#F0FDF4', border: '1px solid #86EFAC' }}>
-                  <p className="text-sm font-medium" style={{ color: '#166534' }}>
-                    Ottimo — la tua offerta attuale è già sotto la media di mercato del {Math.abs(pct)}%.
-                  </p>
-                </div>
-              );
-            }
-            return (
-              <div className="rounded-lg px-4 py-3 mb-4 bg-yellow-50">
-                <p className="text-sm font-medium text-yellow-700">
-                  {TEXTS.analysis.goodDeal}
-                </p>
-              </div>
-            );
-          })()}
-
-          {confronto.offerte.length >= 2 && (() => {
-            const migliore = confronto.offerte[0];
-            const minKwh = [...confronto.offerte].sort((a, b) => a.prezzo_kwh - b.prezzo_kwh)[0];
-            if (minKwh && migliore && minKwh.provider !== migliore.provider && minKwh.break_even_kwh !== null) {
-              return (
-                <div className="rounded-lg bg-blue-50 border border-blue-100 px-4 py-3 mb-4">
-                  <p className="text-sm text-blue-800">
-                    💡 <strong>{minKwh.provider}</strong> ha il prezzo più basso ({fmtKwh(minKwh.prezzo_kwh)} {unitaLabel})
-                    {minKwh.quota_fissa_mensile ? ` ma con quota fissa di ${fmt(minKwh.quota_fissa_mensile, 0)}/mese` : ""}.
-                    {confronto.kwh_mese_stimati && (
-                      <> Con i tuoi {confronto.kwh_mese_stimati} {unitaConsumi} mensili, <strong>{migliore.provider}</strong> ti conviene di più.
-                      {minKwh.break_even_kwh !== null && (
-                        <> {minKwh.provider} diventerebbe conveniente oltre {minKwh.break_even_kwh} {unitaConsumi}/mese.</>
-                      )}</>
-                    )}
-                  </p>
-                </div>
-              );
-            }
-            return null;
-          })()}
-
-          {confronto.offerte.length > 0 && (
+          {!outdated && confronto.offerte.length > 0 && (
             <OfferteSection
               offerte={confronto.offerte}
               unitaLabel={unitaLabel}
-              stimaAffidabile={confronto.stima_affidabile}
+              stimaAffidabile={reliable}
               percentualeSopraMedia={confronto.percentuale_sopra_media}
               areraPrezzo={confronto.arera_prezzo_kwh}
             />
@@ -272,12 +209,10 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
         </Card>
       )}
 
-      {(!confronto || confronto.prezzo_kwh_attuale === null) && (
+      {!available && (
         <Card>
           <p className="text-sm text-muted">
-            {data.confronto_mercato_stato === "non_disponibile"
-              ? "Il confronto con le offerte di mercato è temporaneamente non disponibile. La lettura della bolletta è completa; il confronto verrà aggiornato automaticamente oppure puoi aggiornarlo ora."
-              : TEXTS.analysis.noMarketData}
+            Mancano prezzi o offerte confrontabili. Puoi provare ad aggiornare i dati di mercato.
           </p>
           {isEnergy && freshness.snapshotAt && <p className="mt-2 text-xs text-muted">
             Ultimi dati ARERA disponibili del {formatSnapshotDate(freshness.snapshotAt)}.
@@ -286,6 +221,7 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
       )}
 
       <div className="text-center pt-2">
+        {refreshError && <p role="alert" className="text-sm text-danger">Aggiornamento non riuscito. I dati precedenti sono ancora visibili. Riprova più tardi.</p>}
         <button
           onClick={handleRefreshMarket}
           disabled={refreshing}
@@ -294,6 +230,7 @@ export default function BollettaReport({ data, documentId }: BollettaReportProps
           {refreshing ? "Aggiornamento..." : "Aggiorna confronto mercato"}
         </button>
       </div>
+      </section>}
     </div>
   );
 }
@@ -366,13 +303,13 @@ function OfferteSection({ offerte, unitaLabel, stimaAffidabile, percentualeSopra
   return (
     <>
       <h4 className="text-sm font-semibold text-ink mb-3">
-        {(percentualeSopraMedia ?? 0) < -5
+        {!stimaAffidabile || percentualeSopraMedia == null || percentualeSopraMedia < -5
           ? "Confronto con altre offerte"
-          : TEXTS.analysis.suggestedOffers}
+          : "Offerte considerate"}
       </h4>
       {!stimaAffidabile && (
         <p className="text-xs text-faint mb-2">
-          * Stima basata solo sulla componente variabile — quota fissa non disponibile per alcune offerte
+          Controlla prezzo unitario e quota fissa nelle condizioni di ogni offerta.
         </p>
       )}
 
@@ -408,11 +345,6 @@ function OfferteSection({ offerte, unitaLabel, stimaAffidabile, percentualeSopra
             const inner = (
               <div className="flex justify-between items-start gap-3">
                 <div className="flex-1 min-w-0">
-                  {i === 0 && (
-                    <span className="inline-block text-[11px] font-medium px-2 py-0.5 rounded bg-[#ECFDF5] text-success mb-1.5">
-                      ★ Migliore
-                    </span>
-                  )}
                   <div className="flex items-center gap-2 mb-2">
                     <div
                       style={{ width: 36, height: 36, borderRadius: 8, background: display.colore, flexShrink: 0 }}
@@ -436,7 +368,7 @@ function OfferteSection({ offerte, unitaLabel, stimaAffidabile, percentualeSopra
                     </span>
                     {offerta.quota_fissa_mensile !== null && (
                       <span className="text-[12px] text-muted bg-chip px-2 py-0.5 rounded-full font-mono">
-                        {offerta.quota_fissa_mensile === 0 ? "0 €/mese fissi" : `${fmt(offerta.quota_fissa_mensile, 0)}/mese fissi`}
+                        {offerta.quota_fissa_mensile === 0 ? "0 €/mese fissi" : `${fmt(offerta.quota_fissa_mensile)}/mese fissi`}
                       </span>
                     )}
                     {offerta.offerta_fine && (
@@ -449,12 +381,12 @@ function OfferteSection({ offerte, unitaLabel, stimaAffidabile, percentualeSopra
                 <div className="text-right flex-shrink-0">
                   <p className="text-[12px] text-muted m-0 mb-0.5">Energia/mese</p>
                   <p className="text-[15px] text-ink m-0 mb-2 font-mono">
-                    {offerta.costo_mensile_stimato !== null
-                      ? <>{fmt(offerta.costo_mensile_stimato)}{!offerta.stima_completa && <span className="text-faint">*</span>}</>
+                    {stimaAffidabile && offerta.stima_completa && offerta.costo_mensile_stimato !== null
+                      ? <>{fmt(offerta.costo_mensile_stimato)}</>
                       : "—"
                     }
                   </p>
-                  {offerta.risparmio_mensile !== null && (
+                  {stimaAffidabile && offerta.stima_completa && offerta.risparmio_mensile != null && (
                     <p className={`text-[15px] font-medium m-0 whitespace-nowrap ${
                       isMoreExpensive ? "text-danger" : hasRisparmio ? "text-success" : "text-muted"
                     }`}>

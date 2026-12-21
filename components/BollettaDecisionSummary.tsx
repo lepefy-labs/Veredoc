@@ -1,93 +1,48 @@
-import { useState } from "react";
-import { getMarketFreshness } from "@/lib/parsers/market-offers";
 import type { BollettaAnalysis } from "@/types/bolletta";
+import type { billComparison } from "@/lib/parsers/bill-summary";
 import { RISPARMIO_MINIMO_BANNER_EURO } from "@/lib/config/constants";
 
-interface Props {
+function eur(value: number) {
+  return value.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+}
+
+export default function BollettaDecisionSummary({ data, comparison }: {
   data: BollettaAnalysis;
-}
-
-function eur(value: number): string {
-  return value.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-}
-
-export default function BollettaDecisionSummary({ data }: Props) {
-  const confronto = data.confronto_mercato;
-  const [now] = useState(() => new Date());
-  const freshness = getMarketFreshness(confronto?.offerte_aggiornate_al, confronto?.offerte ?? [], now);
-  const isEnergy = data.tipo === "luce" || data.tipo === "gas";
-  const outdated = (isEnergy && freshness.stale) || freshness.expiredCount > 0;
-  const pct = confronto?.percentuale_sopra_media ?? null;
-  const savingMonth = confronto?.miglior_risparmio_mensile ?? null;
-  const savingYear = confronto?.miglior_risparmio_annuo ?? null;
-  const actionableSaving = savingMonth != null && savingMonth > 0 && savingYear != null && savingYear >= RISPARMIO_MINIMO_BANNER_EURO;
-
-  let tone = "border-blue-200 bg-blue-50 text-blue-950";
-  let label = "Confronto in elaborazione";
-  let title = "Abbiamo letto la bolletta";
-  let body = "Il dettaglio è disponibile sotto. Il confronto mercato non contiene ancora abbastanza dati per una raccomandazione affidabile.";
-  let action: string | null = null;
-
-  if (confronto && confronto.prezzo_kwh_attuale !== null) {
-    if (outdated) {
-      tone = "border-amber-300 bg-amber-50 text-amber-950";
-      label = "Dati di mercato da verificare";
-      title = "Aggiorna il confronto delle offerte";
-      body = "Le offerte della stima potrebbero essere cambiate. Verifica le alternative disponibili prima di decidere.";
-      action = "Vai al confronto mercato";
-    } else if (actionableSaving) {
-      tone = "border-amber-300 bg-amber-50 text-amber-950";
-      label = "Azione consigliata";
-      title = `Vale la pena confrontare altre offerte`;
-      body = `La migliore alternativa disponibile stima circa ${eur(savingMonth)}/mese di risparmio, pari a ${eur(savingYear)}/anno.`;
-      action = "Guarda le alternative più convenienti";
-    } else if (pct != null && pct > 5) {
-      tone = "border-amber-300 bg-amber-50 text-amber-950";
-      label = "Tariffa sopra il mercato";
-      title = `Stai pagando circa il ${Math.abs(pct)}% più della media considerata`;
-      body = "Non tutta la bolletta è negoziabile, ma la componente energia merita un confronto con le offerte disponibili.";
-      action = "Controlla il confronto mercato";
-    } else if (pct != null && pct < -5) {
-      tone = "border-emerald-200 bg-emerald-50 text-emerald-950";
-      label = "Tariffa competitiva";
-      title = `La tua offerta è circa il ${Math.abs(pct)}% sotto la media considerata`;
-      body = "Non emerge un vantaggio evidente nel cambiare solo per il prezzo della materia energia. Puoi comunque verificare condizioni e durata dell'offerta.";
-    } else {
-      tone = "border-emerald-200 bg-emerald-50 text-emerald-950";
-      label = "Tariffa in linea";
-      title = "Non emerge un sovrapprezzo significativo";
-      body = "La componente confrontabile della bolletta è vicina alla media delle offerte considerate. Il dettaglio sotto mostra dove finiscono i tuoi soldi.";
-    }
-  }
-
+  comparison: ReturnType<typeof billComparison>;
+}) {
+  const { energy, reliable, available, outdated } = comparison;
+  const market = data.confronto_mercato;
+  const month = market?.miglior_risparmio_mensile;
+  const year = market?.miglior_risparmio_annuo;
+  const pct = market?.percentuale_sopra_media;
+  const estimate = reliable && month != null && month > 0 && year != null && year >= RISPARMIO_MINIMO_BANNER_EURO;
   return (
-    <section className={`rounded-2xl border p-6 ${tone}`}>
-      <p className="text-xs font-semibold uppercase tracking-wide opacity-70">{label}</p>
-      <h2 className="text-2xl font-bold mt-1">{title}</h2>
-      <p className="text-sm mt-2 max-w-2xl">{body}</p>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
-        <Metric label="Totale bolletta" value={eur(data.importo_totale)} />
-        {data.materia_energia?.totale_eur != null && <Metric label="Parte negoziabile" value={eur(data.materia_energia.totale_eur)} />}
-        {!outdated && savingMonth != null && savingMonth > 0 && <Metric label="Risparmio potenziale" value={`${eur(savingMonth)}/mese`} />}
-        {!outdated && savingYear != null && savingYear > 0 && <Metric label="Stima annuale" value={eur(savingYear)} />}
+    <section className="overflow-hidden rounded-2xl border border-line bg-white">
+      <div className="bg-brand-dark p-5 text-white sm:p-6">
+        <h2 className="font-semibold">Totale bolletta · {data.periodo || "Periodo da verificare"}</h2>
+        <p className="mt-2 text-4xl font-bold tabular-nums">{data.importo_totale != null ? eur(data.importo_totale) : "Da verificare"}</p>
+        <p className="mt-3 text-sm">Scadenza {data.scadenza || "da verificare sul documento"}
+          {data.consumi && <> · {data.consumi.valore} {data.consumi.unita}</>}
+        </p>
       </div>
-      {action && (
-        <a
-          href="#confronto-mercato"
-          className="mt-5 inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark transition-colors"
-        >
-          {action} →
-        </a>
-      )}
+      <div className="space-y-3 p-5 text-sm leading-6 text-ink sm:p-6">
+        <h3 className="text-lg font-semibold">Se il totale è aumentato</h3>
+        <p>{energy
+          ? "Confronta i giorni fatturati e i consumi con la bolletta precedente. Controlla se le letture sono stimate e cerca eventuali ricalcoli."
+          : "Confronta il canone con il mese precedente. Cerca rate, servizi extra o sconti in scadenza."}</p>
+        <p><strong>Chiedi al fornitore</strong> · {energy ? "«Quali letture avete usato? Ci sono rettifiche di periodi precedenti?»" : "«Quali addebiti sono ricorrenti e quali sono una tantum?»"}</p>
+        <p>Verifica i valori letti automaticamente sul documento originale.</p>
+        {energy && <div className="rounded-xl bg-brand-soft px-4 pt-3">
+          <h3 className="font-semibold">Confronto sulla materia energia</h3>
+          <p>{!available ? "Mancano dati confrontabili. Puoi comunque verificare le singole voci."
+            : outdated ? "Le offerte sono scadute o la data dei prezzi va verificata. Aggiorna il confronto prima di decidere."
+            : !reliable ? "Stima parziale. Mancano dati su costi, consumi o quote fisse per valutare il risparmio."
+            : estimate ? `Risparmio stimato di ${eur(month)} al mese, circa ${eur(year)} in un anno a condizioni e consumi invariati. Verifica le condizioni dell’offerta.`
+            : pct ? `Costo mensile stimato del ${Math.abs(pct)}% ${pct > 0 ? "sopra" : "sotto"} la media delle offerte considerate.`
+            : "Costo mensile stimato in linea con la media delle offerte considerate."}</p>
+          <a className="inline-flex min-h-11 items-center font-semibold text-brand underline" href="#confronto-mercato">{reliable ? "Vedi le offerte considerate" : "Controlla i dati del confronto"}</a>
+        </div>}
+      </div>
     </section>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg bg-white/70 border border-current/10 px-3 py-2">
-      <p className="text-[11px] uppercase tracking-wide opacity-60">{label}</p>
-      <p className="text-sm font-bold mt-0.5">{value}</p>
-    </div>
   );
 }

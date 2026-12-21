@@ -25,7 +25,7 @@ test("rinnovo del permesso e lettura del cedolino rimandano ai servizi disponibi
   const permits = searchGuideDirectory([], "Mi è scaduto il permesso");
   assert.ok(permits.length > 0);
   assert.ok(permits.every(({ authority }) => authority === "Portale Immigrazione"));
-  assert.equal(searchGuideDirectory([], "Non capisco questa voce sullo stipendio")[0]?.href, "/analyze");
+  assert.equal(searchGuideDirectory([], "Non capisco questa voce sullo stipendio")[0]?.href, "/analisi?tipo=busta-paga");
 });
 
 test("una richiesta ambigua o senza corrispondenze non suggerisce una pratica", () => {
@@ -59,8 +59,9 @@ test("le quindici ricerche dell’audit trovano destinazioni pertinenti", () => 
   }
   for (const query of ["bolletta", "bolletta troppo alta", "perché pago così tanto di luce"]) {
     assert.ok(paths(query).includes("/guide/come-leggere-bolletta-luce-gas"));
+    assert.ok(paths(query).includes("/analisi?tipo=bolletta"));
   }
-  for (const query of ["busta paga", "stipendio più basso"]) assert.equal(paths(query)[0], "/analyze");
+  for (const query of ["busta paga", "stipendio più basso"]) assert.equal(paths(query)[0], "/analisi?tipo=busta-paga");
   assert.deepEqual(paths("non ho più un lavoro"), ["/guide/isee-corrente"]);
 });
 
