@@ -1,4 +1,5 @@
-import { ambiguousFee, payrollAmounts } from "./amounts.ts";
+import { fixedFee, payrollAmounts } from "./amounts.ts";
+import { conflictingDays } from "./review.ts";
 import type { BollettaRaw } from "@/types/bolletta";
 import type { BustaPagaData, PayrollBalance, PayrollPeriodEvent } from "@/types/bustapaga";
 
@@ -105,9 +106,17 @@ export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilev
     throw new Error("Output AI non valido: bolletta senza dati leggibili.");
   }
 
-  const fee = reading(materia.quota_fissa_eur);
-  const uncertainFee = (tipo === "gas" || tipo === "luce") &&
-    ambiguousFee(fee, reading(rete.trasporto_rete_eur), voci);
+  const printed = reading(materia.quota_fissa_eur);
+  const energy = tipo === "gas" || tipo === "luce";
+  const blocked = energy && printed == null && Array.isArray(root.campi_ambigui) &&
+    root.campi_ambigui.includes("materia_energia.quota_fissa_eur");
+  const { value: fee, conflict: uncertainFee } = energy && !blocked
+    ? fixedFee(printed, reading(rete.trasporto_rete_eur), voci, root.riscontri)
+    : { value: printed, conflict: blocked };
+  const days = reading(root.periodo_giorni);
+  const monthly = printed == null && fee != null
+    ? days != null && !conflictingDays(root.periodo, days) ? Math.round(fee * 3000 / days) / 100 : null
+    : reading(materia.quota_fissa_mensile_eur);
   return {
     ...(uncertainFee ? { campi_ambigui: ["materia_energia.quota_fissa_eur"] } : {}),
     tipo_rilevato: detected as "luce" | "gas" | "internet",
@@ -125,8 +134,8 @@ export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilev
     materia_energia: {
       quota_variabile_eur: reading(materia.quota_variabile_eur),
       quota_variabile_prezzo_kwh: reading(materia.quota_variabile_prezzo_kwh),
-      quota_fissa_eur: uncertainFee ? null : fee,
-      quota_fissa_mensile_eur: uncertainFee ? null : reading(materia.quota_fissa_mensile_eur),
+      quota_fissa_eur: fee,
+      quota_fissa_mensile_eur: uncertainFee ? null : monthly,
       totale_eur: reading(materia.totale_eur),
     },
     rete_e_oneri: {
@@ -208,12 +217,14 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
   });
 
   const amounts = payrollAmounts({
+    stipendio_lordo: reading(root.stipendio_lordo),
     competenze_totali: reading(root.competenze_totali),
     trattenute_totali: reading(root.trattenute_totali),
     contributi_inps: reading(root.contributi_inps),
     irpef: reading(root.irpef),
-  }, reading(root.stipendio_netto), root.colonne_totali, voci, root.campi_ambigui);
-  if (!voci.length && [root.stipendio_netto, root.stipendio_lordo, amounts.competenze_totali,
+  }, reading(root.stipendio_netto), root.colonne_totali, voci, root.campi_ambigui,
+    root.riscontri, [reading(root.irpef_lorda), reading(root.detrazioni)]);
+  if (!voci.length && [root.stipendio_netto, amounts.stipendio_lordo, amounts.competenze_totali,
       amounts.trattenute_totali, amounts.contributi_inps, amounts.irpef].every((v) => reading(v) == null)) {
     throw new Error("Output AI non valido: cedolino senza importi leggibili.");
   }
@@ -221,7 +232,6 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
     tipo_rilevato: "busta_paga",
     datore_lavoro: heading(root.datore_lavoro),
     competenza: heading(root.competenza),
-    stipendio_lordo: reading(root.stipendio_lordo),
     stipendio_netto: reading(root.stipendio_netto),
     voci,
     righe_incomplete: rows.length - voci.length,

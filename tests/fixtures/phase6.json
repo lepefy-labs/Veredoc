@@ -1,0 +1,217 @@
+{
+  "references": {
+    "luce": {
+      "type": "BOLLETTA_LUCE",
+      "expected": {
+        "importo_totale": "106,27",
+        "periodo": "01/02/2026 - 31/03/2026",
+        "fornitore": "Lumenprova Energia",
+        "scadenza": "21/04/2026",
+        "periodo_giorni": "59",
+        "consumi.valore": "273",
+        "materia_energia.quota_variabile_prezzo_kwh": "0,153600",
+        "materia_energia.quota_fissa_eur": "16,00",
+        "altro.canone_rai_eur": "9,00"
+      }
+    },
+    "gas": {
+      "type": "BOLLETTA_GAS",
+      "expected": {
+        "importo_totale": "110,90",
+        "periodo": "01/2026",
+        "fornitore": "Gas Esempio Italia",
+        "scadenza": null,
+        "periodo_giorni": "31",
+        "consumi.valore": "124,50",
+        "materia_energia.quota_variabile_prezzo_kwh": "0,427800",
+        "materia_energia.quota_fissa_eur": "11,50"
+      }
+    },
+    "ordinario": {
+      "type": "BUSTA_PAGA",
+      "expected": {
+        "stipendio_netto": "1773,05",
+        "stipendio_lordo": "2342,80",
+        "competenza": "03/2026",
+        "datore_lavoro": "Officine Esempio Srl",
+        "competenze_totali": "2342,80",
+        "trattenute_totali": "569,75",
+        "contributi_inps": "215,30",
+        "irpef": "311,90"
+      }
+    },
+    "rimborso": {
+      "type": "BUSTA_PAGA",
+      "expected": {
+        "stipendio_netto": "1091,71",
+        "stipendio_lordo": "1085,40",
+        "competenza": "04/2026",
+        "datore_lavoro": "Studio Prova Verde",
+        "competenze_totali": "1220,90",
+        "trattenute_totali": "129,19",
+        "contributi_inps": "99,75",
+        "irpef": "0,00"
+      }
+    }
+  },
+  "records": [
+    {
+      "file": "luce.pdf",
+      "sha256": "abf761141592d2995f1f16d22e6dccd474718f1de9a8328e3e60ba3a84c879df",
+      "correct": 9,
+      "observed": {
+        "tipo_rilevato": "luce",
+        "tipo": "luce",
+        "consumi": {
+          "unita": "kWh",
+          "valore": 273
+        },
+        "importo_totale": 106.27,
+        "periodo": "01/02/2026 - 31/03/2026",
+        "fornitore": "Lumenprova Energia",
+        "scadenza": "2026-04-21",
+        "periodo_giorni": 59,
+        "materia_energia": {
+          "quota_variabile_prezzo_kwh": 0.1536,
+          "quota_fissa_eur": 16
+        },
+        "altro": {
+          "canone_rai_eur": 9
+        }
+      }
+    },
+    {
+      "file": "luce.jpg",
+      "sha256": "2429e4f350f88726a3419e89e03ad937bbf8aae015c88a3263f78a023dc20fb2",
+      "correct": 8,
+      "observed": {
+        "tipo_rilevato": "luce",
+        "tipo": "luce",
+        "consumi": {
+          "unita": "kWh",
+          "valore": 273
+        },
+        "importo_totale": 106.27,
+        "periodo": "01/02/2026 - 31/03/2026",
+        "fornitore": "Lumenprova Energia",
+        "scadenza": "2026-04-21",
+        "periodo_giorni": 59,
+        "materia_energia": {
+          "quota_variabile_prezzo_kwh": 0.1536,
+          "quota_fissa_eur": null
+        },
+        "altro": {
+          "canone_rai_eur": 9
+        }
+      }
+    },
+    {
+      "file": "gas.pdf",
+      "sha256": "0575333607e0f87549d50f92ab54806188028eebc4c0d51de1e23600726d7028",
+      "correct": 7,
+      "observed": {
+        "tipo_rilevato": "gas",
+        "tipo": "gas",
+        "consumi": {
+          "unita": "Smc",
+          "valore": 124.5
+        },
+        "importo_totale": 110.9,
+        "periodo": "01/2026",
+        "fornitore": "Gas Esempio Italia",
+        "scadenza": null,
+        "periodo_giorni": 31,
+        "materia_energia": {
+          "quota_variabile_prezzo_kwh": 0.4278,
+          "quota_fissa_eur": 11.5
+        }
+      }
+    },
+    {
+      "file": "gas.jpg",
+      "sha256": "05a262a329c856bffe0875d8b84e8997a0ce06da8e5869132954816241352121",
+      "correct": 7,
+      "observed": {
+        "tipo_rilevato": "gas",
+        "tipo": "gas",
+        "consumi": {
+          "unita": "Smc",
+          "valore": 124.5
+        },
+        "importo_totale": 110.9,
+        "periodo": "Gennaio 2026",
+        "fornitore": "Gas Esempio Italia",
+        "scadenza": null,
+        "periodo_giorni": 31,
+        "materia_energia": {
+          "quota_variabile_prezzo_kwh": 0.4278,
+          "quota_fissa_eur": 11.5
+        }
+      }
+    },
+    {
+      "file": "ordinario.pdf",
+      "sha256": "1524d542f1074bed8af9e422c92186eae1067f4822fc5d87f7653cab41db384f",
+      "correct": 8,
+      "observed": {
+        "tipo_rilevato": "busta_paga",
+        "stipendio_netto": 1773.05,
+        "stipendio_lordo": 2342.8,
+        "competenza": "03/2026",
+        "datore_lavoro": "Officine Esempio Srl",
+        "competenze_totali": 2342.8,
+        "trattenute_totali": 569.75,
+        "contributi_inps": 215.3,
+        "irpef": 311.9
+      }
+    },
+    {
+      "file": "ordinario.jpg",
+      "sha256": "2c166385d8bbf5678d9ba5de17e7ce721d5be188bd4c2d90af0a5396d706371c",
+      "correct": 7,
+      "observed": {
+        "tipo_rilevato": "busta_paga",
+        "stipendio_netto": 1773.05,
+        "stipendio_lordo": null,
+        "competenza": "Marzo 2026",
+        "datore_lavoro": "Officine Esempio Srl",
+        "competenze_totali": 2342.8,
+        "trattenute_totali": 569.75,
+        "contributi_inps": 215.3,
+        "irpef": 311.9
+      }
+    },
+    {
+      "file": "rimborso.pdf",
+      "sha256": "3c0e04a2dbd382eb9592279015a8b1ca51925e8e457e766ca713c15025bd98b6",
+      "correct": 8,
+      "observed": {
+        "tipo_rilevato": "busta_paga",
+        "stipendio_netto": 1091.71,
+        "stipendio_lordo": 1085.4,
+        "competenza": "04/2026",
+        "datore_lavoro": "Studio Prova Verde",
+        "competenze_totali": 1220.9,
+        "trattenute_totali": 129.19,
+        "contributi_inps": 99.75,
+        "irpef": 0
+      }
+    },
+    {
+      "file": "rimborso.jpg",
+      "sha256": "711fd0e100fff4fa5a7d2537ad5cad9b66cc32e4a864cc1629ba0e6302f30e4c",
+      "correct": 6,
+      "observed": {
+        "tipo_rilevato": "busta_paga",
+        "stipendio_netto": 1091.71,
+        "stipendio_lordo": null,
+        "competenza": "04/2026",
+        "datore_lavoro": "Studio Prova Verde",
+        "competenze_totali": 1220.9,
+        "trattenute_totali": 129.19,
+        "contributi_inps": null,
+        "irpef": 0
+      }
+    }
+  ]
+}

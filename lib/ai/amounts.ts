@@ -4,6 +4,35 @@ type Totals = { competenze_totali: Amount; trattenute_totali: Amount };
 const cents = (n: number) => Math.round(n * 100);
 const clean = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
+export function amountLabel(label: string) {
+  const name = clean(label).replace(/:$/, "").trim();
+  if (/^(?:retribuzione lorda|stipendio lordo|lordo)(?: del mese| mese| mensile| del periodo)$/.test(name) ||
+      /^(?:retribuzione mensile lorda|stipendio mensile lordo)$/.test(name)) return "stipendio_lordo";
+  if (/^(?:contributi? )?inps (?:a carico (?:del )?)?(?:dipendente|lavoratore)$/.test(name)) return "contributi_inps";
+  const feeName = name.replace(/ \d{1,2} mes[ei] [x×] \d+,\d{2} €$/, "");
+  if (/^(?:quota fissa (?:di )?(?:vendita|materia|commercializzazione)|commercializzazione fissa)(?: (?:del |di )?(?:gas(?: naturale)?|energia(?: elettrica)?|luce))?(?: del periodo)?$/.test(feeName))
+    return "materia_energia.quota_fissa_eur";
+  return null;
+}
+
+function money(n: unknown): n is number {
+  return typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 1e10 && Math.abs(n * 100 - cents(n)) <= 0.0001;
+}
+
+// These are literal readings, not independent votes. Repeated evidence
+// never overrides a disagreement or a missing printed amount.
+function evidence(raw: unknown, key: string, rows: Entry[]) {
+  const selected = rows.filter((row) => amountLabel(row.nome) === key);
+  const proof = Array.isArray(raw) ? raw.filter((row) =>
+    typeof row?.nome === "string" && amountLabel(row.nome) === key) : [];
+  const values = [...selected, ...proof].map((row) => row.importo as unknown);
+  const distinct = new Set(values.filter(money).map(cents));
+  const conflict = distinct.size > 1;
+  const amount = !conflict && selected.length <= 1 && proof.length <= 1 &&
+    values.length > 0 && values.every(money) ? values[0] : null;
+  return { amount, conflict };
+}
+
 export function payrollColumn(label: string): keyof Totals | null {
   const name = clean(label).replace(/^(?:totale|totali|tot\.?) /, "").replace(/ (?:del mese|mese|mensili)$/, "");
   if (name === "competenze") return "competenze_totali";
@@ -28,8 +57,9 @@ function printedTotals(columns: unknown): Totals | null {
 // Only use a complete, explicitly labelled pair. A subtraction is a check,
 // never a substitute for one of the printed amounts.
 export function payrollAmounts(
-  primary: Totals & { contributi_inps: Amount; irpef: Amount },
-  net: Amount, columns: unknown, rows: Entry[], previous: unknown
+  primary: Totals & { stipendio_lordo: Amount; contributi_inps: Amount; irpef: Amount },
+  net: Amount, columns: unknown, rows: Entry[], previous: unknown,
+  proof: unknown, taxes: Amount[]
 ) {
   const values = { ...primary };
   const ambiguous: string[] = [];
@@ -53,24 +83,54 @@ export function payrollAmounts(
     }
   }
 
+  const gross = evidence(proof, "stipendio_lordo", rows.filter((row) => row.tipo === "competenza"));
+  if (gross.conflict || (gross.amount != null && primary.stipendio_lordo != null &&
+      cents(gross.amount) !== cents(primary.stipendio_lordo)) ||
+      (primary.stipendio_lordo == null && Array.isArray(previous) && previous.includes("stipendio_lordo"))) {
+    values.stipendio_lordo = null;
+    ambiguous.push("stipendio_lordo");
+  } else if (values.stipendio_lordo == null) values.stipendio_lordo = gross.amount;
+
+  const held = rows.filter((row) => row.tipo === "trattenuta");
   const balanced = net != null && values.competenze_totali != null && values.trattenute_totali != null &&
     cents(values.competenze_totali) - cents(values.trattenute_totali) === cents(net);
+  const tax = held.filter((row) => /^irpef netta(?: del mese| mensile| dopo detrazioni| a debito)?$/.test(clean(row.nome)));
   for (const key of ["irpef", "contributi_inps"] as const) {
     if (values[key] == null && Array.isArray(previous) && previous.includes(key)) {
       ambiguous.push(key);
       continue;
     }
-    const explicit = key === "irpef"
-      ? /^irpef netta(?: del mese| mensile| dopo detrazioni| a debito)?$/
-      : /^(?:contributi? )?inps (?:a carico (?:del )?)?(?:dipendente|lavoratore)$/;
-    const matches = rows.filter((row) => row.tipo === "trattenuta" && explicit.test(clean(row.nome)));
-    // Multiple deductions may be partial amounts. Do not select or add them.
-    if (matches.length !== 1) continue;
-    const amount = matches[0].importo;
-    if (amount < 0 || amount >= 1e10 || Math.abs(amount * 100 - cents(amount)) > 0.0001) continue;
-    if (values[key] == null) {
-      if (balanced) values[key] = amount;
-    } else if (cents(values[key]) !== cents(amount)) {
+    const detail = key === "contributi_inps" ? evidence(proof, key, held)
+      : { amount: tax.length === 1 ? tax[0].importo : null, conflict: false };
+    if (detail.conflict) {
+      values[key] = null;
+      ambiguous.push(key);
+      continue;
+    }
+    const amount = detail.amount;
+    const current = values[key];
+    const misplacedTax = key === "contributi_inps" && current != null && values.trattenute_totali != null &&
+      current > values.trattenute_totali && taxes.some((t) => t != null && cents(t) === cents(current));
+    if (!money(amount) || amount < 0) {
+      if (misplacedTax) {
+        values[key] = null;
+        ambiguous.push(key);
+      }
+      continue;
+    }
+    if (current == null) {
+      if (balanced && values.trattenute_totali != null && cents(amount) <= cents(values.trattenute_totali))
+        values[key] = amount;
+    } else if (cents(current) !== cents(amount)) {
+      // Only discard a clearly misplaced tax figure when every printed
+      // deduction reconciles. Never solve for a missing contribution.
+      if (misplacedTax && balanced && values.trattenute_totali != null &&
+          held.some((row) => amountLabel(row.nome) === key) &&
+          held.every((row) => money(row.importo) && row.importo >= 0) &&
+          held.reduce((sum, row) => sum + cents(row.importo), 0) === cents(values.trattenute_totali)) {
+        values[key] = amount;
+        continue;
+      }
       values[key] = null;
       ambiguous.push(key);
     }
@@ -78,12 +138,13 @@ export function payrollAmounts(
   return { ...values, ...(ambiguous.length ? { campi_ambigui: ambiguous } : {}) };
 }
 
-export function ambiguousFee(fee: Amount, transport: Amount, rows: Entry[]) {
-  if (fee == null) return false;
-  const labelled = rows.filter((row) => row.categoria !== "rete_oneri" &&
-    /^(?:quota fissa (?:di )?(?:vendita|materia|commercializzazione)|commercializzazione fissa)\b/.test(clean(row.nome)) &&
-    !/\b(?:rete|trasporto|potenza|contatore|mensile)\b/.test(clean(row.nome)));
-  if (labelled.length === 1) return cents(labelled[0].importo) !== cents(fee);
-  return fee !== 0 && ((transport != null && cents(transport) === cents(fee)) ||
-    rows.some((row) => /^trasporto\b/.test(clean(row.nome)) && cents(row.importo) === cents(fee)));
+export function fixedFee(fee: Amount, transport: Amount, rows: Entry[], proof: unknown) {
+  const detail = evidence(proof, "materia_energia.quota_fissa_eur",
+    rows.filter((row) => !row.categoria || row.categoria === "materia_energia"));
+  const value = fee ?? detail.amount;
+  const conflict = detail.conflict || (value != null && (detail.amount != null
+    ? cents(detail.amount) !== cents(value)
+    : value !== 0 && ((transport != null && cents(transport) === cents(value)) ||
+      rows.some((row) => /^trasporto\b/.test(clean(row.nome)) && cents(row.importo) === cents(value)))));
+  return { value: conflict ? null : value, conflict };
 }

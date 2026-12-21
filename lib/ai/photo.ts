@@ -62,3 +62,21 @@ export async function straightenPhoto(base64: string) {
     return null;
   }
 }
+
+// Keep the full page for context and add one wide, legible view of the
+// table. Never crop labels and amounts into separate left/right images.
+export async function tableDetail(base64: string) {
+  try {
+    const source = sharp(Buffer.from(base64, "base64"), { limitInputPixels: 24000000 });
+    const { width, height, pages, orientation } = await source.metadata();
+    if (!width || !height || (pages ?? 1) !== 1 || (orientation ?? 1) !== 1 ||
+        width < 500 || height < width || height > width * 2.5) return null;
+    const detail = await source.extract({
+      left: 0, top: Math.floor(height * 0.24), width, height: Math.floor(height * 0.52),
+    }).flatten({ background: "white" }).resize(1400, 980, { fit: "inside" })
+      .greyscale().normalise().sharpen({ sigma: 1 }).jpeg({ quality: 94 }).toBuffer();
+    return detail.length <= 1_500_000 ? detail.toString("base64") : null;
+  } catch {
+    return null;
+  }
+}

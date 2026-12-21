@@ -42,6 +42,23 @@ I [risultati per campo](https://veredoc-azwlmghyg-robertinsmartinvestor-3745s-pr
 
 Il lotto ha guidato le modifiche. I formati condividono gli stessi contenuti, il modello può variare tra esecuzioni e le singole modifiche non sono isolate sperimentalmente. Questa verifica di regressione riguarda solo i facsimili. Non stima l’affidabilità su foto da telefono o file reali.
 
+## Fase 7 · regressione senza chiamate IA
+
+[La suite degli otto facsimili](../tests/extraction-facsimiles.test.ts) gira in GitHub Actions insieme ai test unitari. Il [generatore](../tests/fixtures/facsimiles.mjs) ricrea i quattro PDF e le quattro foto JPEG della prova precedente senza scrivere file. I test confrontano le impronte SHA-256 e registrano nei log eventuali differenze di rendering JPEG tra piattaforme. Preparano i blocchi della richiesta, compreso l’ingrandimento delle foto, senza istanziare il client Anthropic.
+
+[La base di confronto](../tests/fixtures/phase6.json) contiene i campi valutati dopo la validazione della fase 6. Il test esegue due verifiche per file.
+
+1. Ripassa i soli campi archiviati nel validatore. In assenza di nuove letture devono rimanere 60 campi corretti su 64 e quattro omissioni.
+2. Aggiunge sulle foto riscontri simulati dalle righe che il generatore ha disegnato. Gli importi provengono dalle celle stampate, separatamente dalla tabella dei valori attesi. Il test verifica anche i suggerimenti sulle righe incollate.
+
+| Foto | Dati mancanti da recuperare se la riga è leggibile |
+| --- | --- |
+| Luce | Quota fissa del periodo di 16,00 €, distinta dal prezzo mensile di 8,00 € |
+| Cedolino con straordinari | Lordo di 2.342,80 € |
+| Cedolino con rimborso | Lordo di 1.085,40 € e INPS di 99,75 € |
+
+[I controlli aggiuntivi](../tests/extraction-evidence.test.ts) verificano separatamente il conflitto INPS con l’IRPEF lorda, i totali discordanti, l’esclusione di dati ambigui e il percorso di testo oscurato. Il recupero dei quattro valori dipende dalla presenza di righe leggibili. La suite non misura la precisione della lettura IA. L’ultima misura con il modello resta quella della fase 6.
+
 ## Prova su documenti integrali e fotografie
 
 1. In un ambiente di prova autorizzato usare un insieme indipendente con fornitori e impaginazioni differenti, PDF nativi, scansioni e foto. Controllare ogni pagina, livello testuale, metadati, codici e QR. Escludere i campioni dubbi.

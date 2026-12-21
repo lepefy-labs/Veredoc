@@ -76,7 +76,9 @@ export default function ReviewExtraction({ id, type, updatedAt, data, original, 
         <p>Ricopia solo ciò che trovi sul documento. Usa la virgola per i decimali. Lascia vuoti i dati che non conosci. Le modifiche aggiornano il report e i confronti. Il file originale resta invariato.</p>
         <details className="rounded-xl border border-line bg-white px-3">
           <summary className="cursor-pointer py-3 font-semibold">Leggi alcune righe dal PDF</summary>
-          <p>{type === "BUSTA_PAGA" && "Per due totali affiancati, includi le intestazioni nello stesso ordine del cedolino. "}Incolla solo le righe dei totali con le etichette, senza dati personali. Il testo resta nel browser. Scegli i valori suggeriti e controllali prima di salvare.</p>
+          <p>{type === "BUSTA_PAGA"
+            ? "Per due totali affiancati, includi le intestazioni nello stesso ordine del cedolino. Puoi aggiungere la retribuzione lorda del mese e l’INPS dipendente."
+            : fields.some((f) => f.key === "materia_energia.quota_fissa_eur") && "Puoi aggiungere la quota fissa di vendita del periodo."} Incolla solo le righe con l’etichetta e l’importo, senza dati personali. Il testo resta nel browser. Scegli i valori suggeriti e controllali prima di salvare.</p>
           <textarea aria-label="Righe del documento" className="my-2 w-full rounded-lg border border-line p-2 text-base" rows={3}
             value={lines} maxLength={12000} onChange={(e) => setLines(e.target.value)}
             placeholder={type === "BUSTA_PAGA" ? "Trattenute | Competenze\nTotali del mese | 350,00 | 1.800,72" : "Totale da pagare 86,20 €"} />

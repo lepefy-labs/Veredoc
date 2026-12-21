@@ -1,4 +1,4 @@
-import { payrollColumn } from "./amounts.ts";
+import { amountLabel, payrollColumn } from "./amounts.ts";
 import { parseInput, reviewFields } from "./review.ts";
 
 // Browser-only second reading of explicitly labelled rows. Never infer a
@@ -31,6 +31,11 @@ export function readLines(type: string, text: string) {
   const conflicting = columns && (columns[0] === columns[1] ||
     headers.some(([a, b]) => a !== columns[0] || b !== columns[1]));
   for (const row of rows) {
+    const labelled = /^([a-zà-ü ]+(?: \d{1,2} mes[ei] [x×] \d+,\d{2} €)?) €? *(-?[\d.,]+) *€?$/i.exec(row);
+    if (labelled) {
+      const field = amountLabel(labelled[1]);
+      if (field) add(field, labelled[2]);
+    }
     if (type === "BUSTA_PAGA") {
       const pair = /^(?:totale|totali)(?: del mese)? €? *(-?[\d.,]+) *€? +€? *(-?[\d.,]+) *€?$/i.exec(row);
       if (pair && conflicting) {

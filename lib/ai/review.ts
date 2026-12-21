@@ -106,6 +106,8 @@ export function reviewIssues(type: string, data: Values) {
       issues[key] = "Verifica la quota fissa di vendita separatamente dal trasporto. Il confronto delle offerte è sospeso.";
     else if (key === "competenze_totali" || key === "trattenute_totali")
       issues[key] = "Le colonne riportano importi discordanti. Ricopia il totale dalla riga del mese.";
+    else if (key === "stipendio_lordo")
+      issues[key] = "Le letture del lordo sono diverse. Ricopia la retribuzione lorda del mese, escludendo imponibili e progressivi.";
     else if (key === "contributi_inps" || key === "irpef")
       issues[key] = "La voce e il riepilogo non coincidono. Verifica la trattenuta del mese.";
   }
