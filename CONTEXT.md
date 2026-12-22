@@ -375,6 +375,8 @@ Il controllo in `lib/ai/amounts.ts` usa le intestazioni della coppia di totali m
 
 I test sintetici coprono validazione, errori, calcoli e correzioni. [La verifica su estratti pubblici](docs/extraction-check.md) copre la lettura testuale deterministica su cinque estratti selezionati. Lo stesso protocollo documenta separatamente le prove del modello su quattro facsimili in PDF e JPEG simulato. La precisione sui documenti reali integrali resta da misurare. Lo strumento riservato `scripts/extraction/run.ts` ha tre modalità documentate nello stesso protocollo. Controlla il lotto, valuta le prime estrazioni archiviate oppure invoca il provider Anthropic dell’applicazione su file verificati e autorizzati. Restituisce conteggi aggregati per tipo di documento, formato e campo. Non usa i documenti degli utenti. La CI rigenera otto facsimili, prepara le richieste senza client IA e verifica i dati archiviati con e senza righe simulate. Questi test isolano le regole di validazione dalle prestazioni del modello.
 
+Dopo `next build`, `scripts/extraction/verify-facsimiles.mjs` termina senza chiamate salvo per il rilascio autorizzato della fase 8 su main in produzione, entro il 22 dicembre 2026 alle 21:21 UTC. La verifica riguarda solo gli otto file sintetici con impronte corrispondenti. Non usa i documenti degli utenti. Lo script per i lotti privati mantiene il divieto di esecuzione live in produzione e in CI.
+
 ---
 
 ## Account

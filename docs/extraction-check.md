@@ -57,7 +57,13 @@ Il lotto ha guidato le modifiche. I formati condividono gli stessi contenuti, il
 | Cedolino con straordinari | Lordo di 2.342,80 € |
 | Cedolino con rimborso | Lordo di 1.085,40 € e INPS di 99,75 € |
 
-[I controlli aggiuntivi](../tests/extraction-evidence.test.ts) verificano separatamente il conflitto INPS con l’IRPEF lorda, i totali discordanti, l’esclusione di dati ambigui e il percorso di testo oscurato. Il recupero dei quattro valori dipende dalla presenza di righe leggibili. La suite non misura la precisione della lettura IA. L’ultima misura con il modello resta quella della fase 6.
+[I controlli aggiuntivi](../tests/extraction-evidence.test.ts) verificano separatamente il conflitto INPS con l’IRPEF lorda, i totali discordanti, l’esclusione di dati ambigui e il percorso di testo oscurato. Il recupero dei quattro valori dipende dalla presenza di righe leggibili. La suite non misura la precisione della lettura IA. La fase 6 è il riferimento per la successiva prova con il modello.
+
+## Fase 8 · verifica IA sugli stessi facsimili
+
+La [verifica dedicata](../scripts/extraction/verify-facsimiles.mjs) è circoscritta a un singolo rilascio di produzione e a una breve finestra temporale. Nessun caricamento, percorso esterno o documento reale è ammesso. Prima di contattare Anthropic controlla il modello configurato, il formato, le otto impronte e i risultati archiviati della fase 6. Per ciascun file invoca una volta il provider applicativo, con la sua normale politica di retry tecnico. I valori attesi e le righe del generatore restano fuori dal prompt.
+
+Nei log della build, `QA8 verified` conferma i controlli preliminari. Le otto righe `QA8 file` riportano i campi corretti prima e dopo, le quattro omissioni precedenti, le variazioni di validazione e gli errori. In `details` ogni voce indica l’esito, la lettura numerica del campo principale e il valore numerico dopo la validazione. Non si registrano le risposte integrali. Controllare le quattro righe `QA8 group` e la presenza di `QA8 complete 8` per distinguere una prova completa da una interruzione. L’esito della pubblicazione è indipendente dai risultati del modello.
 
 ## Prova su documenti integrali e fotografie
 
