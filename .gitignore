@@ -2,6 +2,7 @@
 node_modules/
 
 # build Next.js
+/public/pdf.worker.min.mjs
 .next/
 out/
 *.tsbuildinfo

@@ -1,11 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import * as pdfjsLib from "pdfjs-dist";
+import { openLocalPdf } from "@/lib/documents/local-pdf";
 import { PDFDocument } from "pdf-lib";
-
-//pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
 
 interface Rect {
   x: number;
@@ -36,12 +33,15 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
   // Render document to pages[]
   useEffect(() => {
     let cancelled = false;
+    let task: ReturnType<typeof openLocalPdf> | undefined;
     async function loadFile() {
       setLoading(true);
-      const arrayBuffer = await file.arrayBuffer();
 
       if (file.type === "application/pdf") {
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const arrayBuffer = await file.arrayBuffer();
+        if (cancelled) return;
+        task = openLocalPdf(arrayBuffer);
+        const pdf = await task.promise;
         const pageDataUrls: string[] = [];
         for (let i = 1; i <= pdf.numPages; i++) {
           if (cancelled) return;
@@ -53,6 +53,8 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
           const ctx = canvas.getContext("2d")!;
           await page.render({ canvasContext: ctx, viewport }).promise;
           const image = canvas.toDataURL("image/png");
+          page.cleanup();
+          canvas.width = 0;
           if (image === "data:,") throw new Error("canvas");
           pageDataUrls.push(image);
         }
@@ -86,8 +88,15 @@ export default function DocumentRedactor({ file, onReady, onCancel }: DocumentRe
         setLoading(false);
         setError("Anteprima non disponibile. Verifica che il file sia leggibile e senza password, poi scegli di nuovo il documento.");
       }
+    }).finally(() => {
+      void task?.destroy().catch(() => {});
+      task = undefined;
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      void task?.destroy().catch(() => {});
+      task = undefined;
+    };
   }, [file]);
 
   // Draw current page + rects onto canvas

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PDFDocument, rgb } from "pdf-lib";
 import { prisma } from "../lib/prisma";
 import { login, register, uniqueEmail } from "./helpers";
 
@@ -42,15 +43,34 @@ test("@mobile il file parte solo alla conferma, il recupero del risultato non ri
   await page.goto("/analyze");
   const input = page.locator('input[type="file"]').first();
   const review = page.getByRole("button", { name: "Rivedi prima di inviare" });
-  const pdf = { name: "cedolino.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-test") };
+  const document = await PDFDocument.create();
+  for (const color of [rgb(1, 0, 0), rgb(0, 0, 1)]) {
+    const sheet = document.addPage([300, 400]);
+    sheet.drawRectangle({ x: 0, y: 0, width: 300, height: 400, color });
+  }
+  const pdf = { name: "cedolino.pdf", mimeType: "application/pdf", buffer: Buffer.from(await document.save()) };
   await input.setInputFiles(pdf);
   await input.setInputFiles({ ...pdf, buffer: Buffer.alloc(0) });
   await expect(review).toBeDisabled();
   await input.setInputFiles(pdf);
   await review.click();
   await expect(page.getByText("cedolino.pdf", { exact: true })).toBeVisible();
-  expect(uploads).toBe(0);
   const submit = page.getByRole("button", { name: "Invia e analizza" });
+  const preview = page.getByRole("region", { name: "Anteprima del documento" });
+  await expect(preview.getByRole("img", { name: "Pagina 1 di 2" })).toBeVisible();
+  const pixel = () => preview.locator("canvas").evaluate((node: HTMLCanvasElement) =>
+    Array.from(node.getContext("2d")!.getImageData(10, 10, 1, 1).data));
+  expect(await pixel()).toEqual([255, 0, 0, 255]);
+  await preview.getByRole("button", { name: "Pagina successiva" }).click();
+  await expect(preview.getByRole("img", { name: "Pagina 2 di 2" })).toBeVisible();
+  expect(await pixel()).toEqual([0, 0, 255, 255]);
+  await preview.getByRole("button", { name: "Ingrandisci" }).click();
+  await expect(preview.locator("canvas")).toHaveJSProperty("offsetWidth", (await preview.locator("canvas").evaluate((el) => el.parentElement!.clientWidth)) * 2);
+  await preview.getByRole("button", { name: "Adatta" }).click();
+  await preview.getByRole("button", { name: "Pagina precedente" }).click();
+  await expect(submit).toBeEnabled();
+  expect(await pixel()).toEqual([255, 0, 0, 255]);
+  expect(uploads).toBe(0);
   await submit.click();
   await expect(page.getByRole("alert").filter({ hasText: "Ricezione da verificare" })).toBeVisible();
   await expect(submit).toBeDisabled();
@@ -69,6 +89,37 @@ test("@mobile il file parte solo alla conferma, il recupero del risultato non ri
   await expect(page.getByRole("heading", { name: /Totale bolletta/ })).toBeVisible();
   await expect(page.getByText("Mancano dati confrontabili", { exact: false })).toBeVisible();
   await expect(page.getByText(/Risparmio stimato/)).toHaveCount(0);
+});
+
+test("@mobile un PDF illeggibile blocca l’invio e si può sostituire con una foto", async ({ page }) => {
+  const email = uniqueEmail("bad-file");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  let uploads = 0;
+  await page.route("**/api/documents/upload", (route) => {
+    uploads++;
+    return route.abort();
+  });
+  await page.goto("/analyze");
+  const input = page.locator('input[type="file"]').first();
+  const photo = await page.getByRole("heading", { name: "Scegli il documento" }).screenshot();
+  const review = page.getByRole("button", { name: "Rivedi prima di inviare" });
+  const submit = page.getByRole("button", { name: "Invia e analizza" });
+  await input.setInputFiles({ name: "rotto.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-broken") });
+  await review.click();
+  const error = page.getByRole("alert").filter({ hasText: "Anteprima non disponibile" });
+  await expect(error).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await page.getByRole("button", { name: "Riprova anteprima" }).click();
+  await expect(error).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await page.getByRole("button", { name: "Cambia file o profilo" }).click();
+  await input.setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: photo });
+  await review.click();
+  await expect(page.getByRole("img", { name: "Fotografia" })).toBeVisible();
+  await expect(submit).toBeEnabled();
+  expect(uploads).toBe(0);
 });
 
 test("PRO conserva gli oscuramenti tornando dalla conferma e invia soltanto la copia", async ({ page }) => {
@@ -92,9 +143,16 @@ test("PRO conserva gli oscuramenti tornando dalla conferma e invia soltanto la c
   const canvas = page.locator("canvas");
   await expect(canvas).toBeVisible();
   await expect.poll(() => canvas.getAttribute("width")).not.toBeNull();
+  const bounds = await canvas.boundingBox();
   await canvas.dragTo(canvas, { sourcePosition: { x: 10, y: 5 }, targetPosition: { x: 120, y: 18 } });
   await page.getByRole("button", { name: "Rivedi il documento" }).click();
   await expect(page.getByText(/aree coperte manualmente 1/)).toBeVisible();
+  const copy = page.getByRole("region", { name: "Anteprima del documento" }).locator("canvas");
+  await expect(copy).toBeVisible();
+  const covered = await copy.evaluate((el: HTMLCanvasElement, point) =>
+    Array.from(el.getContext("2d")!.getImageData(el.width * point.x, el.height * point.y, 1, 1).data),
+    { x: 60 / bounds!.width, y: 10 / bounds!.height });
+  expect(covered).toEqual([0, 0, 0, 255]);
   await page.getByRole("button", { name: "Rivedi oscuramenti" }).click();
   await page.getByRole("button", { name: "Rivedi il documento" }).click();
   await expect(page.getByText(/aree coperte manualmente 1/)).toBeVisible();

@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import FileUploader from "@/components/FileUploader";
 import AnalysisResult, { type DocMeta } from "@/components/AnalysisResult";
 import DocumentRedactor from "@/components/DocumentRedactor";
+import DocumentPreview from "@/components/DocumentPreview";
 import ProfileSelector from "@/components/ProfileSelector";
 import Card from "@/components/ui/Card";
 import Link from "next/link";
@@ -21,6 +22,7 @@ function AnalyzeFlow({ initialDocumentId, profileId }: { initialDocumentId: stri
   const router = useRouter();
   const [profile, setProfile] = useState<{ id: string; label: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [previewReady, setPreviewReady] = useState(false);
   const [issue, setIssue] = useState<Issue | null>(null);
   const [sending, setSending] = useState(false);
   const [checkedArchive, setCheckedArchive] = useState(false);
@@ -34,6 +36,7 @@ function AnalyzeFlow({ initialDocumentId, profileId }: { initialDocumentId: stri
   const selectProfile = useCallback((id: string, label: string) => setProfile({ id, label }), []);
 
   function changeDraft(next: Draft | null) {
+    setPreviewReady(false);
     setIssue(null);
     setCheckedArchive(false);
     setDraft(next);
@@ -44,7 +47,7 @@ function AnalyzeFlow({ initialDocumentId, profileId }: { initialDocumentId: stri
   }
 
   async function send() {
-    if (!draft || !profile || busy.current || editing || (issue?.uncertain && !checkedArchive)) return;
+    if (!draft || !profile || !previewReady || oversize || busy.current || editing || (issue?.uncertain && !checkedArchive)) return;
     busy.current = true;
     setSending(true);
     setCheckedArchive(false);
@@ -130,11 +133,12 @@ function AnalyzeFlow({ initialDocumentId, profileId }: { initialDocumentId: stri
               <div className="space-y-4 text-sm leading-6">
                 <dl className="grid gap-3 rounded-xl bg-brand-soft p-4">
                   <div><dt>Profilo</dt><dd className="wrap-anywhere font-semibold">{profile?.label}</dd></div>
-                  <div><dt>Nome del file inviato</dt><dd className="wrap-anywhere font-semibold">{draft.file.name}</dd></div>
+                  <div><dt>Nome del file da inviare</dt><dd className="wrap-anywhere font-semibold">{draft.file.name}</dd></div>
                   <div><dt>Contenuto · {Math.ceil(bytes / 1024).toLocaleString("it-IT")} KB</dt>
                     <dd className="font-semibold">{draft.pdf ? "Copia PDF · " + (draft.pdf.areas ? "aree coperte manualmente " + draft.pdf.areas : "nessuna area oscurata") : "File originale, senza modifiche di Veredoc"}</dd></div>
                 </dl>
-                <p>Il nome del file e tutti i dati visibili saranno inviati per l’analisi. Controlla che il documento sia quello giusto. Potrai eliminarlo da Documenti.</p>
+                {!oversize && <DocumentPreview file={draft.file} copy={draft.pdf?.base64} ready={previewReady} disabled={sending} onReady={setPreviewReady} />}
+                <p>Con «Invia e analizza» invierai il file e il suo nome. Potrai eliminarlo da Documenti.</p>
                 <AnalysisPrivacy />
                 {oversize && <p role="alert" className="font-semibold text-danger">La copia supera 10 MB. Scegli un file più leggero.</p>}
                 {issue && <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">
@@ -146,7 +150,7 @@ function AnalyzeFlow({ initialDocumentId, profileId }: { initialDocumentId: stri
                   </>}
                 </div>}
                 {sending && <p role="status">Invio in corso. Tieni aperta questa pagina.</p>}
-                <button type="button" disabled={sending || oversize || issue?.expired || (issue?.uncertain && !checkedArchive)}
+                <button type="button" disabled={!previewReady || sending || oversize || issue?.expired || (issue?.uncertain && !checkedArchive)}
                   className="min-h-12 w-full rounded-lg bg-brand px-4 font-semibold text-white hover:bg-brand-dark disabled:opacity-50" onClick={send}>Invia e analizza</button>
                 <div className="flex flex-wrap justify-between gap-2">
                   <button disabled={sending} className="min-h-11 font-semibold text-brand underline" onClick={() => changeDraft(null)}>Cambia file o profilo</button>
