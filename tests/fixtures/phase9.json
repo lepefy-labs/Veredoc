@@ -1,0 +1,55 @@
+{
+  "gas": {
+    "type": "BOLLETTA_GAS",
+    "expected": {
+      "importo_totale": "119,87",
+      "periodo": "01/09/2026 - 31/10/2026",
+      "fornitore": "Alba Demo Gas",
+      "scadenza": "24/11/2026",
+      "periodo_giorni": "61",
+      "consumi.valore": "120",
+      "materia_energia.quota_variabile_prezzo_kwh": "0,415000",
+      "materia_energia.quota_fissa_eur": "17,00"
+    }
+  },
+  "luce": {
+    "type": "BOLLETTA_LUCE",
+    "expected": {
+      "importo_totale": "96,73",
+      "periodo": "09/2026",
+      "fornitore": "Elettra Prova",
+      "scadenza": null,
+      "periodo_giorni": "30",
+      "consumi.valore": "294",
+      "materia_energia.quota_variabile_prezzo_kwh": "0,139500",
+      "materia_energia.quota_fissa_eur": "10,40",
+      "altro.canone_rai_eur": "9,00"
+    }
+  },
+  "premio": {
+    "type": "BUSTA_PAGA",
+    "expected": {
+      "stipendio_netto": "1912,50",
+      "stipendio_lordo": "2605,75",
+      "competenza": "08/2026",
+      "datore_lavoro": "Laboratorio Demo Srl",
+      "competenze_totali": "2605,75",
+      "trattenute_totali": "693,25",
+      "contributi_inps": "239,47",
+      "irpef": "410,28"
+    }
+  },
+  "trasferta": {
+    "type": "BUSTA_PAGA",
+    "expected": {
+      "stipendio_netto": "1377,38",
+      "stipendio_lordo": "1375,60",
+      "competenza": "10/2026",
+      "datore_lavoro": "Meccanica Esempio Srl",
+      "competenze_totali": "1540,00",
+      "trattenute_totali": "162,62",
+      "contributi_inps": "126,42",
+      "irpef": "0,00"
+    }
+  }
+}

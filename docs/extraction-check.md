@@ -61,9 +61,30 @@ Il lotto ha guidato le modifiche. I formati condividono gli stessi contenuti, il
 
 ## Fase 8 · verifica IA sugli stessi facsimili
 
-La [verifica dedicata](../scripts/extraction/verify-facsimiles.mjs) è circoscritta a un singolo rilascio di produzione e a una breve finestra temporale. Nessun caricamento, percorso esterno o documento reale è ammesso. Prima di contattare Anthropic controlla il modello configurato, il formato, le otto impronte e i risultati archiviati della fase 6. Per ciascun file invoca una volta il provider applicativo, con la sua normale politica di retry tecnico. I valori attesi e le righe del generatore restano fuori dal prompt.
+La [verifica dedicata](https://github.com/lepefy-labs/Veredoc/blob/679d15c74a1d19e5cefa3dfb57d4f2457a7458c7/scripts/extraction/verify-facsimiles.mjs) era circoscritta a un singolo rilascio di produzione e a una breve finestra temporale. Nessun caricamento, percorso esterno o documento reale è ammesso. Prima di contattare Anthropic controlla il modello configurato, il formato, le otto impronte e i risultati archiviati della fase 6. Per ciascun file invoca una volta il provider applicativo, con la sua normale politica di retry tecnico. I valori attesi e le righe del generatore restano fuori dal prompt.
 
 Nei log della build, `QA8 verified` conferma i controlli preliminari. Le otto righe `QA8 file` riportano i campi corretti prima e dopo, le quattro omissioni precedenti, le variazioni di validazione e gli errori. In `details` ogni voce indica l’esito, la lettura numerica del campo principale e il valore numerico dopo la validazione. Non si registrano le risposte integrali. Controllare le quattro righe `QA8 group` e la presenza di `QA8 complete 8` per distinguere una prova completa da una interruzione. L’esito della pubblicazione è indipendente dai risultati del modello.
+
+## Fase 9 · nuove impaginazioni e qualità fotografica
+
+La fase 8 ha ottenuto 64 campi corretti su 64 dopo la validazione sul lotto precedente. Il nuovo lotto cambia le impaginazioni e i contenuti. Il confronto a parità di documento è possibile tra le quattro versioni della stessa pagina.
+
+- Gas con riepilogo e scontrino su un foglio. Prezzo medio e quota fissa complessiva includono la rete. Il riferimento per la vendita è 0,415000 €/Smc e 17,00 € nel bimestre.
+- Luce con consumi nella fascia laterale e canone TV separato. La data del pagamento precedente è visibile, la scadenza corrente è assente.
+- Cedolino con premio, netto in alto e due tabelle affiancate.
+- Cedolino con rimborso esente, ritenute prima delle competenze e IRPEF netta pari a zero.
+
+Le [pagine](../tests/fixtures/layouts9.json) sono disegnate da zero con dati inventati. Il [generatore](../tests/fixtures/variants.mjs) rende ogni pagina con gli stessi testi in PDF e come foto simulata. I [valori attesi](../tests/fixtures/phase9.json) sono separati dalle immagini e dal prompt.
+
+| Versione | Larghezza | Rotazione | JPEG | Sfocatura sigma |
+| --- | ---: | ---: | ---: | ---: |
+| Nitida | 1800 px | 0,8° | 94 | 0 |
+| Media | 1230 px | −3,2° | 70 | 0,55 |
+| Difficile | 870 px | 5,6° | 42 | 0,85 |
+
+Anche rumore e ombra aumentano insieme. Il layout resta intero. I livelli simulano condizioni combinate e non isolano la causa di un errore. L’unità di misura è il campo presente sul facsimile di riferimento, anche se la degradazione ne ostacola la lettura. Sono 128 campi su 16 prove, oltre alle quattro scadenze assenti da controllare a parte. Riportare anche gli esiti per singolo file. Si tratta di quattro documenti distinti e di una sola lettura per versione.
+
+La [verifica](../scripts/extraction/verify-facsimiles.mjs) richiede 16 file distinti e il modello configurato `claude-haiku-4-5`. Non accetta allegati esterni. Per controllare una sessione confrontare le impronte `Corpus9` della [CI](../tests/extraction-variants.test.ts) con `QA9 file` nei log della build. Verificare che siano presenti le sedici righe, i quattro gruppi e `QA9 complete 16`. La chiave `details` conserva esito e importi numerici prima e dopo i controlli per le sole differenze e anomalie. La CI verifica la costruzione dei file senza invocare il provider. Il rilascio della fase 9 è limitato nel tempo e non modifica il prompt o le regole di estrazione.
 
 ## Prova su documenti integrali e fotografie
 
