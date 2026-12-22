@@ -1,4 +1,5 @@
-import { fixedFee, payrollAmounts } from "./amounts.ts";
+import { dueDate, feeKey, gasSale, priceKey } from "./bill-evidence.ts";
+import { amountLabel, fixedFee, payrollAmounts } from "./amounts.ts";
 import { conflictingDays } from "./review.ts";
 import type { BollettaRaw } from "@/types/bolletta";
 import type { BustaPagaData, PayrollBalance, PayrollPeriodEvent } from "@/types/bustapaga";
@@ -31,11 +32,6 @@ function requireNumber(value: unknown, path: string): number {
   return value;
 }
 
-function requireNullableNumber(value: unknown, path: string): number | null {
-  if (value == null) return null;
-  return requireNumber(value, path);
-}
-
 // Do not guess the decimal separator in model output. A malformed scalar
 // can be reviewed without discarding the rest of the document.
 function reading(value: unknown) {
@@ -44,12 +40,6 @@ function reading(value: unknown) {
 
 function heading(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function requireNullableString(value: unknown, path: string): string | null {
-  if (value === null) return null;
-  if (typeof value !== "string") throw new Error(`Output AI non valido: ${path} deve essere una stringa o null.`);
-  return value;
 }
 
 function requireArray(value: unknown, path: string): unknown[] {
@@ -110,33 +100,47 @@ export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilev
   const energy = tipo === "gas" || tipo === "luce";
   const blocked = energy && printed == null && Array.isArray(root.campi_ambigui) &&
     root.campi_ambigui.includes("materia_energia.quota_fissa_eur");
-  const { value: fee, conflict: uncertainFee } = energy && !blocked
+  const { value: basicFee, conflict: uncertainFee } = energy && !blocked
     ? fixedFee(printed, reading(rete.trasporto_rete_eur), voci, root.riscontri)
     : { value: printed, conflict: blocked };
   const days = reading(root.periodo_giorni);
-  const monthly = printed == null && fee != null
-    ? days != null && !conflictingDays(root.periodo, days) ? Math.round(fee * 3000 / days) / 100 : null
-    : reading(materia.quota_fissa_mensile_eur);
+  const monthlyValue = (n: number | null) => n != null && days != null && !conflictingDays(root.periodo, days)
+    ? Math.round(n * 3000 / days) / 100 : null;
+  const gas = tipo === "gas";
+  const sale = gas ? gasSale(root.vendita_gas, amount, unit) : null;
+  const price = reading(materia.quota_variabile_prezzo_kwh);
+  const confirmedFee = gas && !blocked && !root.vendita_gas
+    ? fixedFee(null, null, voci, root.riscontri).value : null;
+  const fee = sale ? sale.fee : gas ? (confirmedFee === basicFee ? basicFee : null) : basicFee;
+  const monthly = gas || (printed == null && fee != null)
+    ? monthlyValue(fee) : uncertainFee ? null : reading(materia.quota_fissa_mensile_eur);
+  const deadline = dueDate(root);
+  const doubtful: string[] = [];
+  if (root.scadenza && !deadline) doubtful.push("scadenza");
+  if (!sale && (uncertainFee || (gas && fee == null && printed != null))) doubtful.push(feeKey);
+  if (gas && !sale && (price != null || root.vendita_gas)) doubtful.push(priceKey);
   return {
-    ...(uncertainFee ? { campi_ambigui: ["materia_energia.quota_fissa_eur"] } : {}),
+    ...(gas ? { vendita_gas_verificata: !!sale } : {}),
+    ...(doubtful.length ? { campi_ambigui: doubtful } : {}),
     tipo_rilevato: detected as "luce" | "gas" | "internet",
     tipo: tipo as BollettaRaw["tipo"],
     fornitore: heading(root.fornitore),
     offerta_nome: heading(root.offerta_nome) || undefined,
     periodo: heading(root.periodo),
     periodo_giorni: reading(root.periodo_giorni),
-    scadenza: heading(root.scadenza) || null,
+    scadenza: deadline,
+    ...(deadline ? { scadenza_verificata: true } : {}),
     potenza_impegnata_kw:
       root.potenza_impegnata_kw === undefined
         ? undefined
         : reading(root.potenza_impegnata_kw),
-    consumi,
+    consumi: gas && consumi ? { ...consumi, mensile_stimato: monthlyValue(amount) } : consumi,
     materia_energia: {
-      quota_variabile_eur: reading(materia.quota_variabile_eur),
-      quota_variabile_prezzo_kwh: reading(materia.quota_variabile_prezzo_kwh),
+      quota_variabile_eur: gas ? sale?.amount ?? null : reading(materia.quota_variabile_eur),
+      quota_variabile_prezzo_kwh: gas ? sale?.rate ?? null : price,
       quota_fissa_eur: fee,
-      quota_fissa_mensile_eur: uncertainFee ? null : monthly,
-      totale_eur: reading(materia.totale_eur),
+      quota_fissa_mensile_eur: monthly,
+      totale_eur: gas ? sale?.total ?? null : reading(materia.totale_eur),
     },
     rete_e_oneri: {
       trasporto_rete_eur: reading(rete.trasporto_rete_eur),
@@ -159,40 +163,25 @@ export function validateBollettaOutput(raw: unknown): BollettaRaw & { tipo_rilev
   };
 }
 
-function validatePayrollBalances(value: unknown): PayrollBalance[] {
-  if (value === undefined || value === null) return [];
-  return requireArray(value, "saldi_assenze").map((item, index) => {
-    const balance = requireRecord(item, `saldi_assenze[${index}]`);
-    const tipo = requireString(balance.tipo, `saldi_assenze[${index}].tipo`);
-    if (!PAYROLL_BALANCE_TYPES.has(tipo)) {
-      throw new Error(`Output AI non valido: saldi_assenze[${index}].tipo non supportato.`);
-    }
-    return {
-      tipo: tipo as PayrollBalance["tipo"],
-      maturato: requireNullableNumber(balance.maturato ?? null, `saldi_assenze[${index}].maturato`),
-      goduto: requireNullableNumber(balance.goduto ?? null, `saldi_assenze[${index}].goduto`),
-      residuo: requireNullableNumber(balance.residuo ?? null, `saldi_assenze[${index}].residuo`),
-      unita: requireNullableString(balance.unita ?? null, `saldi_assenze[${index}].unita`),
-    };
-  });
+// A broken optional row should not invalidate independent monthly totals.
+function optionalRows(value: unknown): unknown[] {
+  return value == null ? [] : Array.isArray(value) ? value : [null];
 }
 
-function validatePayrollEvents(value: unknown): PayrollPeriodEvent[] {
-  if (value === undefined || value === null) return [];
-  return requireArray(value, "eventi_periodo").map((item, index) => {
-    const event = requireRecord(item, `eventi_periodo[${index}]`);
-    const tipo = requireString(event.tipo, `eventi_periodo[${index}].tipo`);
-    if (!PAYROLL_EVENT_TYPES.has(tipo)) {
-      throw new Error(`Output AI non valido: eventi_periodo[${index}].tipo non supportato.`);
-    }
-    return {
-      tipo: tipo as PayrollPeriodEvent["tipo"],
-      descrizione: requireString(event.descrizione, `eventi_periodo[${index}].descrizione`),
-      quantita: requireNullableNumber(event.quantita ?? null, `eventi_periodo[${index}].quantita`),
-      unita: requireNullableString(event.unita ?? null, `eventi_periodo[${index}].unita`),
-      importo: requireNullableNumber(event.importo ?? null, `eventi_periodo[${index}].importo`),
-    };
-  });
+function payrollBalance(item: unknown): PayrollBalance[] {
+  if (!isRecord(item) || typeof item.tipo !== "string" || !PAYROLL_BALANCE_TYPES.has(item.tipo)) return [];
+  const { maturato, goduto, residuo } = item;
+  const cells = [maturato, goduto, residuo];
+  if (cells.every((v) => v == null) || cells.some((v) => v != null && reading(v) == null)) return [];
+  return [{ tipo: item.tipo as PayrollBalance["tipo"], maturato: reading(maturato),
+    goduto: reading(goduto), residuo: reading(residuo), unita: heading(item.unita) || null }];
+}
+
+function payrollEvent(item: unknown): PayrollPeriodEvent[] {
+  if (!isRecord(item) || typeof item.tipo !== "string" || !PAYROLL_EVENT_TYPES.has(item.tipo) ||
+      !heading(item.descrizione) || [item.quantita, item.importo].some((v) => v != null && reading(v) == null)) return [];
+  return [{ tipo: item.tipo as PayrollPeriodEvent["tipo"], descrizione: heading(item.descrizione),
+    quantita: reading(item.quantita), importo: reading(item.importo), unita: heading(item.unita) || null }];
 }
 
 export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_rilevato: "busta_paga" } {
@@ -201,19 +190,20 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
     throw new Error("Output AI non valido: tipo_rilevato non è una busta paga supportata.");
   }
 
-  const rows = requireArray(root.voci ?? [], "voci");
-  const voci = rows.filter((item) => isRecord(item) && heading(item.nome) && reading(item.importo) != null).map((item, index) => {
-    const voce = requireRecord(item, `voci[${index}]`);
-    const tipo = voce.tipo;
-    if (tipo !== "competenza" && tipo !== "trattenuta") {
-      throw new Error(`Output AI non valido: voci[${index}].tipo non supportato.`);
-    }
-    return {
-      nome: requireString(voce.nome, `voci[${index}].nome`),
-      importo: requireNumber(voce.importo, `voci[${index}].importo`),
-      tipo: tipo as "competenza" | "trattenuta",
-      spiegazione: heading(voce.spiegazione),
-    };
+  const balances = optionalRows(root.saldi_assenze);
+  const events = optionalRows(root.eventi_periodo);
+  const saldi_assenze = balances.flatMap(payrollBalance);
+  const eventi_periodo = events.flatMap(payrollEvent);
+  const rows = optionalRows(root.voci);
+  const entries = rows.flatMap((item): BustaPagaData["voci"] => {
+    if (!isRecord(item) || !heading(item.nome) || (item.tipo !== "competenza" && item.tipo !== "trattenuta")) return [];
+    const importo = reading(item.importo);
+    if (importo == null || Math.abs(importo * 100 - Math.round(importo * 100)) > 0.0001) return [];
+    const nome = heading(item.nome);
+    if (/^(?:irpef lorda|detrazioni|irpef progressiva|imponibile)\b/i.test(nome)) return [];
+    const key = amountLabel(nome);
+    if ((key === "irpef" || key === "contributi_inps") && item.tipo !== "trattenuta") return [];
+    return [{ nome, importo, tipo: item.tipo, spiegazione: heading(item.spiegazione) }];
   });
 
   const amounts = payrollAmounts({
@@ -222,8 +212,13 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
     trattenute_totali: reading(root.trattenute_totali),
     contributi_inps: reading(root.contributi_inps),
     irpef: reading(root.irpef),
-  }, reading(root.stipendio_netto), root.colonne_totali, voci, root.campi_ambigui,
+  }, reading(root.stipendio_netto), root.colonne_totali, entries, root.campi_ambigui,
     root.riscontri, [reading(root.irpef_lorda), reading(root.detrazioni)]);
+  const voci = entries.filter((row) => {
+    const key = amountLabel(row.nome);
+    if (key === "irpef" || key === "contributi_inps") return amounts[key] === row.importo;
+    return true;
+  });
   if (!voci.length && [root.stipendio_netto, amounts.stipendio_lordo, amounts.competenze_totali,
       amounts.trattenute_totali, amounts.contributi_inps, amounts.irpef].every((v) => reading(v) == null)) {
     throw new Error("Output AI non valido: cedolino senza importi leggibili.");
@@ -234,12 +229,12 @@ export function validateBustaPagaOutput(raw: unknown): BustaPagaData & { tipo_ri
     competenza: heading(root.competenza),
     stipendio_netto: reading(root.stipendio_netto),
     voci,
-    righe_incomplete: rows.length - voci.length,
+    righe_incomplete: rows.length - voci.length + balances.length - saldi_assenze.length + events.length - eventi_periodo.length,
     ...amounts,
     tfr_maturato: reading(root.tfr_maturato),
     tfr_progressivo: reading(root.tfr_progressivo),
-    saldi_assenze: validatePayrollBalances(root.saldi_assenze),
-    eventi_periodo: validatePayrollEvents(root.eventi_periodo),
+    saldi_assenze,
+    eventi_periodo,
     imponibile_previdenziale: reading(root.imponibile_previdenziale),
     imponibile_fiscale: reading(root.imponibile_fiscale),
     irpef_lorda: reading(root.irpef_lorda),

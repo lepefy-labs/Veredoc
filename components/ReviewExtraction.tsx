@@ -58,7 +58,7 @@ export default function ReviewExtraction({ id, type, updatedAt, data, original, 
   }
 
   return (
-    <section aria-label="Controllo dei dati" className={"mb-5 rounded-2xl border p-4 text-sm leading-6 wrap-anywhere sm:p-5 " +
+    <section id="controllo-dati" aria-label="Controllo dei dati" className={"scroll-mt-24 mb-5 rounded-2xl border p-4 text-sm leading-6 wrap-anywhere sm:p-5 " +
       (flagged.length ? "border-amber-300 bg-amber-50 text-amber-950" : "border-line bg-white text-ink")}>
       {typeof data.righe_incomplete === "number" && data.righe_incomplete > 0 &&
         <p>Voci di dettaglio escluse perché incomplete · {data.righe_incomplete}. Verifica le singole righe sul documento.</p>}
@@ -78,6 +78,7 @@ export default function ReviewExtraction({ id, type, updatedAt, data, original, 
           <summary className="cursor-pointer py-3 font-semibold">Leggi alcune righe dal PDF</summary>
           <p>{type === "BUSTA_PAGA"
             ? "Per due totali affiancati, includi le intestazioni nello stesso ordine del cedolino. Puoi aggiungere la retribuzione lorda del mese e l’INPS dipendente."
+            : type === "BOLLETTA_GAS" ? "Puoi incollare le due righe di vendita con il prezzo per Smc o per mese e l’importo finale in euro."
             : fields.some((f) => f.key === "materia_energia.quota_fissa_eur") && "Puoi aggiungere la quota fissa di vendita del periodo."} Incolla solo le righe con l’etichetta e l’importo, senza dati personali. Il testo resta nel browser. Scegli i valori suggeriti e controllali prima di salvare.</p>
           <textarea aria-label="Righe del documento" className="my-2 w-full rounded-lg border border-line p-2 text-base" rows={3}
             value={lines} maxLength={12000} onChange={(e) => setLines(e.target.value)}
@@ -112,6 +113,12 @@ export default function ReviewExtraction({ id, type, updatedAt, data, original, 
                       ? "Cerca la retribuzione lorda del mese. Le competenze possono includere anche rimborsi."
                       : issues[f.key]}
               </p>
+              {issues[f.key] && !(f.key in changes) && (f.kind === "date" || (type === "BOLLETTA_GAS" &&
+                f.key.startsWith("materia_energia."))) && (f.kind === "date" || fieldValue(data, f.key) != null) &&
+                <button type="button" className="min-h-11 font-semibold text-brand underline"
+                  onClick={() => change(f.key, display(fieldValue(data, f.key)))}>
+                  {fieldValue(data, f.key) == null ? "Confermo che manca la scadenza" : "Confermo il valore sul documento"}
+                </button>}
               {original && (edited.includes(f) || f.key in changes) &&
                 <p className="text-muted">Prima lettura · {display(fieldValue(original, f.key)) || "Dato assente"}</p>}
             </div>;

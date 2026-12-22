@@ -60,10 +60,17 @@ export function readLines(type: string, text: string) {
     if (total) add(/^canone/i.test(total[1]) ? "altro.canone_rai_eur" : "importo_totale", total[2]);
     const due = /^(?:scadenza|scade il|quando scade\?) (\d\d\/\d\d\/\d{4}|\d{4}-\d\d-\d\d)$/i.exec(row);
     if (due) add("scadenza", due[1]);
-    const price = /^di cui spesa per (?:la )?vendita (?:di )?(energia elettrica|gas naturale) (?:qui )?([\d.,]+) *€ *(?:\/|per ) *(kwh|smc)\.?$/i.exec(row);
+    const price = /^di cui spesa per (?:la )?vendita (?:di )?(energia elettrica|gas(?: naturale)?) (?:qui )?([\d.,]+) *€ *(?:\/|per ) *(kwh|smc)\.?$/i.exec(row);
     const unit = type === "BOLLETTA_LUCE" ? "kwh" : "smc";
     if (price && price[3].toLowerCase() === unit && /^energia/i.test(price[1]) === (unit === "kwh"))
       add("materia_energia.quota_variabile_prezzo_kwh", price[2]);
+    if (type === "BOLLETTA_GAS") {
+      const split = /^di cui spesa per (?:la )?vendita (?:di )?gas(?: naturale)? ([\d.,]+) *€ *\/ *(smc|mese) +([\d.,]+) *€$/i.exec(row);
+      if (split) {
+        if (split[2].toLowerCase() === "smc") add("materia_energia.quota_variabile_prezzo_kwh", split[1]);
+        else add("materia_energia.quota_fissa_eur", split[3]);
+      }
+    }
     const use = /^consumo (?:fatturato|del periodo) ([\d.,]+) (kwh|smc)$/i.exec(row);
     if (use && use[2].toLowerCase() === unit) add("consumi.valore", use[1]);
   }

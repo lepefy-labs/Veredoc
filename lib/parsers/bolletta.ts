@@ -1,3 +1,4 @@
+import { gasNeedsReview } from "../ai/bill-evidence.ts";
 import { conflictingDays } from "@/lib/ai/review";
 import { prisma } from "@/lib/prisma";
 import { BollettaRaw, BollettaAnalysis, ConfrontoMercato, OffertaMercato } from "@/types/bolletta";
@@ -71,9 +72,9 @@ export async function arricchisciConFrontoMercato(
   const prezzo_kwh_pagato = rawExtracted.materia_energia?.quota_variabile_prezzo_kwh ?? null;
   const quota_fissa_mensile_pagata = rawExtracted.materia_energia?.quota_fissa_mensile_eur;
   const unit = categoria === "luce" ? "kwh" : categoria === "gas" ? "smc" : null;
-  if (!unit || !rawExtracted.consumi || rawExtracted.consumi.unita?.toLowerCase() !== unit || rawExtracted.consumi.valore < 0 ||
+  if (gasNeedsReview(rawExtracted) || !unit || !rawExtracted.consumi || rawExtracted.consumi.unita?.toLowerCase() !== unit || rawExtracted.consumi.valore < 0 ||
       conflictingDays(rawExtracted.periodo, rawExtracted.periodo_giorni) ||
-      quota_fissa_mensile_pagata == null || prezzo_kwh_pagato == null || prezzo_kwh_pagato < 0 ||
+      quota_fissa_mensile_pagata == null || quota_fissa_mensile_pagata < 0 || prezzo_kwh_pagato == null || prezzo_kwh_pagato < 0 ||
       kwh_mese == null || kwh_mese < 0) {
     return { ...rawExtracted, confronto_mercato: null };
   }

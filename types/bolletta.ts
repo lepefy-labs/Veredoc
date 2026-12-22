@@ -20,6 +20,9 @@ export interface BollettaRaw {
   periodo: string;
   periodo_giorni: number | null;
   scadenza?: string | null;
+  scadenza_verificata?: boolean;
+  vendita_gas_verificata?: boolean;
+  correzioni?: string[];
   potenza_impegnata_kw?: number | null;
   consumi: {
     valore: number;

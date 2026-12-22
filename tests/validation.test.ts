@@ -126,8 +126,8 @@ test("validateBustaPagaOutput keeps v1-compatible payroll payloads valid", () =>
   assert.equal(result.tfr_progressivo, null);
 });
 
-test("validateBustaPagaOutput rejects unsupported payroll event categories", () => {
-  assert.throws(() => validateBustaPagaOutput({
+test("validateBustaPagaOutput excludes unsupported events without dropping monthly figures", () => {
+  const result = validateBustaPagaOutput({
     tipo_rilevato: "busta_paga",
     datore_lavoro: "Datore Test",
     competenza: "08/2026",
@@ -138,5 +138,8 @@ test("validateBustaPagaOutput rejects unsupported payroll event categories", () 
     irpef: 340,
     tfr_maturato: null,
     eventi_periodo: [{ tipo: "inventato", descrizione: "x", quantita: null, unita: null, importo: null }],
-  }), /non supportato/);
+  });
+  assert.equal(result.stipendio_netto, 1650);
+  assert.deepEqual(result.eventi_periodo, []);
+  assert.equal(result.righe_incomplete, 1);
 });

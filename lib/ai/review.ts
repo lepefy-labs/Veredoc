@@ -1,3 +1,4 @@
+import { feeKey, gasNeedsReview, priceKey } from "./bill-evidence.ts";
 import { parsePeriod } from "../insights/period.ts";
 
 type Values = Record<string, unknown>;
@@ -111,6 +112,16 @@ export function reviewIssues(type: string, data: Values) {
     else if (key === "contributi_inps" || key === "irpef")
       issues[key] = "La voce e il riepilogo non coincidono. Verifica la trattenuta del mese.";
   }
+  if (gasNeedsReview(data)) {
+    const edits = Array.isArray(data.correzioni) ? data.correzioni : [];
+    if (!edits.includes(priceKey) || fieldValue(data, priceKey) == null)
+      issues[priceKey] = "Cerca il prezzo in €/Smc sulla riga di vendita sotto Quota consumi. Il prezzo complessivo include anche la rete.";
+    if (!edits.includes(feeKey) || fieldValue(data, feeKey) == null)
+      issues[feeKey] = "Sotto Quota fissa copia l’importo della sola vendita per l’intero periodo, escluso il trasporto. Il confronto è sospeso.";
+  }
+  if (doubtful.includes("scadenza") || (data.scadenza && !data.scadenza_verificata &&
+      !(Array.isArray(data.correzioni) && data.correzioni.includes("scadenza"))))
+    issues.scadenza = "Controlla la data di pagamento della fattura corrente. Se manca, lascia il campo vuoto.";
   if (type === "BUSTA_PAGA" && !doubtful.includes("competenze_totali") &&
       !doubtful.includes("trattenute_totali") && inconsistentNet(data))
     issues.stipendio_netto = "Il netto differisce dalle competenze meno le trattenute. Controlla anche eventuali conguagli.";
@@ -156,7 +167,18 @@ export function correct(type: string, data: Values, changes: unknown): Values | 
   }
   if (Array.isArray(data.campi_ambigui)) {
     next.campi_ambigui = data.campi_ambigui.filter((k) =>
-      !Object.hasOwn(changes, k) || fieldValue(next, k) == null);
+      !Object.hasOwn(changes, k) || (k !== "scadenza" && fieldValue(next, k) == null));
+  }
+  if (type === "BOLLETTA_GAS" && next.materia_energia &&
+      (priceKey in changes || feeKey in changes || "consumi.valore" in changes)) {
+    const energy = next.materia_energia as Values;
+    energy.totale_eur = null;
+    if (priceKey in changes || "consumi.valore" in changes) energy.quota_variabile_eur = null;
+    energy.quota_fissa_mensile_eur = monthly(energy.quota_fissa_eur);
+    if (next.consumi) {
+      const usage = next.consumi as Values;
+      usage.mensile_stimato = monthly(usage.valore);
+    }
   }
   next.correzioni = [...edited];
   return next;

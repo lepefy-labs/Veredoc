@@ -24,13 +24,21 @@ ${photo ? "FOTOGRAFIA: segui l'inclinazione del foglio. Leggi anche le scritte i
 ${detail ? "La seconda immagine è un ingrandimento della stessa pagina. Usa la pagina intera per intestazione, periodo e saldi, il dettaglio per allineare descrizioni e cifre. Non duplicare voci." : ""}
 ${photo ? `Per le foto aggiungi subito dopo tipo_rilevato un array "riscontri" di oggetti {"nome": etichetta stampata, "importo": numero}. Trascrivi solo le seguenti righe se leggibili, senza dati personali. Usa [] se mancano.
 - Cedolino: trova la riga RETRIBUZIONE LORDA DEL MESE o equivalente anche nel riepilogo tra totali e netto. Leggi la cifra sulla stessa linea all'estrema destra, riportala nei riscontri e in stipendio_lordo anche se coincide con le competenze o se è inferiore al netto. Ignora imponibile, IRPEF lorda, progressivi e paga base.
-- Cedolino: segui la riga INPS dipendente sotto la colonna delle trattenute, anche se è la prima colonna numerica. Copia la cifra sia nei riscontri sia in contributi_inps e nelle voci. Distinguila da mensa, detrazioni e IRPEF. Verifica la riga IRPEF netta anche se è zero.
-- Luce o gas: cerca la quota fissa materia energia o di vendita. Copia nei riscontri il nome della voce senza la formula e l'importo totale della riga a destra, anche se a sinistra c'è un prezzo per mese. Riportalo anche in quota_fissa_eur. Non moltiplicare il prezzo mensile per ricostruire un totale assente.` : ""}
+- Cedolino: segui la riga INPS dipendente sotto la colonna delle trattenute, anche se è la prima colonna numerica. Copia la cifra sia nei riscontri sia in contributi_inps e nelle voci. Distinguila da mensa, detrazioni e IRPEF. Riporta anche la riga IRPEF netta in riscontri e nelle voci, compreso lo zero. Prima di leggere il riepilogo fiscale trascrivi tutte le trattenute dalla tabella, dall'alto in basso. Nella colonna RITENUTE, la cifra alla destra della quantità è la trattenuta. I codici di riga non sono importi.
+- Luce o gas: cerca la quota fissa materia energia o di vendita. Se sotto "Quota fissa" ci sono righe "di cui", scendi alla sottoriga della sola vendita. Copia nei riscontri il nome della voce senza la formula e l'importo totale della riga a destra, anche se a sinistra c'è un prezzo per mese. Riportalo anche in quota_fissa_eur. Non moltiplicare il prezzo mensile per ricostruire un totale assente.` : ""}
 
 SE È UNA BOLLETTA restituisci:
 {
   "tipo_rilevato": "luce" | "gas" | "internet",
   "tipo": "luce" | "gas" | "internet" | "telefonia",
+  "date_documento": [{"nome": string, "data": string}],
+  "vendita_gas": {
+    "consumi": {"nome": string, "prezzo": number, "importo": number},
+    "fissa": {"nome": string, "importo": number},
+    "totale": number | null,
+    "consumo_complessivo": number | null, "rete_consumo": number | null,
+    "fissa_complessiva": number | null, "rete_fissa": number | null
+  } | null,
   "fornitore": string | null,
   "offerta_nome": string | null,
   "periodo": string | null,
@@ -65,6 +73,10 @@ SE È UNA BOLLETTA restituisci:
 }
 
 Regole bolletta:
+- date_documento: trascrivi le etichette letterali con la data vicina GG/MM/AAAA per emissione, pagamenti, scadenze e condizioni economiche. Non rinominare le etichette. Scadenza è SOLO la data indicata accanto a "Quando scade?", "Scadenza pagamento", "Da pagare entro" o dicitura equivalente per questa fattura. Se vedi solo emissione, addebito diretto, fine offerta o "Saldata il" di una fattura precedente restituisci scadenza null. Non calcolare mai una data.
+- Solo GAS: compila vendita_gas prima di materia_energia (per le altre bollette null). Nello scontrino cerca due righe "di cui spesa per la vendita di gas" sotto due titoli diversi. Copia il nome letterale. Sotto Quota consumi leggi SOLO dalla sottoriga vendita il prezzo €/Smc con tutte le cifre e l'importo a destra. Sotto Quota fissa leggi SOLO dalla sottoriga vendita l'importo finale del periodo, non €/mese. Senza sottorighe cerca le righe esplicite Materia gas e Quota fissa di vendita.
+- In vendita_gas.totale copia solo la spesa per la vendita nel periodo dal box offerta. In consumo_complessivo e fissa_complessiva copia gli IMPORTI in euro delle due righe principali incluse rete e oneri. In rete_consumo e rete_fissa i soli importi in euro delle rispettive sottorighe di rete. Se assenti usa null, mai stime. Riporta in materia_energia e riscontri solo la VENDITA, mai le righe principali aggregate.
+- Per fornitore copia esattamente il marchio in testata, senza aggiungere il tipo di fornitura o la descrizione del contratto.
 - Per importo_totale cerca il totale da pagare, inclusi canone e ricalcoli. Distinguilo dal subtotale della fornitura e dai pagamenti precedenti.
 - Usa il consumo fatturato nel periodo, mai l'annuo o la lettura del contatore. Per la scadenza usa AAAA-MM-GG.
 - periodo indica la fornitura fatturata. Usa "GG/MM/AAAA - GG/MM/AAAA" con entrambi gli estremi se presenti, altrimenti "MM/AAAA" per un mese esplicito. Non usare la data di emissione o scadenza. Conserva la dicitura originale se il periodo è incerto.
@@ -114,6 +126,7 @@ SE È UNA BUSTA PAGA restituisci:
 }
 
 Regole busta paga:
+- Prima individua la tabella del mese. INPS dipendente e IRPEF netta si leggono sulle rispettive righe PRIMA del totale ritenute, anche con una casella vuota accanto. Leggi i due importi e le altre ritenute (es. mensa) separatamente. Se uno supera il totale ritenute, rileggi la riga orizzontale. Non riportare IRPEF lorda, detrazioni e imponibili nelle voci di trattenuta o nei riscontri. I rimborsi esenti sono competenze e, se indicati come eventi, hanno tipo "altro".
 - DATORE DI LAVORO: in testata, vicino alla dicitura Datore di lavoro, Azienda, Ditta o Ente di appartenenza, trascrivi in datore_lavoro la denominazione dell'organizzazione esattamente come stampata, inclusa la forma societaria. È distinta dal dipendente e dallo studio che elabora le paghe. Ometti nomi di persone, indirizzi e identificativi.
 - Leggi prima le intestazioni monetarie, poi segui ciascuna colonna fino alla riga dei totali del mese. In colonne_totali trascrivi da sinistra a destra le due coppie di intestazione e importo direttamente visibili, altrimenti []. L'ordine varia: trattenute o ritenute possono precedere le competenze. Ignora colonne quantità, base, aliquota, progressivi e saldi.
 - Usa l'intestazione per assegnare competenze_totali e trattenute_totali. Anche se il netto è maggiore del lordo, mantieni i totali stampati. Il lordo retributivo può escludere rimborsi esenti compresi nelle competenze. Confronta il netto con la differenza dei totali per ricontrollare le colonne, senza inventare o scambiare valori.
@@ -202,7 +215,9 @@ export class AnthropicProvider implements AIProvider {
       // Il messaggio di SyntaxError include frammenti del testo estratto: non va propagato nei log.
       throw new Error(`Risposta AI non è un JSON valido (stop_reason: ${response.stop_reason ?? 'n/d'}).`)
     }
-    return { raw, provider: 'anthropic' }
+    return { raw, provider: 'anthropic', usage: {
+      inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens,
+    } }
   }
 }
 

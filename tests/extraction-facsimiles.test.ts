@@ -50,10 +50,22 @@ for (const [index, id] of ["luce", "gas", "ordinario", "rimborso"].entries()) {
 
       const key = (reference.type === "BUSTA_PAGA" ? "payroll_" : "bill_") + format;
       const run = (raw: unknown) => score([{ reference, outcome: { raw } }])[key];
-      const before = run(row.observed);
+      // Legacy records predate labelled dates and sale breakdowns. A
+      // replay alone must now abstain. Add separate transcriptions of
+      // the old printed rows only to the simulated regression.
+      const legacy = run(row.observed);
+      const unverified = id === "gas" ? 2 : id === "luce" ? 1 : 0;
+      assert.equal(legacy.totals.correct, row.correct - unverified);
+      const proof = id === "luce" ? { date_documento: [{ nome: "Scadenza", data: "21/04/2026" }] }
+        : id === "gas" ? { vendita_gas: {
+          consumi: { nome: "Materia gas", prezzo: 0.4278, importo: 53.26 },
+          fissa: { nome: "Quota fissa di vendita del gas", importo: 11.50 },
+        } } : {};
+      const supported = { ...row.observed, ...proof };
+      const before = run(supported);
       assert.equal(before.totals.correct, row.correct);
       assert.equal(before.totals.omitted, before.readable - row.correct);
-      const after = run(photo ? { ...row.observed, riscontri: simulateRows(generated.printed) } : row.observed);
+      const after = run(photo ? { ...supported, riscontri: simulateRows(generated.printed) } : supported);
       assert.equal(after.validated, 1);
       assert.equal(after.totals.correct, before.readable);
       assert.equal(after.totals.absent, id === "gas" ? 1 : 0);
@@ -66,7 +78,7 @@ for (const [index, id] of ["luce", "gas", "ordinario", "rimborso"].entries()) {
         }
       }
       t.diagnostic(name + " · SHA-256 " + (same ? "identico" : "diverso") +
-        " · campi archiviati " + row.correct + " · con righe simulate " + after.totals.correct + "/" + after.readable);
+        " · senza nuovi riscontri " + legacy.totals.correct + " · con righe simulate " + after.totals.correct + "/" + after.readable);
     });
   }
 }

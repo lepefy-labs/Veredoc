@@ -84,7 +84,24 @@ Le [pagine](../tests/fixtures/layouts9.json) sono disegnate da zero con dati inv
 
 Anche rumore e ombra aumentano insieme. Il layout resta intero. I livelli simulano condizioni combinate e non isolano la causa di un errore. L’unità di misura è il campo presente sul facsimile di riferimento, anche se la degradazione ne ostacola la lettura. Sono 128 campi su 16 prove, oltre alle quattro scadenze assenti da controllare a parte. Riportare anche gli esiti per singolo file. Si tratta di quattro documenti distinti e di una sola lettura per versione.
 
-La [verifica](../scripts/extraction/verify-facsimiles.mjs) richiede 16 file distinti e il modello configurato `claude-haiku-4-5`. Non accetta allegati esterni. Per controllare una sessione confrontare le impronte `Corpus9` della [CI](../tests/extraction-variants.test.ts) con `QA9 file` nei log della build. Verificare che siano presenti le sedici righe, i quattro gruppi e `QA9 complete 16`. La chiave `details` conserva esito e importi numerici prima e dopo i controlli per le sole differenze e anomalie. La CI verifica la costruzione dei file senza invocare il provider. Il rilascio della fase 9 è limitato nel tempo e non modifica il prompt o le regole di estrazione.
+La [verifica della fase 9](https://github.com/lepefy-labs/Veredoc/blob/6297feaf1163ef4d59d057a22d974c2d0612a16b/scripts/extraction/verify-facsimiles.mjs) richiede 16 file distinti e il modello configurato `claude-haiku-4-5`. Non accetta allegati esterni. Per controllare una sessione confrontare le impronte `Corpus9` della [CI](../tests/extraction-variants.test.ts) con `QA9 file` nei log della build. Verificare che siano presenti le sedici righe, i quattro gruppi e `QA9 complete 16`. La chiave `details` conserva esito e importi numerici prima e dopo i controlli per le sole differenze e anomalie. La CI verifica la costruzione dei file senza invocare il provider. Il rilascio della fase 9 è limitato nel tempo e non modifica il prompt o le regole di estrazione.
+
+## Fase 10 · verifica sullo stesso lotto
+
+Riferimento della fase 9 dopo i controlli, con 109 campi corretti su 128, 8 errati e 11 omessi. La luce presenta anche due date inventate su quattro casi di assenza. Sette versioni sono prive di errori nei campi esaminati.
+
+| Documento | PDF | Nitida | Media | Difficile |
+| --- | ---: | ---: | ---: | ---: |
+| Gas | 8 | 6 | 6 | 6 |
+| Luce | 7 | 8 | 8 | 7 |
+| Premio | 8 | 8 | 8 | 8 |
+| Rimborso | 8 | 6 | 0 | 7 |
+
+Il [lotto di verifica](../scripts/extraction/verify-facsimiles.mjs) usa gli stessi input, riferimenti, modello e [criteri](../scripts/extraction/score.ts). Confrontare le 16 impronte `QA10 file` con `Corpus9` in CI e con la sessione precedente. Richiedere i quattro gruppi e `QA10 complete 16`. Contare a parte le date inventate e le risposte interamente escluse. `gasVerified` indica se il controllo sulla sola vendita è superato. `dateCandidate` segnala la presenza di una proposta di scadenza prima dei controlli. Consumo di token, durata in millisecondi e numero di righe scartate riguardano solo questi facsimili. Le righe temporanee del modello non vengono pubblicate.
+
+Le [regressioni](../tests/extraction-safeguards.test.ts) includono aggregati con rete, conferme parziali, date contraddittorie, ritenute confuse con l’imposta lorda e righe facoltative malformate. Nei test sul vecchio archivio della fase 6 si misurano separatamente l’astensione senza riscontri e l’uso di trascrizioni simulate. Queste simulazioni non entrano nelle 16 letture IA.
+
+Per confrontare altri modelli, congelare il lotto e le annotazioni, usare il medesimo validatore e separare i risultati per modello, tipo e formato. Registrare errori, omissioni, dati inventati, costo e latenza per documento. Verificare su nuovi layout indipendenti prima di decidere una sostituzione. I moduli OpenAI e Gemini sono ancora segnaposto.
 
 ## Prova su documenti integrali e fotografie
 

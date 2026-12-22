@@ -4,18 +4,18 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const env = process.env;
-const release = "Misura la lettura IA su quattro nuovi layout e tre livelli di nitidezza [qa9-679d15c]";
-const expires = Date.parse("2026-12-22T21:46:00Z");
+const release = "Verifica vendita gas e scadenze e isola le righe dubbie dei cedolini [qa10-6297fea]";
+const expires = Date.parse("2026-12-22T22:05:00Z");
 const selected = env.VERCEL_ENV === "production" && env.VERCEL_GIT_COMMIT_REF === "main" &&
   env.VERCEL_GIT_COMMIT_MESSAGE?.trim() === release && Date.now() < expires;
 
 async function verify() {
-  console.log("QA9 preflight");
+  console.log("QA10 preflight");
   const { AnthropicProvider, MODEL } = await import("../../lib/ai/providers/anthropic.ts");
   if (MODEL !== "claude-haiku-4-5" || (env.AI_PROVIDER ?? "anthropic") !== "anthropic" ||
       !env.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY.startsWith("test-") ||
       env.ANTHROPIC_BASE_URL || env.ANTHROPIC_LOG) {
-    console.log("QA9 configuration mismatch");
+    console.log("QA10 configuration mismatch");
     return;
   }
   const { makeVariants } = await import("../../tests/fixtures/variants.mjs");
@@ -47,18 +47,20 @@ async function verify() {
 
   // A cache-restoring rebuild during the short release window must skip the batch.
   await mkdir(".next/cache", { recursive: true });
-  await writeFile(".next/cache/qa9-679d15c.done", "started", { flag: "wx" });
-  console.log("QA9 verified", MODEL, batch.length, "unique files");
+  await writeFile(".next/cache/qa10-6297fea.done", "started", { flag: "wx" });
+  console.log("QA10 verified", MODEL, batch.length, "unique files");
   const provider = new AnthropicProvider();
   const results = [];
   for (const { file, reference, group, payroll, params, sha256 } of batch) {
-    let outcome;
+    let outcome, usage;
+    const start = Date.now();
     try {
-      const { raw } = await provider.analyzeDocument(params);
+      const { raw, usage: tokens } = await provider.analyzeDocument(params);
+      usage = tokens;
       outcome = { raw };
     } catch (error) {
       outcome = { failed: true };
-      console.log("QA9 unavailable", file, Number.isInteger(error?.status) ? error.status : "response");
+      console.log("QA10 unavailable", file, Number.isInteger(error?.status) ? error.status : "response");
     }
     const row = { reference, outcome };
     results.push(row);
@@ -76,19 +78,20 @@ async function verify() {
           Number.isFinite(input) ? input : null, Number.isFinite(output) ? output : null];
       }
     }
-    console.log("QA9 file " + JSON.stringify({ file, classified: after.classified, validated: after.validated,
-      sha256, correct: after.totals.correct, readable: after.readable, details }));
+    console.log("QA10 file " + JSON.stringify({ file, classified: after.classified, validated: after.validated,
+      sha256, usage, ms: Date.now() - start, rejectedRows: valid.righe_incomplete ?? null,
+      gasVerified: valid.vendita_gas_verificata, dateCandidate: !!raw?.scadenza, correct: after.totals.correct, readable: after.readable, details }));
   }
   for (const [group, result] of Object.entries(score(results))) {
-    console.log("QA9 group " + JSON.stringify({ group, ...result.totals }));
+    console.log("QA10 group " + JSON.stringify({ group, ...result.totals }));
   }
-  console.log("QA9 complete", results.length);
+  console.log("QA10 complete", results.length);
 }
 
 // Never make publication depend on the availability of the model.
 if (selected) {
   const deadline = setTimeout(() => {
-    console.log("QA9 timeout");
+    console.log("QA10 timeout");
     process.exit(0);
   }, 420000);
   deadline.unref();
@@ -96,7 +99,7 @@ if (selected) {
     await verify();
   } catch (error) {
     const reason = error?.message === "corpus" ? "corpus" : "preflight or execution";
-    console.log("QA9 stopped", error?.code === "EEXIST" ? "already started" : reason);
+    console.log("QA10 stopped", error?.code === "EEXIST" ? "already started" : reason);
   } finally {
     clearTimeout(deadline);
   }

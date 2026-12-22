@@ -9,6 +9,7 @@ export function amountLabel(label: string) {
   if (/^(?:retribuzione lorda|stipendio lordo|lordo)(?: del mese| mese| mensile| del periodo)$/.test(name) ||
       /^(?:retribuzione mensile lorda|stipendio mensile lordo)$/.test(name)) return "stipendio_lordo";
   if (/^(?:contributi? )?inps (?:a carico (?:del )?)?(?:dipendente|lavoratore)$/.test(name)) return "contributi_inps";
+  if (/^irpef netta(?: del mese| mensile| dopo detrazioni| a debito)?$/.test(name)) return "irpef";
   const feeName = name.replace(/ \d{1,2} mes[ei] [x×] \d+,\d{2} €$/, "");
   if (/^(?:quota fissa (?:di )?(?:vendita|materia|commercializzazione)|commercializzazione fissa)(?: (?:del |di )?(?:gas(?: naturale)?|energia(?: elettrica)?|luce))?(?: del periodo)?$/.test(feeName))
     return "materia_energia.quota_fissa_eur";
@@ -94,14 +95,15 @@ export function payrollAmounts(
   const held = rows.filter((row) => row.tipo === "trattenuta");
   const balanced = net != null && values.competenze_totali != null && values.trattenute_totali != null &&
     cents(values.competenze_totali) - cents(values.trattenute_totali) === cents(net);
-  const tax = held.filter((row) => /^irpef netta(?: del mese| mensile| dopo detrazioni| a debito)?$/.test(clean(row.nome)));
+  const reconciled = balanced && values.trattenute_totali != null &&
+    held.every((row) => money(row.importo) && row.importo >= 0) &&
+    held.reduce((sum, row) => sum + cents(row.importo), 0) === cents(values.trattenute_totali);
   for (const key of ["irpef", "contributi_inps"] as const) {
     if (values[key] == null && Array.isArray(previous) && previous.includes(key)) {
       ambiguous.push(key);
       continue;
     }
-    const detail = key === "contributi_inps" ? evidence(proof, key, held)
-      : { amount: tax.length === 1 ? tax[0].importo : null, conflict: false };
+    const detail = evidence(proof, key, held);
     if (detail.conflict) {
       values[key] = null;
       ambiguous.push(key);
@@ -109,28 +111,35 @@ export function payrollAmounts(
     }
     const amount = detail.amount;
     const current = values[key];
-    const misplacedTax = key === "contributi_inps" && current != null && values.trattenute_totali != null &&
-      current > values.trattenute_totali && taxes.some((t) => t != null && cents(t) === cents(current));
-    if (!money(amount) || amount < 0) {
-      if (misplacedTax) {
-        values[key] = null;
-        ambiguous.push(key);
-      }
+    const excessive = (n: Amount) => n != null && values.trattenute_totali != null &&
+      values.trattenute_totali >= 0 && cents(n) > cents(values.trattenute_totali);
+    const misplacedTax = current != null && excessive(current) &&
+      taxes.some((t) => t != null && cents(t) === cents(current));
+    if (excessive(amount) || (excessive(current) && !(misplacedTax && reconciled &&
+        money(amount) && held.some((row) => amountLabel(row.nome) === key)))) {
+      values[key] = null;
+      ambiguous.push(key);
       continue;
     }
+    if (!money(amount) || amount < 0) continue;
     if (current == null) {
       if (balanced && values.trattenute_totali != null && cents(amount) <= cents(values.trattenute_totali))
         values[key] = amount;
     } else if (cents(current) !== cents(amount)) {
       // Only discard a clearly misplaced tax figure when every printed
       // deduction reconciles. Never solve for a missing contribution.
-      if (misplacedTax && balanced && values.trattenute_totali != null &&
-          held.some((row) => amountLabel(row.nome) === key) &&
-          held.every((row) => money(row.importo) && row.importo >= 0) &&
-          held.reduce((sum, row) => sum + cents(row.importo), 0) === cents(values.trattenute_totali)) {
+      if (misplacedTax && reconciled && held.some((row) => amountLabel(row.nome) === key)) {
         values[key] = amount;
         continue;
       }
+      values[key] = null;
+      ambiguous.push(key);
+    }
+  }
+  if (balanced && values.trattenute_totali != null && values.irpef != null && values.contributi_inps != null &&
+      cents(values.irpef) + cents(values.contributi_inps) > cents(values.trattenute_totali) &&
+      !held.some((row) => row.importo < 0)) {
+    for (const key of ["irpef", "contributi_inps"] as const) {
       values[key] = null;
       ambiguous.push(key);
     }

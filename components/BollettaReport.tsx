@@ -64,7 +64,8 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
   const unitaConsumi = data.consumi?.unita?.toUpperCase() ?? 'KWH';
   const unitaLabel = unitaConsumi === 'SMC' ? '€/Smc' : '€/kWh';
 
-  const materiaEur = data.materia_energia?.totale_eur ?? 0;
+  const deadline = data.scadenza_verificata || data.correzioni?.includes("scadenza") ? data.scadenza : null;
+  const materiaEur = comparison.blocked ? 0 : data.materia_energia?.totale_eur ?? 0;
   const totale = data.importo_totale;
   const canoRai = data.altro?.canone_rai_eur ?? 0;
   const baseConfronto = totale == null ? null : totale - canoRai;
@@ -81,7 +82,7 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
           <Stat label="Fornitore" value={data.fornitore || "Da verificare"} />
           <Stat label="Periodo" value={data.periodo || "Da verificare"} />
           <Stat label="Importo totale" value={fmt(data.importo_totale)} mono />
-          {data.scadenza && <Stat label="Scadenza" value={data.scadenza} />}
+          {deadline && <Stat label="Scadenza" value={deadline} />}
           {data.consumi && (
             <Stat label="Consumi" value={`${data.consumi.valore} ${data.consumi.unita}`} mono />
           )}
@@ -118,7 +119,7 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
               {data.materia_energia?.quota_fissa_eur !== null && data.materia_energia?.quota_fissa_eur !== undefined && (
                 <div className="flex justify-between items-baseline mt-1 pl-4">
                   <span className="text-xs text-muted">
-                    └─ Quota fissa mensile
+                    └─ Quota fissa del periodo
                     {data.materia_energia?.quota_fissa_mensile_eur
                       ? ` (${fmt(data.materia_energia.quota_fissa_mensile_eur)}/mese)`
                       : ""}
@@ -205,7 +206,9 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
       {!available && (
         <Card>
           <p className="text-sm text-muted">
-            Mancano prezzi o offerte confrontabili. Puoi provare ad aggiornare i dati di mercato.
+            {comparison.blocked
+              ? <>Confronto sospeso. Nello scontrino cerca le due righe “di cui spesa per la vendita di gas”. <a className="font-semibold underline" href="#controllo-dati">Controlla prezzo e quota fissa</a></>
+              : "Mancano prezzi o offerte confrontabili. Puoi provare ad aggiornare i dati di mercato."}
           </p>
           {isEnergy && freshness.snapshotAt && <p className="mt-2 text-xs text-muted">
             Ultimi dati ARERA disponibili del {formatSnapshotDate(freshness.snapshotAt)}.
@@ -213,7 +216,7 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
         </Card>
       )}
 
-      <div className="text-center pt-2">
+      {!comparison.blocked && <div className="text-center pt-2">
         {refreshError && <p role="alert" className="text-sm text-danger">Aggiornamento non riuscito. I dati precedenti sono ancora visibili. Riprova più tardi.</p>}
         <button
           onClick={handleRefreshMarket}
@@ -222,7 +225,7 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
         >
           {refreshing ? "Aggiornamento..." : "Aggiorna confronto mercato"}
         </button>
-      </div>
+      </div>}
       </section>}
     </div>
   );
