@@ -235,12 +235,18 @@ test("@mobile correzioni dell’utente, conflitti, ricalcolo e aggiornamento off
   const stale = (await (await page.request.get(endpoint)).json()).updatedAt;
   await page.goto("/analyze?id=" + doc.id);
   const review = page.getByRole("region", { name: "Controllo dei dati" });
-  await review.getByRole("button", { name: "Controlla e correggi i dati" }).click();
+  const summary = page.getByRole("region", { name: "Riepilogo del risultato" });
+  await expect(summary.getByText("Importo non disponibile")).toBeVisible();
+  await expect(review).toContainText("Cerca il totale da pagare");
+  await review.getByRole("button", { name: "Controlla Totale da pagare (€)" }).click();
+  await expect(review.getByRole("textbox", { name: "Totale da pagare (€)" })).toBeFocused();
   await review.getByText("Leggi alcune righe dal PDF").click();
   await review.getByLabel("Righe del documento").fill("Totale da pagare 86,20 €");
   await review.getByRole("button", { name: /Usa · Totale da pagare/ }).click();
   await review.getByRole("button", { name: "Salva e aggiorna il report" }).click();
   await expect(review).toContainText("Dati modificati da te");
+  await expect(summary.getByText("86,20 €", { exact: true })).toBeVisible();
+  await expect(review).not.toContainText("Cerca il totale da pagare");
   expect((await page.request.patch(endpoint, { data: { updatedAt: stale, changes: { importo_totale: "10" } } })).status()).toBe(409);
   expect((await page.request.post(endpoint + "/refresh-market")).ok()).toBe(true);
   const saved = await (await page.request.get(endpoint)).json();
@@ -257,7 +263,19 @@ test("@mobile correzioni dell’utente, conflitti, ricalcolo e aggiornamento off
   const path = "/api/documents/" + payroll.id;
   const before = await (await page.request.get(path)).json();
   expect(before.comparison.reason).toBe("conflict");
-  expect((await page.request.patch(path, { data: { updatedAt: before.updatedAt, changes: { stipendio_netto: "1.500,00" } } })).ok()).toBe(true);
+  await page.goto("/analyze?id=" + payroll.id);
+  await expect(summary.getByText("Da verificare", { exact: true })).toBeVisible();
+  await expect(review).toContainText("200,00 € più alto");
+  await expect(review).toContainText("Netto calcolato");
+  await expect(review).toContainText("1.500,00 €");
+  await review.getByRole("button", { name: "Controlla Netto in busta (€)" }).click();
+  const net = review.getByRole("textbox", { name: "Netto in busta (€)" });
+  await expect(net).toBeFocused();
+  await expect(net).toHaveValue("1700");
+  await net.fill("1.500,00");
+  await review.getByRole("button", { name: "Salva e aggiorna il report" }).click();
+  await expect(summary.getByText("Modificato da te", { exact: true })).toBeVisible();
+  await expect(review).not.toContainText("Netto calcolato");
   const after = await (await page.request.get(path)).json();
   expect(after.analysis.verifica.metrics.scostamento_quadratura).toBe(0);
   expect(after.rawExtracted.stipendio_netto).toBe(1700);
@@ -282,6 +300,9 @@ test("@mobile un cedolino fotografato con colonne discordanti torna confrontabil
   await page.goto("/analyze?id=" + doc.id);
   const review = page.getByRole("region", { name: "Controllo dei dati" });
   await expect(review).toContainText("Le colonne riportano importi discordanti");
+  await expect(review.getByText("Lettura incerta")).toHaveCount(2);
+  await expect(review).not.toContainText("Netto calcolato");
+  await expect(page.getByText("Da verificare", { exact: true })).toBeVisible();
   await review.getByRole("button", { name: "Controlla e correggi i dati" }).click();
   await review.getByText("Leggi alcune righe dal PDF").click();
   await review.getByLabel("Righe del documento").fill("Trattenute | Competenze\nTotali del mese | 129,19 | 1.220,90");
@@ -290,10 +311,38 @@ test("@mobile un cedolino fotografato con colonne discordanti torna confrontabil
   await review.getByRole("button", { name: "Salva e aggiorna il report" }).click();
   await expect(review).toContainText("Dati modificati da te");
   await expect(review).not.toContainText("Le colonne riportano importi discordanti");
+  await expect(page.getByText("Da verificare", { exact: true })).toHaveCount(0);
   const saved = await (await page.request.get(endpoint)).json();
   expect(saved.analysis.competenze_totali).toBe(1220.9);
   expect(saved.analysis.trattenute_totali).toBe(129.19);
   expect(saved.analysis.verifica.metrics.scostamento_quadratura).toBe(0);
   expect(saved.rawExtracted.campi_ambigui).toEqual(raw.campi_ambigui);
   expect(saved.comparison.reason).toBe("none");
+});
+
+test("@mobile una scadenza dubbia non diventa una data di pagamento e il totale zero resta visibile", async ({ page }) => {
+  const email = uniqueEmail("review-gas");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.route("**/api/documents/lettura-gas", (route) => route.fulfill({ json: {
+    id: "lettura-gas", type: "BOLLETTA_GAS", status: "DONE", updatedAt: "2026-04-04T10:00:00Z",
+    analysis: {
+      tipo: "gas", periodo: "04/2026", fornitore: "Gas", importo_totale: 0,
+      scadenza: "2026-05-05", righe_incomplete: 2, voci_dettaglio: [],
+      campi_ambigui: ["scadenza", "materia_energia.quota_fissa_eur"],
+    },
+  } }));
+  await page.goto("/analyze?id=lettura-gas");
+  const summary = page.getByRole("region", { name: "Riepilogo del risultato" });
+  await expect(summary.getByText("0,00 €", { exact: true })).toBeVisible();
+  await expect(summary).not.toContainText("2026-05-05");
+  await expect(summary).toContainText("Scadenza da verificare");
+  await expect(summary).toContainText("2 voci incomplete escluse");
+  await expect(summary).toContainText("Il confronto è sospeso");
+  await summary.locator("summary").filter({ hasText: "Dati mancanti" }).click();
+  await expect(summary).toContainText("Un dato mancante non equivale a zero");
+  await summary.getByRole("button", { name: "Controlla Scadenza" }).click();
+  await expect(summary.getByRole("textbox", { name: "Scadenza" })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

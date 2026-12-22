@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import ReviewExtraction from "@/components/ReviewExtraction";
+import ResultHeadline from "@/components/ResultHeadline";
+import { reportReview } from "@/lib/ai/report-review";
 import BollettaReport from "@/components/BollettaReport";
 import BustaPagaReport from "@/components/BustaPagaReport";
 import type { Comparison } from "@/lib/insights/compare";
@@ -305,11 +307,19 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
   const isBustaPaga = doc.type === "BUSTA_PAGA";
 
   const history = { periodHistory: doc.comparison, profileId: doc.profileId };
+  const data = doc.analysis as Record<string, unknown>;
+  const review = reportReview(doc.type, data);
   return <>
-    {doc.updatedAt && <ReviewExtraction key={doc.id + doc.updatedAt}
-      id={doc.id} updatedAt={doc.updatedAt} type={doc.type} data={doc.analysis as Record<string, unknown>}
-      original={doc.rawExtracted} onSaved={() => { void fetchDoc(); }} />}
-    {isBustaPaga ? <BustaPagaReport {...history} data={doc.analysis as BustaPagaData} /> :
-      <BollettaReport {...history} data={doc.analysis as BollettaAnalysis} documentId={doc.id} />}
+    <section aria-label="Riepilogo del risultato" className="rounded-2xl border border-line bg-white wrap-anywhere [&>header]:rounded-t-2xl">
+      <ResultHeadline data={data} review={review} />
+      <ReviewExtraction key={doc.id + doc.updatedAt} review={review}
+        id={doc.id} updatedAt={doc.updatedAt} type={doc.type} data={data}
+        original={doc.rawExtracted} onSaved={async () => {
+          await fetchDoc();
+          requestAnimationFrame(() => document.getElementById("controllo-dati")?.focus());
+        }} />
+    </section>
+    {isBustaPaga ? <BustaPagaReport {...history} data={doc.analysis as BustaPagaData} issues={review.issues} /> :
+      <BollettaReport {...history} data={doc.analysis as BollettaAnalysis} documentId={doc.id} issues={review.issues} />}
   </>;
 }

@@ -13,6 +13,7 @@ import type { HistoryProps } from "./PeriodComparison";
 interface BollettaReportProps extends HistoryProps {
   data: BollettaAnalysis;
   documentId: string;
+  issues: Record<string, string>;
 }
 
 function formatScadenza(dateStr: string | null | undefined): string {
@@ -37,7 +38,7 @@ function fmtKwh(value: number | null | undefined): string {
   return value.toLocaleString("it-IT", { minimumFractionDigits: 3, maximumFractionDigits: 5 });
 }
 
-export default function BollettaReport({ data, documentId, ...history }: BollettaReportProps) {
+export default function BollettaReport({ data, documentId, issues, ...history }: BollettaReportProps) {
   const [refreshing, setRefreshing] = useState(false);
 
   const [refreshError, setRefreshError] = useState(false);
@@ -64,9 +65,9 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
   const unitaConsumi = data.consumi?.unita?.toUpperCase() ?? 'KWH';
   const unitaLabel = unitaConsumi === 'SMC' ? '€/Smc' : '€/kWh';
 
-  const deadline = data.scadenza_verificata || data.correzioni?.includes("scadenza") ? data.scadenza : null;
+  const deadline = !issues.scadenza && (data.scadenza_verificata || data.correzioni?.includes("scadenza")) ? data.scadenza : null;
   const materiaEur = comparison.blocked ? 0 : data.materia_energia?.totale_eur ?? 0;
-  const totale = data.importo_totale;
+  const totale = issues.importo_totale ? null : data.importo_totale;
   const canoRai = data.altro?.canone_rai_eur ?? 0;
   const baseConfronto = totale == null ? null : totale - canoRai;
   const quotaMateria = baseConfronto != null && baseConfronto > 0 ? Math.round((materiaEur / baseConfronto) * 100) : null;
@@ -81,12 +82,12 @@ export default function BollettaReport({ data, documentId, ...history }: Bollett
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Stat label="Fornitore" value={data.fornitore || "Da verificare"} />
           <Stat label="Periodo" value={data.periodo || "Da verificare"} />
-          <Stat label="Importo totale" value={fmt(data.importo_totale)} mono />
+          <Stat label="Importo totale" value={totale != null ? fmt(totale) : "Da verificare"} mono />
           {deadline && <Stat label="Scadenza" value={deadline} />}
           {data.consumi && (
-            <Stat label="Consumi" value={`${data.consumi.valore} ${data.consumi.unita}`} mono />
+            <Stat label="Consumi" value={issues["consumi.valore"] ? "Da verificare" : `${data.consumi.valore} ${data.consumi.unita}`} mono />
           )}
-          {data.consumi?.mensile_stimato != null && (
+          {!issues["consumi.valore"] && !issues.periodo_giorni && data.consumi?.mensile_stimato != null && (
             <Stat label="Consumi/mese (stimati)" value={`${data.consumi.mensile_stimato} ${data.consumi.unita}`} mono />
           )}
           {data.offerta_nome && <Stat label="Offerta" value={data.offerta_nome} />}

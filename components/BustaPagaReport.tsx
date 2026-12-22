@@ -6,6 +6,7 @@ import PeriodComparison, { type HistoryProps } from "./PeriodComparison";
 
 interface BustaPagaReportProps extends HistoryProps {
   data: BustaPagaData;
+  issues: Record<string, string>;
 }
 
 function verdictStyle(verdict: BustaPagaData["verifica"] extends infer V ? V extends { verdict: infer T } ? T : never : never) {
@@ -54,8 +55,14 @@ function moneyValue(value: number | null): string {
   return value.toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" });
 }
 
-export default function BustaPagaReport({ data, ...history }: BustaPagaReportProps) {
-  const aliquota = data.stipendio_lordo != null && data.stipendio_lordo > 0 && data.contributi_inps != null && data.irpef != null ? calcolaAliquotaEffettiva(data) : null;
+export default function BustaPagaReport({ data, issues, ...history }: BustaPagaReportProps) {
+  const aliquota = !issues.stipendio_lordo && !issues.contributi_inps && !issues.irpef &&
+    data.stipendio_lordo != null && data.stipendio_lordo > 0 ? calcolaAliquotaEffettiva(data) : null;
+  function deduction(key: "contributi_inps" | "irpef") {
+    if (data.campi_ambigui?.includes(key)) return "Lettura incerta";
+    if (data[key] == null) return "Dato mancante";
+    return moneyValue(data[key]) + (issues[key] ? " · Da verificare" : "");
+  }
   const verifica = data.verifica;
   const warnings = verifica?.checks.filter((check) => check.level === "warning") ?? [];
   const otherChecks = verifica?.checks.filter((check) => check.level !== "warning") ?? [];
@@ -66,11 +73,6 @@ export default function BustaPagaReport({ data, ...history }: BustaPagaReportPro
   return (
     <div className="space-y-6 wrap-anywhere">
       <section className="overflow-hidden rounded-2xl border border-line bg-white">
-        <div className="bg-brand-dark p-5 text-white sm:p-6">
-          <h2 className="font-semibold">Netto in busta · {data.competenza || "Periodo da verificare"}</h2>
-          <p className="mt-2 text-4xl font-bold tabular-nums">{moneyValue(data.stipendio_netto)}</p>
-          <p className="mt-3 text-sm">Lordo {moneyValue(data.stipendio_lordo)} · {data.datore_lavoro || "Datore da verificare"}</p>
-        </div>
         <PeriodComparison {...history} payroll />
         <div className="space-y-3 p-5 text-sm leading-6 text-ink sm:p-6">
           {!history.periodHistory?.changes.length && <>
@@ -87,7 +89,7 @@ export default function BustaPagaReport({ data, ...history }: BustaPagaReportPro
         </div>
       </section>
       {verifica && (
-        <section className={`rounded-2xl border p-5 ${verdictStyle(verifica.verdict)}`}>
+        <section id="verifiche-cedolino" className={`scroll-mt-24 rounded-2xl border p-5 ${verdictStyle(verifica.verdict)}`}>
           <p className="text-sm font-semibold">Controllo automatico del cedolino</p>
           <h2 className="mt-1 text-xl font-bold">{verifica.title}</h2>
           <p className="mt-2 text-sm leading-6">{verifica.summary}</p>
@@ -160,8 +162,8 @@ export default function BustaPagaReport({ data, ...history }: BustaPagaReportPro
       <Card>
         <h3 id="trattenute" className="scroll-mt-24 font-semibold text-ink mb-4">Trattenute e imponibili</h3>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat label="Contributi INPS" value={moneyValue(data.contributi_inps)} mono />
-          <Stat label="IRPEF" value={moneyValue(data.irpef)} mono />
+          <Stat label="Contributi INPS" value={deduction("contributi_inps")} mono />
+          <Stat label="IRPEF" value={deduction("irpef")} mono />
           <Stat label="Incidenza trattenute principali" value={aliquota == null ? "—" : `${aliquota}%`} mono />
           {data.tfr_maturato != null && <Stat label="TFR maturato nel periodo" value={moneyValue(data.tfr_maturato)} mono />}
           {data.imponibile_previdenziale != null && <Stat label="Imponibile previdenziale" value={moneyValue(data.imponibile_previdenziale)} mono />}

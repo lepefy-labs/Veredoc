@@ -13,20 +13,12 @@ export default function BollettaDecisionSummary({ data, comparison: marketView, 
 }) {
   const { energy, reliable, available, outdated } = marketView;
   const market = data.confronto_mercato;
-  const deadline = data.scadenza_verificata || data.correzioni?.includes("scadenza") ? data.scadenza : null;
   const month = market?.miglior_risparmio_mensile;
   const year = market?.miglior_risparmio_annuo;
   const pct = market?.percentuale_sopra_media;
   const estimate = reliable && month != null && month > 0 && year != null && year >= RISPARMIO_MINIMO_BANNER_EURO;
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="bg-brand-dark p-5 text-white sm:p-6">
-        <h2 className="font-semibold">Totale bolletta · {data.periodo || "Periodo da verificare"}</h2>
-        <p className="mt-2 text-4xl font-bold tabular-nums">{data.importo_totale != null ? eur(data.importo_totale) : "Da verificare"}</p>
-        <p className="mt-3 text-sm">Scadenza {deadline || "da verificare sul documento"}
-          {data.consumi && <> · {data.consumi.valore} {data.consumi.unita}</>}
-        </p>
-      </div>
       <PeriodComparison {...history} payroll={false} />
       <div className="space-y-3 p-5 text-sm leading-6 text-ink sm:p-6">
         {!history.periodHistory?.changes.length && <>
