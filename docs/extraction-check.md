@@ -107,13 +107,28 @@ Per confrontare altri modelli, congelare il lotto e le annotazioni, usare il med
 
 Il [riferimento 4.5](../tests/fixtures/haiku45.json) riporta i risultati del commit [b533202](https://github.com/lepefy-labs/Veredoc/commit/b5332023c4eeb9c8cef0629497e3c05affea44ba) per ciascuna delle 16 varianti sintetiche. Tutte le risposte erano utilizzabili. Su 128 valori presenti, 122 corretti, uno errato e cinque omessi. Nessuna scadenza aggiunta. Le letture hanno richiesto 109.532 token in ingresso e 16.605 in uscita, con mediana di 8,651 secondi.
 
-La [prova 5.5](../scripts/extraction/verify-facsimiles.mjs) richiede la corrispondenza di tutti i nomi e SHA-256 prima di inviare file. Stesso ordine, prompt, trattamento delle foto, limite di 4.096 token in uscita, validazione e punteggio. Il programma usa le impostazioni di ragionamento predefinite del modello e disattiva i tentativi automatici per limitare il lotto a 16 richieste. Se il modello non è disponibile, si interrompe senza sostituirlo. Nessun cambio di modello nel percorso utenti.
+La [prova 5.5](https://github.com/lepefy-labs/Veredoc/blob/7978d0615505412623b9acd7c59e2451a4eb7467/scripts/extraction/verify-facsimiles.mjs) richiede la corrispondenza di tutti i nomi e SHA-256 prima di inviare file. Stesso ordine, prompt, trattamento delle foto, limite di 4.096 token in uscita, validazione e punteggio. Il programma usa le impostazioni di ragionamento predefinite del modello e disattiva i tentativi automatici per limitare il lotto a 16 richieste. Se il modello non è disponibile, si interrompe senza sostituirlo. Nessun cambio di modello nel percorso utenti.
 
 Verificare nei log della build il modello restituito in `QA11 resolved`, sedici record `QA11 file`, quattro gruppi, le metriche `QA11 candidate` e `QA11 complete 16`. Controllare anche le impronte `Corpus9` della CI. Le risposte non valide contano come omissioni sui campi leggibili. Una mancata disponibilità del servizio non costituisce una misura della precisione del modello. Riportare gli errori rispetto ai campi assenti separatamente e le versioni senza anomalie. Confrontare i casi peggiorati oltre al punteggio complessivo.
 
 Le [metriche](../scripts/extraction/haiku-metrics.mjs) usano il listino standard in USD per milione di token del 22 dicembre 2026. Per [4.5](https://platform.claude.com/docs/en/models/haiku-4-5/overview) 1 in ingresso e 5 in uscita. Per [5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) 0,10 e 0,50 fino a 100.000 token di ingresso per richiesta, poi 0,50 e 2,50. Nessuna cache esplicita né tariffa Batch. Sommare i costi per file usando le quantità effettive di ciascun modello. Escludere infrastruttura e imposte.
 
 I tempi vanno dall’inizio della preparazione dell’input fino al controllo della risposta. Sono misure di due build distinte, con una sola lettura per versione. Latenza e accuratezza osservate su questi quattro layout non garantiscono gli stessi risultati su nuovi documenti.
+
+### Risultato sul lotto sintetico
+
+| Modello | Campi esatti | File senza anomalie | Date aggiunte | Tempo medio | Mediana | Costo API stimato |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Haiku 4.5 | 122/128 | 11/16 | 0/4 | 9,17 s | 8,65 s | 0,19256 USD |
+| Haiku 5.5 | 128/128 | 16/16 | 0/4 | 9,29 s | 8,43 s | 0,03442 USD |
+
+Haiku 5.5 ha usato 148.192 token in ingresso e 39.204 in uscita. Il massimo in uscita è stato 3.697 token. Le 16 risposte sono terminate regolarmente. Il miglioramento comprende le due quote di vendita gas, il fornitore della luce e tre trattenute. I risultati si riferiscono a questi soli facsimili.
+
+## Fase 12 · modello applicativo
+
+Le nuove analisi usano `claude-haiku-5-5` con lo stesso prompt, la stessa preparazione delle immagini e gli stessi controlli. Il limite di risposta è passato da 4.096 a 8.192 token per lasciare spazio al ragionamento nei documenti lunghi, come indicato nella [guida alla migrazione](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide). La misura precedente riguarda la configurazione da 4.096 token.
+
+La [verifica in build](../scripts/extraction/check-model.mjs) controlla la selezione del modello senza inviare file. Il [test del provider](../tests/anthropic-migration.test.ts) simula il trasporto HTTP, incluse risposte interrotte. Per verificare l’esecuzione dei nuovi lavori usare modello, durata e token in `ai.analysis_completed`. Le riprese da checkpoint riusano l’estrazione già validata.
 
 ## Prova su documenti integrali e fotografie
 

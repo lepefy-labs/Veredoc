@@ -28,7 +28,7 @@ I controlli payroll e longitudinali sono segnali di coerenza e variazione. Non c
 | Database | Supabase PostgreSQL |
 | Storage | Supabase Storage |
 | Auth | NextAuth 5 beta + bcryptjs |
-| AI | Anthropic Claude |
+| AI | Anthropic Claude Haiku 5.5 per le nuove analisi |
 | Hosting | Vercel |
 | CI | GitHub Actions |
 | Scheduler | n8n |
@@ -379,7 +379,9 @@ Sul cedolino le righe facoltative non valide sono escluse e conteggiate in `righ
 
 I test sintetici coprono validazione, errori, calcoli e correzioni. [La verifica su estratti pubblici](docs/extraction-check.md) copre la lettura testuale deterministica su cinque estratti selezionati. Lo stesso protocollo documenta separatamente le prove del modello su quattro facsimili in PDF e JPEG simulato. La precisione sui documenti reali integrali resta da misurare. Lo strumento riservato `scripts/extraction/run.ts` ha tre modalità documentate nello stesso protocollo. Controlla il lotto, valuta le prime estrazioni archiviate oppure invoca il provider Anthropic dell’applicazione su file verificati e autorizzati. Restituisce conteggi aggregati per tipo di documento, formato e campo. Non usa i documenti degli utenti. La CI rigenera otto facsimili, prepara le richieste senza client IA e verifica i dati archiviati con e senza righe simulate. Questi test isolano le regole di validazione dalle prestazioni del modello.
 
-Dopo `next build`, `scripts/extraction/verify-facsimiles.mjs` termina senza chiamate salvo per il rilascio autorizzato della fase 11 su main in produzione, entro il 22 dicembre 2026 alle 22:20 UTC. Solo il processo di verifica usa `claude-haiku-5-5`. L’applicazione mantiene la configurazione esistente. Prima della prova, il programma confronta ciascun file con le impronte delle 16 letture della fase 10 in `tests/fixtures/haiku45.json`. Le metriche usano i token restituiti e il tempo trascorso per singolo file, inclusi preparazione e controlli. Il lotto chiuso contiene quattro impaginazioni sintetiche, ciascuna in PDF e in tre versioni JPEG simulate. La CI verifica la generazione e registra le impronte senza chiamare il modello. Il programma di verifica non riceve percorsi o documenti esterni. Lo strumento per i lotti privati mantiene il divieto di esecuzione live in produzione e in CI.
+Il provider Anthropic usa `claude-haiku-5-5` come modello predefinito. Il limite di 8.192 token per i documenti include il ragionamento adattivo. Il parser usa i blocchi di testo solo se la risposta termina con `end_turn`. Il worker mantiene timeout, retry e riuso delle estrazioni già validate. Le analisi esistenti non vengono ricalcolate. L’evento `ai.analysis_completed` riporta il modello restituito dal provider e i conteggi dei token, senza contenuto del documento o della risposta. Il riordino opzionale nelle guide, quando abilitato con Haiku 5.5, disattiva il ragionamento per conservare i 40 token per gli indici.
+
+Dopo `next build`, `scripts/extraction/check-model.mjs` segnala in produzione se è attivo il modello predefinito o una configurazione alternativa. Nessuna chiamata al modello in build. La CI verifica l’integrazione con risposte simulate, la generazione del lotto di 16 file e le metriche. Il confronto storico fra Haiku 4.5 e 5.5 è documentato nel [protocollo](docs/extraction-check.md). Lo strumento per i lotti privati mantiene il divieto di esecuzione live in produzione e in CI.
 
 ---
 
@@ -563,7 +565,7 @@ PR solo se richiesta, imposta da policy o realmente necessaria per validare in s
 - `NEXTAUTH_SECRET`
 - `NEXTAUTH_URL`
 - `ANTHROPIC_API_KEY`
-- `ANTHROPIC_MODEL`
+- `ANTHROPIC_MODEL` (predefinito `claude-haiku-5-5`)
 - `AI_PROVIDER`
 - `ADMIN_SECRET`
 - `JOBS_SECRET`

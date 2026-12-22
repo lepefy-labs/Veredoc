@@ -13,5 +13,6 @@ export interface AnalyzeDocumentParams {
 export interface AnalyzeDocumentResult {
   raw: unknown
   provider: string
+  model?: string
   usage?: { inputTokens: number; outputTokens: number }
 }

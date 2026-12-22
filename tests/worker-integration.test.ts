@@ -209,6 +209,19 @@ test("analisi completata: il documento arriva a DONE anche con il trigger che ri
   for (const entry of harness.events) assert.equal(entry.fields.documentId, "doc-1");
 });
 
+test("il worker registra modello e conteggi senza includere la risposta nel log", async () => {
+  const harness = createHarness({ overrides: { analyze: async () => ({
+    raw: { ...VALID_BILL, fornitore: "dato riservato" }, provider: "anthropic",
+    model: "claude-haiku-5-5", usage: { inputTokens: 4500, outputTokens: 3400 },
+  }) } });
+  assert.equal((await harness.process("doc-1")).outcome, "completed");
+  const fields = harness.events.find((entry) => entry.event === "ai.analysis_completed")?.fields;
+  assert.equal(fields?.model, "claude-haiku-5-5");
+  assert.equal(fields?.inputTokens, 4500);
+  assert.equal(fields?.outputTokens, 3400);
+  assert.doesNotMatch(JSON.stringify(harness.events), /dato riservato/);
+});
+
 test("output Anthropic non valido: retry programmato con codice strutturato", async () => {
   const harness = createHarness({
     overrides: {

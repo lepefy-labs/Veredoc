@@ -1,4 +1,5 @@
 import { AnalysisStatus, DocumentType } from "@prisma/client";
+import type { AnalyzeDocumentResult } from "../ai/types.ts";
 import type { NotificationIntent } from "../notifications/events.ts";
 
 export const MAX_ANALYSIS_ATTEMPTS = 3;
@@ -132,7 +133,7 @@ export interface DocumentAnalysisDependencies {
     fileBase64: string;
     mimeType: string;
     documentType: DocumentType;
-  }): Promise<{ raw: unknown; provider?: string }>;
+  }): Promise<Pick<AnalyzeDocumentResult, "raw" | "model" | "usage"> & { provider?: string }>;
   validateBill(raw: unknown): ValidatedDocument;
   validatePayroll(raw: unknown): ValidatedDocument;
   enrichBill(validated: ValidatedDocument): Promise<unknown>;
@@ -380,7 +381,7 @@ export function createDocumentAnalysisProcessor(deps: DocumentAnalysisDependenci
 
         phase = "ai";
         const aiStartedAt = Date.now();
-        const { raw, provider } = await runPhase(phase, "ai_provider_failed", true, () => deps.analyze({
+        const { raw, provider, model, usage } = await runPhase(phase, "ai_provider_failed", true, () => deps.analyze({
           fileBase64: buffer.toString("base64"),
           mimeType,
           documentType: current.type,
@@ -389,6 +390,9 @@ export function createDocumentAnalysisProcessor(deps: DocumentAnalysisDependenci
           documentId,
           attempt,
           provider: provider ?? null,
+          model,
+          inputTokens: usage?.inputTokens,
+          outputTokens: usage?.outputTokens,
           documentTypeHint: current.type,
           durationMs: Date.now() - aiStartedAt,
         });
