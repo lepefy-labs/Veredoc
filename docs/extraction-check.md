@@ -97,11 +97,23 @@ Riferimento della fase 9 dopo i controlli, con 109 campi corretti su 128, 8 erra
 | Premio | 8 | 8 | 8 | 8 |
 | Rimborso | 8 | 6 | 0 | 7 |
 
-Il [lotto di verifica](../scripts/extraction/verify-facsimiles.mjs) usa gli stessi input, riferimenti, modello e [criteri](../scripts/extraction/score.ts). Confrontare le 16 impronte `QA10 file` con `Corpus9` in CI e con la sessione precedente. Richiedere i quattro gruppi e `QA10 complete 16`. Contare a parte le date inventate e le risposte interamente escluse. `gasVerified` indica se il controllo sulla sola vendita è superato. `dateCandidate` segnala la presenza di una proposta di scadenza prima dei controlli. Consumo di token, durata in millisecondi e numero di righe scartate riguardano solo questi facsimili. Le righe temporanee del modello non vengono pubblicate.
+Il [lotto di verifica](https://github.com/lepefy-labs/Veredoc/blob/b5332023c4eeb9c8cef0629497e3c05affea44ba/scripts/extraction/verify-facsimiles.mjs) usa gli stessi input, riferimenti, modello e [criteri](../scripts/extraction/score.ts). Confrontare le 16 impronte `QA10 file` con `Corpus9` in CI e con la sessione precedente. Richiedere i quattro gruppi e `QA10 complete 16`. Contare a parte le date inventate e le risposte interamente escluse. `gasVerified` indica se il controllo sulla sola vendita è superato. `dateCandidate` segnala la presenza di una proposta di scadenza prima dei controlli. Consumo di token, durata in millisecondi e numero di righe scartate riguardano solo questi facsimili. Le righe temporanee del modello non vengono pubblicate.
 
 Le [regressioni](../tests/extraction-safeguards.test.ts) includono aggregati con rete, conferme parziali, date contraddittorie, ritenute confuse con l’imposta lorda e righe facoltative malformate. Nei test sul vecchio archivio della fase 6 si misurano separatamente l’astensione senza riscontri e l’uso di trascrizioni simulate. Queste simulazioni non entrano nelle 16 letture IA.
 
 Per confrontare altri modelli, congelare il lotto e le annotazioni, usare il medesimo validatore e separare i risultati per modello, tipo e formato. Registrare errori, omissioni, dati inventati, costo e latenza per documento. Verificare su nuovi layout indipendenti prima di decidere una sostituzione. I moduli OpenAI e Gemini sono ancora segnaposto.
+
+## Fase 11 · confronto dei modelli Haiku
+
+Il [riferimento 4.5](../tests/fixtures/haiku45.json) riporta i risultati del commit [b533202](https://github.com/lepefy-labs/Veredoc/commit/b5332023c4eeb9c8cef0629497e3c05affea44ba) per ciascuna delle 16 varianti sintetiche. Tutte le risposte erano utilizzabili. Su 128 valori presenti, 122 corretti, uno errato e cinque omessi. Nessuna scadenza aggiunta. Le letture hanno richiesto 109.532 token in ingresso e 16.605 in uscita, con mediana di 8,651 secondi.
+
+La [prova 5.5](../scripts/extraction/verify-facsimiles.mjs) richiede la corrispondenza di tutti i nomi e SHA-256 prima di inviare file. Stesso ordine, prompt, trattamento delle foto, limite di 4.096 token in uscita, validazione e punteggio. Il programma usa le impostazioni di ragionamento predefinite del modello e disattiva i tentativi automatici per limitare il lotto a 16 richieste. Se il modello non è disponibile, si interrompe senza sostituirlo. Nessun cambio di modello nel percorso utenti.
+
+Verificare nei log della build il modello restituito in `QA11 resolved`, sedici record `QA11 file`, quattro gruppi, le metriche `QA11 candidate` e `QA11 complete 16`. Controllare anche le impronte `Corpus9` della CI. Le risposte non valide contano come omissioni sui campi leggibili. Una mancata disponibilità del servizio non costituisce una misura della precisione del modello. Riportare gli errori rispetto ai campi assenti separatamente e le versioni senza anomalie. Confrontare i casi peggiorati oltre al punteggio complessivo.
+
+Le [metriche](../scripts/extraction/haiku-metrics.mjs) usano il listino standard in USD per milione di token del 22 dicembre 2026. Per [4.5](https://platform.claude.com/docs/en/models/haiku-4-5/overview) 1 in ingresso e 5 in uscita. Per [5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) 0,10 e 0,50 fino a 100.000 token di ingresso per richiesta, poi 0,50 e 2,50. Nessuna cache esplicita né tariffa Batch. Sommare i costi per file usando le quantità effettive di ciascun modello. Escludere infrastruttura e imposte.
+
+I tempi vanno dall’inizio della preparazione dell’input fino al controllo della risposta. Sono misure di due build distinte, con una sola lettura per versione. Latenza e accuratezza osservate su questi quattro layout non garantiscono gli stessi risultati su nuovi documenti.
 
 ## Prova su documenti integrali e fotografie
 

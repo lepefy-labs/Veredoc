@@ -1,0 +1,193 @@
+{
+  "commit": "b5332023c4eeb9c8cef0629497e3c05affea44ba",
+  "model": "claude-haiku-4-5",
+  "records": [
+    {
+      "file": "gas-pdf",
+      "sha256": "0f2279bb1205b984521a0db23dc658014997b2c7caa755cb31515c07aee290eb",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 5661,
+      "outputTokens": 1254,
+      "ms": 11630
+    },
+    {
+      "file": "gas-nitida",
+      "sha256": "2e7b3c9598f904b56617e3a00cbe71c4047970eb9e970dcddaee006e57b2212f",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 7309,
+      "outputTokens": 1377,
+      "ms": 12348
+    },
+    {
+      "file": "gas-media",
+      "sha256": "b242c74ba1c4daf2b8ff2b44310be8dbedcfa26d51e69c8f09424b7302cb9e25",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 7275,
+      "outputTokens": 1605,
+      "ms": 14185
+    },
+    {
+      "file": "gas-difficile",
+      "sha256": "fc76fef2e6ab1519de93114ea5b9de1cc2e0fd5d5f66d86ce553963fac7a5f31",
+      "correct": 6,
+      "wrong": [],
+      "omitted": [
+        "materia_energia.quota_variabile_prezzo_kwh",
+        "materia_energia.quota_fissa_eur"
+      ],
+      "invented": [],
+      "inputTokens": 7270,
+      "outputTokens": 1413,
+      "ms": 12942
+    },
+    {
+      "file": "luce-pdf",
+      "sha256": "530c1d78c1753ad9b6c25f548dadbff24e42f3d69162f15b3a48444e69a0561f",
+      "correct": 7,
+      "wrong": [
+        "fornitore"
+      ],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 5510,
+      "outputTokens": 872,
+      "ms": 7933
+    },
+    {
+      "file": "luce-nitida",
+      "sha256": "1314996229e853cc4e8f2db2a0166305b12d22f728b821615bed446818c19a2d",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 7309,
+      "outputTokens": 1094,
+      "ms": 10348
+    },
+    {
+      "file": "luce-media",
+      "sha256": "e5b4411f4aafaf85c6ca9329dfd4efa04abc0ac7589847679833f816e36c4d1f",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 7275,
+      "outputTokens": 1117,
+      "ms": 10674
+    },
+    {
+      "file": "luce-difficile",
+      "sha256": "8b5f4c1e2d091a8dd0f8928dd6ec8a17d8986c97887ea8afd48b8d5735a4bbf6",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 7270,
+      "outputTokens": 1046,
+      "ms": 9382
+    },
+    {
+      "file": "premio-pdf",
+      "sha256": "0f7ab344940290d757bc33d65df5401fafbd0e4cc629e9d5357d6a59e3c35bbf",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 5482,
+      "outputTokens": 705,
+      "ms": 5803
+    },
+    {
+      "file": "premio-nitida",
+      "sha256": "8c53dffdf5de51107ffad22bb40ec14dc7dfb3f73a39b3f0d9f38f8b363c90a3",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 7309,
+      "outputTokens": 801,
+      "ms": 6831
+    },
+    {
+      "file": "premio-media",
+      "sha256": "9533b4ea607d43869ad266c6248d3128428e4fb476d7f0e67e2598112e9f8612",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 7275,
+      "outputTokens": 805,
+      "ms": 6986
+    },
+    {
+      "file": "premio-difficile",
+      "sha256": "7cdbb4fc1f32de6d1295e31f87fcc6773fb832bf116de91131c8f1da5b983816",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 7270,
+      "outputTokens": 798,
+      "ms": 6831
+    },
+    {
+      "file": "trasferta-pdf",
+      "sha256": "5a92db1c043da3f38b3596a6d041f52967548836d883356665b39ab34e488e61",
+      "correct": 8,
+      "wrong": [],
+      "omitted": [],
+      "invented": [],
+      "inputTokens": 5463,
+      "outputTokens": 735,
+      "ms": 6472
+    },
+    {
+      "file": "trasferta-nitida",
+      "sha256": "db2bb25956288f8536010644b790968a9d6fe65d91899dbcab5976fae7ec58af",
+      "correct": 7,
+      "wrong": [],
+      "omitted": [
+        "contributi_inps"
+      ],
+      "invented": [],
+      "inputTokens": 7309,
+      "outputTokens": 1046,
+      "ms": 9074
+    },
+    {
+      "file": "trasferta-media",
+      "sha256": "1b395e4f92229dd799845baf4f47facc4dd423f0e8b17691dafd6545b898f7c9",
+      "correct": 7,
+      "wrong": [],
+      "omitted": [
+        "irpef"
+      ],
+      "invented": [],
+      "inputTokens": 7275,
+      "outputTokens": 991,
+      "ms": 7128
+    },
+    {
+      "file": "trasferta-difficile",
+      "sha256": "6decf338c189cb040f27267e8ee34a98d676d715b3a74ae58b5b9c8a4e871872",
+      "correct": 7,
+      "wrong": [],
+      "omitted": [
+        "contributi_inps"
+      ],
+      "invented": [],
+      "inputTokens": 7270,
+      "outputTokens": 946,
+      "ms": 8228
+    }
+  ]
+}
