@@ -556,6 +556,7 @@ test("pubblica una guida dal workflow senza aggiungere una definizione nel front
   const slug = await createPublishedFixture(undefined, undefined, "Procedura pubblica generata", true);
   await page.goto(`/guide/${slug}`);
   await expect(page.getByRole("heading", { name: "Procedura pubblica generata", level: 1 })).toBeVisible();
+  await expect(page.locator("#percorso")).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "Prepara il documento aggiuntivo" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Apri il portale INPS" })).toHaveAttribute("href", "https://www.inps.it/");
 
@@ -607,6 +608,41 @@ test("il percorso Famiglia riunisce cinque guide pubblicate, incluso il bonus so
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(5);
   const sitemap = await page.request.get("/sitemap.xml");
   expect(await sitemap.text()).toContain("/guide/temi/isee-e-famiglia");
+});
+
+test("@mobile il percorso ISEE cambia esempio, si stampa e lascia intatte le spunte", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  await page.goto(`/guide/${slug}`);
+  const documents = page.getByRole("region", { name: "Documenti e dati da preparare" });
+  const checked = documents.getByRole("checkbox").first();
+  await checked.check();
+  await page.getByRole("link", { name: "Il tuo percorso" }).click();
+  const path = page.getByRole("region", { name: "Il tuo percorso" });
+  const savings = path.getByRole("radio", { name: "Conti e risparmi" });
+  await savings.check();
+  await path.getByRole("radio", { name: "Mi manca un dato" }).check();
+  await expect(path).toContainText("Da richiedere alla banca");
+  await path.getByRole("radio", { name: "Casa in affitto" }).check();
+  await expect(path).toContainText("6.600 €");
+  await expect(path.getByRole("radio")).toHaveCount(2);
+  await savings.check();
+  await expect(path.getByRole("heading", { name: "Esempio compilato" })).toHaveCount(0);
+  await path.getByRole("radio", { name: "Sì, ho entrambi" }).check();
+  await page.emulateMedia({ media: "print" });
+  await expect(path.getByText("2.035,60 €")).toBeVisible();
+  await expect(path.getByText("Errore da evitare")).toBeVisible();
+  await expect(path.locator("a[data-guide-print-url]")).toHaveAttribute("href", /^https:\/\/www\.lavoro\.gov\.it\//);
+  await expect(savings).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await path.getByRole("button", { name: "Ricomincia il percorso" }).click();
+  await expect(path.getByRole("heading", { name: "Il tuo percorso" })).toBeFocused();
+  await expect(path.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(checked).toBeChecked();
+  await path.getByRole("radio", { name: "Casa in affitto" }).check();
+  await page.reload();
+  await expect(checked).toBeChecked();
+  await expect(path.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(path.getByRole("heading", { name: "Esempio compilato" })).toHaveCount(0);
 });
 
 test("@mobile ricerca e pulsante restano accessibili a 320 pixel", async ({ page }) => {

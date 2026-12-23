@@ -431,7 +431,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
     steps: [
       {
         title: "Controlla chi può presentare la domanda",
-        detail: "La scheda INPS indica i requisiti di cittadinanza o soggiorno, residenza e ISEE. Se i genitori vivono separati, fa domanda il genitore che risiede con il minore."
+          detail: "La scheda INPS indica i requisiti di cittadinanza o soggiorno, residenza e ISEE. Se i genitori non convivono, fa domanda il genitore che convive con il minore."
       },
       {
         title: "Quando scadono i 120 giorni",

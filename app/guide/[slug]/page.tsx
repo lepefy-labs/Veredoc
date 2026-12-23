@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import CafChecklist from "@/components/pratiche/CafChecklist";
 import GuideChecks from "@/components/pratiche/GuideChecks";
+import GuideDecision from "@/components/pratiche/GuideDecision";
+import { guidePath } from "@/lib/pratiche/guide-paths";
 import { guideChecks } from "@/lib/pratiche/guide-checks";
 import GuideAssistant from "@/components/pratiche/GuideAssistant";
 import PracticalGuide from "@/components/pratiche/PracticalGuide";
@@ -60,6 +62,12 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
   const [{ slug }, { da, modalita }] = await Promise.all([params, searchParams]);
   const item = await publicGuide(slug);
   if (!item) notFound();
+  const path = guidePath(item.versionId);
+  const checks = guideChecks(item.versionId);
+  const decision = path && checks && (
+    <GuideDecision key={item.versionId} path={path}
+      sources={{ 0: checks[0], 1: checks[1], guide: item.guide.source }} />
+  );
   if (supportsCaf(item) && (da === "caf" || modalita === "caf")) {
     const entryPoint = da === "caf" ? "caf_pilot" : "public_guide";
     return (
@@ -70,6 +78,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         </nav>
         <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl print:text-2xl">Prepara l’appuntamento ISEE al CAF</h1>
         <p className="mt-3 leading-7 print:hidden">Segna cosa hai e cosa devi chiedere alla sede. Puoi stampare la lista senza registrarti o caricare file.</p>
+        {decision}
         <GuideChecks edition={item.versionId} />
         <CafChecklist />
         <section className="mt-6 border-t border-line pt-4 text-sm">
@@ -154,7 +163,8 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         <nav aria-label="In questa guida" className="mt-6 border-y border-line py-2 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:rounded-2xl lg:border lg:bg-white lg:p-5 print:hidden">
           <p className="hidden text-lg font-bold text-ink lg:block">In questa guida</p>
           <ul className="flex flex-wrap gap-x-5 lg:mt-2 lg:flex-col lg:divide-y lg:divide-line">
-            {guideChecks(item.versionId) && <li><a href="#prima" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Prima di iniziare</a></li>}
+            {decision && <li><a href="#percorso" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Il tuo percorso</a></li>}
+            {checks && <li><a href="#prima" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Prima di iniziare</a></li>}
             {slug !== "controllare-permesso-di-soggiorno" && <li><a href="#documenti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Lista dei documenti</a></li>}
             {slug === "controllare-permesso-di-soggiorno" && <li><a href="#documenti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Dove trovare il numero</a></li>}
             <li><a href="#dove" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">{item.guide.destinationHeading ?? "Dove fare domanda"}</a></li>
@@ -164,6 +174,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
           </ul>
         </nav>
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          {decision}
           <GuideChecks edition={item.versionId} />
           <PracticalGuide guide={item.guide} checklistEdition={item.versionId} guideSlug={slug} />
           <section aria-labelledby="save-checklist" className="mt-6 rounded-xl border border-line bg-white p-5 sm:p-6 print:hidden">

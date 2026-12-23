@@ -462,6 +462,10 @@ I testi mostrati all'utente per le tre versioni pilota pubblicate sono semplific
 
 Le 14 edizioni di `lib/pratiche/guide-content.ts` hanno due indicazioni in `lib/pratiche/guide-checks.ts`, mostrate in “Prima di iniziare” con collegamenti anche in stampa. I riferimenti sono associati all’ID della versione. Le guide pubblicate dal workflow seguono la propria procedura di revisione. La pubblicazione e il ritiro restano governati dal catalogo.
 
+Ogni edizione editoriale ha un percorso facoltativo in `lib/pratiche/guide-paths.ts`. Dopo una o due scelte, `GuideDecision` presenta uno dei tre casi con un esempio di preparazione, un errore da evitare e il prossimo passo. La fonte è la prima o la seconda scheda di approfondimento (indici 0 e 1) oppure la fonte principale della guida. Ricontrollare questi riferimenti se cambia l’ordine delle schede. I dati sono fittizi e i percorsi non determinano il diritto a una prestazione. La modalità CAF usa lo stesso percorso della DSU.
+
+Il server passa al browser solo il percorso della versione pubblicata. Le scelte restano nello stato del componente, senza invio al server, eventi analitici dedicati o salvataggio nel browser. Cambiare la prima risposta elimina quella successiva. La stampa include il risultato solo a percorso completato. Il pulsante di riavvio lascia intatte le checklist e le pratiche salvate.
+
 La data di modifica editoriale alimenta pagina, sitemap e metadati. La verifica delle fonti usate dall’assistente (`reviewedOn`) ha una data propria. Per modifiche future a singole guide aggiornare la data di modifica solo delle edizioni coinvolte. Prima del passaggio al 2027 ricontrollare annualità DSU, soglie ARERA, scadenze e condizioni INPS. Per le istruzioni territoriali indicare l’ufficio di riferimento e distinguere gli esempi locali dai requisiti nazionali.
 
 Il test `tests/guide-checks.test.ts` verifica la presenza di due URL HTTPS distinti per edizione, almeno uno diverso dal servizio e dalla fonte principale. La verifica del contenuto e dell’accessibilità dei siti degli enti richiede un controllo editoriale separato.

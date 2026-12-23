@@ -69,12 +69,12 @@ const checks: Readonly<Record<string, readonly [GuideCheck, GuideCheck]>> = {
     {
       title: "A chi si riferisce l’ISEE",
       detail: "Controlla l’indicatore per le prestazioni familiari e l’inclusione riferito al minore. Nel 2026 il limite è 40.000 euro, al netto dell’Assegno unico. Verifica anche residenza e titolo di soggiorno se richiesto.",
-      label: "INPS · Requisiti per il 2026",
-      href: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2026.04.bonus-nuovi-nati-2026-al-via-le-domande.html",
+      label: "INPS · Circolare 45/2026 (PDF)",
+      href: "https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2026/04/Circolare_15234/Allegati/16714_Circolare-numero-45-del-10-04-2026.pdf#page=4",
     },
     {
       title: "Controlla la data dell’evento",
-      detail: "Il termine ordinario è di 120 giorni dalla nascita o dall’ingresso in famiglia. Per gli eventi 2026 precedenti all’apertura del servizio il termine speciale era il 12 agosto 2026. Se i genitori non convivono, presenta la domanda il genitore residente con il minore.",
+      detail: "Il termine ordinario è di 120 giorni dalla nascita o dall’ingresso in famiglia. Per gli eventi 2026 precedenti all’apertura del servizio il termine speciale era il 12 agosto 2026. Se i genitori non convivono, presenta la domanda il genitore che convive con il minore.",
       label: "INPS · Domanda e termini",
       href: "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.bonus-nuovi-nati.html",
     },
