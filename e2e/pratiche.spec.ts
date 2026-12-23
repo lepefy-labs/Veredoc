@@ -742,8 +742,16 @@ test("@mobile checklist salvata dopo il login e ripresa su un altro dispositivo"
     await other.setExtraHTTPHeaders({ "x-forwarded-for": testIp() });
     await other.goto("/login");
     await login(other, email);
-    await expect(other.locator("#checklist")).toContainText("1 su 8 disponibili");
-    await other.getByRole("link", { name: "Riprendi checklist" }).click();
+    await other.setViewportSize(page.viewportSize()!);
+    const dashboard = other.locator("#checklist");
+    await expect(dashboard).toContainText("1 su 8 disponibili");
+    await expect(dashboard).toContainText("Da chiedere al CAF (1)");
+    await expect(dashboard).toContainText("Quale canone annuo devo riportare");
+    await expect(dashboard).not.toContainText("Saldo al 31 dicembre");
+    await dashboard.getByText("Mostra altre 4 voci").click();
+    await expect(dashboard.getByText("Altre richieste della sede")).toBeVisible();
+    await dashboard.getByRole("link", { name: "Apri il promemoria" }).click();
+    await expect(other).toHaveURL(/\?modalita=caf#promemoria$/);
     await expect(other.getByRole("radio", { name: "Casa in affitto" })).toBeChecked();
     await expect(other.getByLabel("Saldo al 31 dicembre")).toHaveValue("ready");
     await expect(other.getByLabel("Contratto registrato ed eventuali variazioni")).toHaveValue("ask");
@@ -765,10 +773,17 @@ test("@mobile checklist salvata dopo il login e ripresa su un altro dispositivo"
     const exported = await other.request.get("/api/account/export");
     expect((await exported.json()).checklists).toHaveLength(2);
     await other.goto("/dashboard");
-    await expect(other.getByRole("link", { name: "Riprendi checklist" })).toHaveCount(2);
+    await expect(dashboard.getByRole("link", { name: "Riprendi checklist" })).toHaveCount(2);
+    const caf = dashboard.locator("h3").filter({ hasText: "Appuntamento ISEE al CAF" });
+    await expect(caf).toBeVisible();
+    await expect(dashboard).toContainText("Da recuperare (1)");
+    await expect(dashboard).toContainText("Giacenza media");
+    await expect(dashboard).toContainText("Controlla che il documento di ogni conto");
+    expect(await other.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(other.viewportSize()!.width);
     other.once("dialog", dialog => dialog.accept());
     await other.locator("#checklist li").filter({ hasText: "Appuntamento ISEE al CAF" }).getByRole("button").click();
     await expect(other.getByRole("link", { name: "Riprendi checklist" })).toHaveCount(1);
+    await expect(caf).toHaveCount(0);
   } finally { await second.close(); }
 });
 
@@ -793,6 +808,10 @@ test("checklist salvata di residenza isolata per account, con percorso e allegat
   await expect(page.locator("#documenti").getByRole("status")).toContainText("2 su 4");
   await page.goto("/dashboard");
   await expect(page.locator("#checklist")).toContainText("2 su 4 voci spuntate");
+  await expect(page.locator("#checklist")).toContainText("Da preparare (2)");
+  await expect(page.locator("#checklist")).toContainText("Allegati e altri dati, secondo il caso");
+  await expect(page.locator("#checklist")).toContainText("Prepara gli estremi catastali");
+  await expect(page.locator("#checklist")).not.toContainText("Se sei ospite");
   const owner = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
   const row = await prisma.savedChecklist.findFirstOrThrow({ where: { userId: owner.id } });
   const data = { slug, edition: row.edition, mode: row.mode, revision: row.revision };
@@ -866,4 +885,38 @@ test("il promemoria funziona anche se il browser blocca il salvataggio", async (
   await page.getByLabel("Giacenza media").selectOption("missing");
   await expect(page.getByText(/Salvataggio non disponibile/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Da recuperare (1)" })).toBeVisible();
+});
+
+test("@mobile la dashboard distingue le verifiche di residenza da una lista completata", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_residenza_1", "cambio-residenza");
+  const email = uniqueEmail("residenza-dashboard");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto(`/guide/${slug}`);
+  const dashboard = page.locator("#checklist");
+  const save = async (label: string) => {
+    await page.getByRole("button", { name: label }).click();
+    await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
+    await page.goto("/dashboard");
+  };
+  await page.getByRole("checkbox", { name: "Indirizzo e persone che si trasferiscono" }).check();
+  await save("Salva la lista nell’account");
+  await expect(dashboard).toContainText("Verifiche in sospeso");
+  await expect(dashboard).toContainText("Da verificare (2)");
+  await expect(dashboard).not.toContainText("Lista completata");
+  await dashboard.getByRole("link", { name: "Riprendi checklist" }).click();
+  await expect(page).toHaveURL(/#documenti$/);
+  await page.getByRole("radio", { name: "Casa di proprietà" }).check();
+  await page.locator("#extras").selectOption("none");
+  await page.getByRole("checkbox", { name: "Se la casa è di tua proprietà" }).check();
+  await save("Salva modifiche");
+  await expect(dashboard).toContainText("Lista completata");
+  await dashboard.getByRole("link", { name: "Vedi le istruzioni" }).click();
+  await expect(page).toHaveURL(/#dove$/);
+  await page.getByRole("radio", { name: "Sì, con altri adulti" }).check();
+  await save("Salva modifiche");
+  await expect(dashboard).toContainText("Tutti gli altri maggiorenni hanno convalidato su ANPR?");
+  await dashboard.getByRole("link", { name: "Completa il percorso" }).click();
+  await expect(page).toHaveURL(/#percorso$/);
 });

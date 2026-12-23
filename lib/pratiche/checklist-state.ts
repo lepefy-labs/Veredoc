@@ -24,21 +24,63 @@ export function checklistUrl(key: ChecklistKey) {
   return "/guide/" + key.slug + (key.mode === "caf" ? "?modalita=caf" : "");
 }
 
-export function checklistProgress(key: ChecklistKey, state: ChecklistState, path: GuidePath, documents: { title: string; detail: string }[]) {
+type ChecklistGroup = {
+  label: string;
+  titles: string[];
+};
+
+export type ChecklistProgress = {
+  ready: number;
+  total: number;
+  groups: ChecklistGroup[];
+  next: string;
+  target: "#percorso" | "#documenti" | "#promemoria" | "#passaggi" | "#dove";
+};
+
+export function checklistProgress(key: ChecklistKey, state: ChecklistState, path: GuidePath, documents: { title: string; detail: string }[]): ChecklistProgress {
   const first = path.options[state.answers[0]];
   const result = first && "fields" in first ? first : first?.options[state.answers[1]];
-  const target = first && !result ? "#percorso" : "#documenti";
+  const groups: ChecklistGroup[] = [];
+  function add(label: string, titles: string[]) {
+    if (titles.length) groups.push({ label, titles });
+  }
+  // The path is optional. Only interrupt preparation for a question already started.
+  const followUp = first && "question" in first && !result;
+  if (followUp) add("Percorso da completare", [first.question]);
+  function summary(ready: number, total: number, next: string, target: ChecklistProgress["target"]): ChecklistProgress {
+    return followUp
+      ? { ready, total, groups, next: "Rispondi alla seconda domanda per aggiornare la lista.", target: "#percorso" }
+      : { ready, total, groups, next, target };
+  }
   if (key.mode === "caf") {
     const items = cafList(result?.preparation);
-    const groups = cafGroups(state.items as CafState, items, state.choice);
-    return { ready: groups.ready.length, total: items.length - groups.skip.length, target };
+    const { ready, skip, missing, ask, pending } = cafGroups(state.items as CafState, items, state.choice);
+    const total = items.length - skip.length;
+    const excluded = skip.filter(({ id }) => id !== "path" && result?.preparation.caf?.first.includes(id));
+    add("Da recuperare", missing.map(item => item.title));
+    add("Da chiedere al CAF", ask.map(item => item.title));
+    add("Voci escluse da verificare", excluded.map(item => item.title));
+    add("Da controllare", pending.map(item => item.title));
+    if (missing.length) return summary(ready.length, total, missing[0].detail, "#documenti");
+    if (ask.length) return summary(ready.length, total, `Chiedi al CAF «${ask[0].question}»`, "#promemoria");
+    if (excluded.length) return summary(ready.length, total, "Verifica se la voce esclusa serve per il percorso scelto.", "#documenti");
+    if (pending.length) return summary(ready.length, total, pending[0].detail, "#documenti");
+    return summary(ready.length, total, "Rileggi il promemoria e conferma con la sede cosa portare all’appuntamento.", "#promemoria");
   }
   const residence = key.edition === "pv_residenza_1" ? state.items as ResidenceState : null;
   const checked = residence ? residence.checked : state.items as string[];
-  const base = residence ? residenceList(documents, residence).items : documents;
-  const { items } = preparationList(base, result?.preparation, state.showAll);
-  const ready = items.filter((item) => item === result?.preparation ? state.choice === "ready" : checked.includes(item.title));
-  return { ready: ready.length, total: items.length, target };
+  const list = residence && residenceList(documents, residence);
+  const { items } = preparationList(list?.items ?? documents, result?.preparation, state.showAll);
+  const missing = items.filter(item => item === result?.preparation ? state.choice !== "ready" : !checked.includes(item.title));
+  const ready = items.length - missing.length;
+  if (list) add("Da verificare", list.pending);
+  add("Da preparare", missing.map(item => item.title));
+  if (residence && !residence.housing) return summary(ready, items.length, "Indica a che titolo abiti nella nuova casa per vedere quali dati preparare.", "#documenti");
+  if (residence?.extras === "unknown") return summary(ready, items.length, "Verifica su ANPR o con il Comune se servono altri allegati e aggiorna la lista.", "#documenti");
+  if (missing.length) return summary(ready, items.length, missing[0].detail, "#documenti");
+  return residence
+    ? summary(ready, items.length, "Consulta le istruzioni per la dichiarazione su ANPR e controlla lo stato dell’invio.", "#dove")
+    : summary(ready, items.length, "Segui i passaggi della guida per proseguire sul servizio ufficiale.", "#passaggi");
 }
 
 function record(value: unknown): value is Record<string, unknown> {

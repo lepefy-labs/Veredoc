@@ -1,10 +1,11 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { buildLoginRedirectPath } from "@/lib/security/redirect";
 import type { GuidePath } from "@/lib/pratiche/guide-paths";
-import { checklistUrl, emptyChecklist, parseChecklist, type ChecklistAccount, type ChecklistKey, type ChecklistState } from "@/lib/pratiche/checklist-state";
+import { checklistUrl, emptyChecklist, parseChecklist, type ChecklistAccount, type ChecklistKey, type ChecklistProgress, type ChecklistState } from "@/lib/pratiche/checklist-state";
 
 type Options = {
   identity: ChecklistKey;
@@ -137,8 +138,57 @@ export function SaveChecklist({ items }: { items: ChecklistState["items"] }) {
 
 type DashboardItem = {
   key: ChecklistKey; revision: string; updatedAt: string; title: string | null;
-  progress: { ready: number; total: number; target: string } | null;
+  progress: ChecklistProgress | null;
 };
+
+const resumeLabels = {
+  "#documenti": "Riprendi checklist",
+  "#percorso": "Completa il percorso",
+  "#promemoria": "Apri il promemoria",
+  "#passaggi": "Vedi i passaggi",
+  "#dove": "Vedi le istruzioni",
+};
+
+function ChecklistSummary({ progress, caf }: { progress: ChecklistProgress; caf: boolean }) {
+  const { ready, total, groups, next } = progress;
+  const complete = groups.length === 0;
+  const checksLeft = !complete && ready === total;
+  const unit = caf ? (total === 1 ? "disponibile" : "disponibili") : (total === 1 ? "voce spuntata" : "voci spuntate");
+  return <>
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium">
+      <span className="tabular-nums">{ready} su {total} {unit}</span>
+      {checksLeft && <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-950">Verifiche in sospeso</span>}
+      {complete && <span className="rounded-full bg-teal-50 px-2.5 py-1 font-semibold text-teal-900">Lista completata</span>}
+    </div>
+    {!checksLeft && <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-chip">
+      <div className={complete ? "h-full bg-teal-700" : "h-full bg-brand"} style={{ width: total ? `${100 * ready / total}%` : 0 }} />
+    </div>}
+    <div className={`mt-4 grid gap-4 text-sm leading-5 ${complete ? "" : "sm:grid-cols-2"}`}>
+      {!complete && <div className="space-y-3">
+        {groups.map(({ label, titles }) => <div key={label}>
+          <h4 className="font-semibold">{label} ({titles.length})</h4>
+          <ul className="mt-1 list-disc space-y-1 pl-5 marker:text-brand">
+            {titles.slice(0, 2).map(title => <li key={title}>{title}</li>)}
+          </ul>
+          {titles.length > 2 && <details className="group">
+            <summary className="cursor-pointer py-3 font-semibold text-brand underline underline-offset-4">
+              <span className="group-open:hidden">{titles.length === 3 ? "Mostra un’altra voce" : `Mostra altre ${titles.length - 2} voci`}</span>
+              <span className="hidden group-open:inline">Mostra meno</span>
+              <span className="sr-only"> · {label}</span>
+            </summary>
+            <ul className="list-disc space-y-1 pl-5 marker:text-brand">
+              {titles.slice(2).map(title => <li key={title}>{title}</li>)}
+            </ul>
+          </details>}
+        </div>)}
+      </div>}
+      <div className="self-start rounded-xl bg-brand-soft p-4">
+        <h4 className="font-bold text-brand-dark">Prossimo passo</h4>
+        <p className="mt-1 leading-6">{next}</p>
+      </div>
+    </div>
+  </>;
+}
 
 export function DashboardChecklists({ userId, lists }: { userId: string; lists: DashboardItem[] }) {
   const router = useRouter();
@@ -159,22 +209,24 @@ export function DashboardChecklists({ userId, lists }: { userId: string; lists: 
   return <section id="checklist" aria-labelledby="checklist-title" className="scroll-mt-24">
     <h2 id="checklist-title" className="text-xl font-bold text-ink">Le mie checklist</h2>
     {error && <p role="alert" className="mt-2 text-danger-dark">{error}</p>}
-    <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-white px-4 sm:px-5">
-      {lists.map((item) => <li key={item.revision} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4">
-        <div>
-          <h3 className="font-semibold">{item.title ?? "Guida non più disponibile"}</h3>
-          {item.progress && <p className="mt-1 text-sm font-medium text-brand-dark">
-            {item.progress.ready} su {item.progress.total} {item.key.mode === "caf" ? "disponibili" : "voci spuntate"}
-            {item.progress.target === "#percorso" && " · Percorso da completare"}
-          </p>}
-          {item.title && !item.progress && <p className="text-sm text-muted">Versione non più compatibile</p>}
+    <ul className="mt-3 space-y-4">
+      {lists.map((item) => <li key={item.revision} className="rounded-2xl border border-line bg-white p-4 wrap-anywhere text-ink sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h3 className="text-lg font-bold">{item.title ?? "Guida non più disponibile"}</h3>
           <p className="text-sm text-muted">Salvata il <time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleString("it-IT", {
             dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Rome",
           })}</time></p>
         </div>
-        <div className="flex items-center gap-4 text-sm">
-          {item.progress && <a href={checklistUrl(item.key) + item.progress.target} className={button}>Riprendi checklist</a>}
-          <button type="button" className="min-h-11 font-semibold text-danger-dark underline" onClick={() => remove(item)} disabled={busy}>Elimina</button>
+        {item.progress ? <ChecklistSummary progress={item.progress} caf={item.key.mode === "caf"} />
+          : <p className="mt-2 text-sm text-muted">{item.title ? "Versione non più compatibile. " : ""}Cerca una guida aggiornata per preparare una nuova lista.</p>}
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          {item.progress ? <>
+            <a href={checklistUrl(item.key) + item.progress.target} className={button}>{resumeLabels[item.progress.target]}</a>
+            {item.progress.target !== "#documenti" && <a className={link} href={checklistUrl(item.key) + "#documenti"}>Rivedi lista</a>}
+          </> : <Link className={link} href="/guide" prefetch={false}>Sfoglia le guide</Link>}
+          <button type="button" className="ml-auto min-h-11 font-semibold text-danger-dark underline underline-offset-4" onClick={() => remove(item)} disabled={busy}>
+            Elimina<span className="sr-only"> {item.title ?? "lista non disponibile"}</span>
+          </button>
         </div>
       </li>)}
     </ul>

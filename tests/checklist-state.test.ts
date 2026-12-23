@@ -62,10 +62,89 @@ test("la dashboard conteggia le voci rilevanti e riapre la domanda incompleta", 
   const path = guidePath(key.edition)!;
   const docs = practicalGuide(key.edition)!.documents;
   const base = { ...emptyChecklist(key), answers: [1], items: [docs[2].title] };
-  assert.deepEqual(checklistProgress(key, base, path, docs), { ready: 1, total: 3, target: "#percorso" });
+  const partial = checklistProgress(key, base, path, docs);
+  assert.equal(partial.target, "#percorso");
+  assert.equal(partial.groups[0].label, "Percorso da completare");
+  assert.deepEqual(partial.groups[1].titles, docs.slice(0, 2).map(item => item.title));
   const direct = { ...base, answers: [1, 0], choice: "ready" as const };
-  assert.deepEqual(checklistProgress(key, direct, path, docs), { ready: 1, total: 3, target: "#documenti" });
-  assert.deepEqual(checklistProgress(key, { ...direct, showAll: true }, path, docs), { ready: 2, total: 4, target: "#documenti" });
+  const selected = checklistProgress(key, direct, path, docs);
+  assert.deepEqual([selected.ready, selected.total, selected.target], [1, 3, "#documenti"]);
+  assert.equal(selected.next, docs[0].detail);
+  const all = checklistProgress(key, { ...direct, showAll: true }, path, docs);
+  assert.deepEqual([all.ready, all.total, all.groups], [2, 4, selected.groups]);
+  const hidden = checklistProgress(key, { ...direct, items: [docs[0].title, docs[1].title] }, path, docs);
+  assert.deepEqual(hidden.groups, []);
+  assert.equal(hidden.target, "#passaggi");
+  const expanded = checklistProgress(key, { ...direct, showAll: true, items: [docs[0].title, docs[1].title] }, path, docs);
+  assert.deepEqual(expanded.groups[0].titles, [docs[2].title]);
+});
+
+test("residenza con tutte le spunte resta da verificare finché mancano titolo o allegati", () => {
+  const key: ChecklistKey = { edition: "pv_residenza_1", mode: "guide", slug: "cambio-residenza" };
+  const path = guidePath(key.edition)!;
+  const docs = practicalGuide(key.edition)!.documents;
+  const checked = [docs[0].title, docs[1].title];
+  const base = emptyChecklist(key);
+  const pending = checklistProgress(key, { ...base, items: { housing: null, extras: "unknown", checked } }, path, docs);
+  assert.equal(pending.ready, pending.total);
+  assert.equal(pending.groups[0].titles.length, 2);
+  assert.match(pending.next, /titolo/);
+  const home = { housing: "Casa di proprietà" as const, checked };
+  const unknown = checklistProgress(key, { ...base, items: { ...home, extras: "unknown" } }, path, docs);
+  assert.equal(unknown.target, "#documenti");
+  assert.match(unknown.next, /allegati/);
+  const needed = checklistProgress(key, { ...base, items: { ...home, extras: "needed" } }, path, docs);
+  assert.deepEqual(needed.groups[0].titles, [docs[4].title]);
+  const done = checklistProgress(key, { ...base, items: { ...home, extras: "none" } }, path, docs);
+  assert.deepEqual(done.groups, []);
+  assert.equal(done.target, "#dove");
+});
+
+test("il CAF distingue recuperi, domande, esclusioni rilevanti e controlli senza alterare i totali", () => {
+  const key: ChecklistKey = { edition: "pv_isee_1", mode: "caf", slug: "preparazione-dsu-isee" };
+  const path = guidePath(key.edition)!;
+  const base = { ...emptyChecklist(key), answers: [1], choice: "ask" as const };
+  const items = { family: "ready", lease: "skip", assets: "skip", average: "missing" } as const;
+  const list = checklistProgress(key, { ...base, items }, path, []);
+  assert.deepEqual([list.ready, list.total, list.target], [1, 6, "#documenti"]);
+  assert.deepEqual(list.groups.map(group => group.titles), [
+    ["Giacenza media"], ["Contratto registrato ed eventuali variazioni"], ["Contratto di affitto e canone"],
+    ["Documenti sui redditi", "Saldo al 31 dicembre", "Altre richieste della sede"],
+  ]);
+  const ready = { ...items, average: "ready", income: "ready", balance: "ready", extra: "ready" } as const;
+  const ask = checklistProgress(key, { ...base, items: ready }, path, []);
+  assert.equal(ask.target, "#promemoria");
+  assert.match(ask.next, /Quale canone annuo/);
+  const excluded = checklistProgress(key, { ...base, choice: "ready", items: ready }, path, []);
+  assert.equal(excluded.ready, excluded.total);
+  assert.equal(excluded.target, "#documenti");
+  assert.match(excluded.next, /esclusa/);
+  const done = checklistProgress(key, { ...base, choice: "ready", items: { ...ready, lease: "ready" } }, path, []);
+  assert.deepEqual(done.groups, []);
+  assert.equal(done.target, "#promemoria");
+});
+
+test("le guide propongono la prima voce del percorso e consentono di terminare senza percorso", () => {
+  for (const edition of editorialGuideIds) {
+    const key: ChecklistKey = { edition, mode: "guide", slug: "test" };
+    const path = guidePath(edition)!;
+    const docs = practicalGuide(edition)!.documents;
+    const checked = docs.map(item => item.title);
+    const items = edition === "pv_residenza_1"
+      ? { housing: "Casa di proprietà" as const, extras: "none" as const, checked } : checked;
+    const base = { ...emptyChecklist(key), items };
+    assert.deepEqual(checklistProgress(key, base, path, docs).groups, []);
+    path.options.forEach((option, i) => {
+      const outcomes = "fields" in option ? [option] : option.options;
+      outcomes.forEach((result, j) => {
+        const answers = outcomes.length === 1 ? [i] : [i, j];
+        const progress = checklistProgress(key, { ...base, answers }, path, docs);
+        assert.deepEqual(progress.groups[0].titles, [result.preparation.title]);
+        assert.equal(progress.next, result.preparation.detail);
+        assert.equal(progress.ready + 1, progress.total);
+      });
+    });
+  }
 });
 
 test("migrazione ripetibile, una lista per versione e modalità, cancellazione a cascata", async () => {
