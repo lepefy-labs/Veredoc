@@ -4,6 +4,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { track } from "@vercel/analytics";
 import type { PracticalGuide } from "@/lib/pratiche/guide-content";
 import { housingOptions, readResidence, residenceList, type ResidenceState } from "@/lib/pratiche/residence-checklist";
+import { preparationList } from "@/lib/pratiche/preparation-list";
+import { PreparationNotice, usePreparation } from "./GuideDecision";
 
 const changed = "veredoc:checklist-changed";
 
@@ -45,8 +47,13 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
   const state = readResidence(personalized ? value : "[]");
   const checkedItems = personalized ? state.checked : readStoredItems(value);
   const list = personalized ? residenceList(documents, state) : null;
-  const visible = list?.items ?? documents;
-  const count = visible.filter(({ title }) => checkedItems.includes(title)).length;
+  const path = usePreparation();
+  const { items: visible, other } = preparationList(list?.items ?? documents, path?.preparation, path?.showAll);
+  const isChecked = (item: { title: string }) =>
+    item === path?.preparation ? path.choice === "ready" : checkedItems.includes(item.title);
+  const missing = visible.filter((item) => !isChecked(item));
+  const count = visible.length - missing.length;
+  const complete = list?.complete && !missing.length;
 
   function save(next: ResidenceState | string[] | null) {
     const serialized = next ? JSON.stringify(next) : "";
@@ -71,6 +78,7 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
 
   return (
     <>
+      <PreparationNotice other={other} />
       {list && <>
         <p className="mt-2 text-sm leading-6 text-muted print:hidden">
           Personalizza il promemoria senza inserire nomi o indirizzi. Le scelte e le spunte restano in questo browser. Se lo condividi, azzera il promemoria quando hai finito.
@@ -98,23 +106,26 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
           <option value="none">Ho verificato, non sono richiesti</option>
         </select>
         <div className="mt-5 rounded-xl bg-brand-soft p-4 text-sm leading-6 text-ink print:p-0" role="status">
-          <p className="font-semibold">{list.complete ? "Promemoria completato" : count === 1 ? "1 voce spuntata" : `${count} voci spuntate`} · {count} su {visible.length}</p>
+          <p className="font-semibold">{complete ? "Promemoria completato" : count === 1 ? "1 voce spuntata" : `${count} voci spuntate`} · {count} su {visible.length}</p>
           {list.pending.length > 0 && <><p className="mt-2 font-semibold">Da verificare</p>
             <ul className="list-disc pl-5">{list.pending.map((item) => <li key={item}>{item}</li>)}</ul></>}
           {state.extras === "none" && <p>Hai indicato che non servono altri allegati o dati.</p>}
-          {list.missing.length > 0 && <p className="mt-2">Da preparare · {list.missing.map(({ title }) => title).join(" · ")}</p>}
-          {list.complete && <p>La dichiarazione è ancora da inviare. <a className="font-semibold underline" href="#dove">Vai alle istruzioni per ANPR</a>.</p>}
+          {missing.length > 0 && <p className="mt-2">Da preparare · {missing.map(({ title }) => title).join(" · ")}</p>}
+          {complete && <p>Controlla lo stato della dichiarazione. <a className="font-semibold underline" href="#dove">Vai alle istruzioni per ANPR</a>.</p>}
         </div>
       </>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
         {list ? <button type="button" className="min-h-11 text-sm font-semibold text-brand underline"
-          onClick={() => { if (window.confirm("Cancellare scelte e spunte del cambio di residenza da questo browser?")) save(null); }}>
+          onClick={() => { if (window.confirm("Cancellare scelte e spunte del cambio di residenza da questo browser?")) {
+            save(null);
+            path?.setChoice("pending");
+          } }}>
           Azzera promemoria
         </button> : <div>
           <p className="text-sm leading-6 text-muted">
-            Spunta solo le voci che servono al tuo caso. Se il browser lo consente, le spunte restano su questo dispositivo.
+            Spunta solo le voci che servono al tuo caso. Se il browser lo consente, le spunte della lista di base restano su questo dispositivo.
           </p>
-          <p role="status" className="mt-1 text-sm font-semibold text-ink">{count === 1 ? "1 voce spuntata" : `${count} voci spuntate`} su {documents.length}</p>
+          <p role="status" className="mt-1 text-sm font-semibold text-ink">{count === 1 ? "1 voce spuntata" : `${count} voci spuntate`} su {visible.length}</p>
         </div>}
         <button type="button" onClick={() => window.print()} className="min-h-11 rounded-lg border border-line px-3 text-sm font-semibold text-brand hover:bg-brand-soft">
           Stampa la guida
@@ -122,14 +133,19 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
       </div>
       {temporary !== null && <p role="alert" className="mt-2 text-sm text-danger-dark">Memoria del browser non disponibile. Le modifiche valgono solo per questa pagina. Eventuali dati precedenti potrebbero restare nel browser.</p>}
       <ul className="mt-4 space-y-4">
-        {visible.map(({ title, detail }, index) => {
-          const checked = checkedItems.includes(title);
+        {visible.map((item, index) => {
+          const { title, detail } = item;
+          const checked = isChecked(item);
           const noteId = `preparation-checklist-note-${index}`;
 
           return (
             <li key={title} className="print:break-inside-avoid">
+              {item === path?.preparation && <p className="pl-7 text-xs font-bold text-teal-800">Dal tuo percorso</p>}
               <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm font-semibold text-ink print:min-h-0">
-                <input type="checkbox" checked={checked} onChange={(event) => update(title, event.currentTarget.checked)}
+                <input type="checkbox" checked={checked} autoComplete="off" onChange={(event) => {
+                  if (item === path?.preparation) path.setChoice(event.currentTarget.checked ? "ready" : "pending");
+                  else update(title, event.currentTarget.checked);
+                }}
                   aria-describedby={noteId} className="mt-0.5 size-5 shrink-0 accent-brand print:hidden" />
                 <span aria-hidden="true" className="hidden print:inline">{checked ? "[✓]" : "[ ]"}</span>
                 <span>{title}</span>

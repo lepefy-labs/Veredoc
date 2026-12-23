@@ -2,7 +2,8 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { track } from "@vercel/analytics";
-import { cafChoices, cafGroups, cafItems, readCafState, type CafChoice, type CafItem, type CafState } from "@/lib/pratiche/caf-checklist";
+import { cafChoices, cafGroups, cafList, readCafState, type CafChoice, type CafItem, type CafState } from "@/lib/pratiche/caf-checklist";
+import { PreparationNotice, usePreparation } from "./GuideDecision";
 
 const storageKey = "veredoc:caf:pv_isee_1:v1";
 const changed = "veredoc:caf-changed";
@@ -36,9 +37,12 @@ export default function CafChecklist() {
   const stored = useSyncExternalStore(subscribe, snapshot, () => "");
   const [temporary, setTemporary] = useState<CafState | null>(null);
   const state = temporary ?? readCafState(stored);
-  const groups = cafGroups(state);
-  const total = cafItems.length - groups.skip.length;
+  const path = usePreparation();
+  const items = cafList(path?.preparation);
+  const groups = cafGroups(state, items, path?.choice);
+  const total = items.length - groups.skip.length;
   const ready = groups.ready.length;
+  const excluded = path?.preparation.caf?.first.some((id) => state[id] === "skip");
 
   function persist(next: CafState) {
     try {
@@ -73,19 +77,26 @@ export default function CafChecklist() {
           <p className="mt-3 text-sm tabular-nums">{groups.pending.length} da controllare · {groups.missing.length} da recuperare · {groups.ask.length} da chiedere</p>
           <p className="mt-2 text-sm" role="status">{temporary !== null || stored === null
             ? "Salvataggio non disponibile. Stampa il promemoria prima di lasciare la pagina."
-            : "Le scelte restano in questo browser. Se condividi il dispositivo, azzera la lista alla fine."}</p>
+            : "Le scelte della lista di base restano in questo browser. Se condividi il dispositivo, azzera la lista alla fine."}</p>
+          <PreparationNotice />
+          {excluded && <p className="mt-2 text-sm font-medium text-amber-900">Hai escluso una voce utile per questo percorso. Controlla se la scelta è ancora valida.</p>}
         </div>
         <div className="divide-y divide-line px-4 sm:px-6">
-          {cafItems.map(({ id, title, detail }) => {
-            const choice = state[id] ?? "pending";
+          {items.map(({ id, title, detail }) => {
+            const choice = id === "path" ? path?.choice : state[id] ?? "pending";
             return (
               <div key={id} className="grid items-center gap-3 py-5 sm:grid-cols-[1fr_12rem] sm:gap-6">
                 <div>
+                  {id === "path" && <p className="text-xs font-bold text-teal-800">Dal tuo percorso</p>}
                   <label htmlFor={"caf-" + id} className="font-semibold">{title}</label>
                   <p id={"detail-" + id} className="mt-1 text-sm leading-6">{detail}</p>
                 </div>
-                <select id={"caf-" + id} aria-describedby={"detail-" + id} value={choice}
-                  onChange={(event) => update(id, event.currentTarget.value as CafChoice)}
+                <select id={"caf-" + id} aria-describedby={"detail-" + id} value={choice} autoComplete="off"
+                  onChange={(event) => {
+                    const value = event.currentTarget.value as CafChoice;
+                    if (id === "path") path?.setChoice(value);
+                    else update(id, value);
+                  }}
                   className={"min-h-12 w-full rounded-lg border px-3 text-base focus-visible:outline-2 focus-visible:outline-brand " +
                     (choice === "pending" ? "border-muted bg-white" : "border-brand bg-brand-soft font-medium text-brand-dark")}>
                   {Object.entries(cafChoices).map(([key, label]) => id === "family" && key === "skip" ? null :
@@ -113,8 +124,11 @@ export default function CafChecklist() {
         <div className="mt-4 flex flex-wrap items-center gap-2 print:hidden">
           <button type="button" className={button + " bg-brand text-white hover:bg-brand-dark"} onClick={() => window.print()}>Stampa o salva in PDF</button>
           <a href="#documenti" className={button + " text-brand underline"}>Rivedi le voci</a>
-          <button type="button" className={button + " text-ink underline"} disabled={!Object.keys(state).length}
-            onClick={() => { if (window.confirm("Azzerare tutte le scelte del promemoria CAF in questo browser?")) persist({}); }}>Azzera la lista</button>
+          <button type="button" className={button + " text-ink underline"} disabled={!Object.keys(state).length && (!path || path.choice === "pending")}
+            onClick={() => { if (window.confirm("Azzerare tutte le scelte del promemoria CAF in questo browser?")) {
+              persist({});
+              path?.setChoice("pending");
+            } }}>Azzera la lista</button>
         </div>
       </section>
     </>

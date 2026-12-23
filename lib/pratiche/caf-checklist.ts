@@ -38,8 +38,27 @@ export function readCafState(value: string | null): CafState {
   return clean;
 }
 
-export function cafGroups(state: CafState) {
-  const groups: Record<CafChoice, CafItem[]> = { missing: [], ask: [], pending: [], ready: [], skip: [] };
-  for (const item of cafItems) groups[state[item.id] ?? "pending"].push(item);
+type CafRow = CafItem | { id: "path"; title: string; detail: string; question: string };
+
+export function cafList(plan?: {
+  title: string;
+  detail: string;
+  caf?: { first: CafItem["id"][]; question: string };
+}): readonly CafRow[] {
+  if (!plan?.caf) return cafItems;
+  const { first, question } = plan.caf;
+  return [
+    { id: "path", title: plan.title, detail: plan.detail, question },
+    ...cafItems.filter(({ id }) => first.includes(id)),
+    ...cafItems.filter(({ id }) => !first.includes(id)),
+  ];
+}
+
+export function cafGroups(state: CafState, items: readonly CafRow[] = cafItems, pathChoice: CafChoice = "pending") {
+  const groups: Record<CafChoice, CafRow[]> = { missing: [], ask: [], pending: [], ready: [], skip: [] };
+  for (const item of items) {
+    const choice = item.id === "path" ? pathChoice : state[item.id] ?? "pending";
+    groups[choice].push(item);
+  }
   return groups;
 }

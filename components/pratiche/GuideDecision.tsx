@@ -1,13 +1,49 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import type { GuidePath } from "@/lib/pratiche/guide-paths";
+import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
+import type { GuidePath, Preparation } from "@/lib/pratiche/guide-paths";
+import type { CafChoice } from "@/lib/pratiche/caf-checklist";
 
 type Source = { label: string; href: string };
 type Props = {
+  children: ReactNode;
   path: GuidePath;
   sources: { 0: Source; 1: Source; guide: Source };
 };
+
+// Keep answers and case-specific marks out of saved checklist data.
+const PreparationContext = createContext<{
+  preparation: Preparation;
+  choice: CafChoice;
+  setChoice: (choice: CafChoice) => void;
+  showAll: boolean;
+  setShowAll: (show: boolean) => void;
+} | null>(null);
+
+export function usePreparation() {
+  return useContext(PreparationContext);
+}
+
+export function PreparationNotice({ other = [] }: { other?: { title: string }[] }) {
+  const path = usePreparation();
+  if (!path) return null;
+  return (
+    <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm leading-6 text-teal-950 print:break-inside-avoid">
+      <p className="font-bold">Lista personalizzata</p>
+      <p>Inizia da «{path.preparation.title}». <span className="print:hidden">Questa voce e il suo stato valgono solo per il percorso attuale.</span></p>
+      {other.length > 0 && !path.showAll && (
+        <p className="mt-2">Fuori dal conteggio per questo caso · {other.map(({ title }) => title).join(" · ")}</p>
+      )}
+      <div className="flex flex-wrap gap-x-4 font-semibold print:hidden">
+        <a href="#percorso" className="inline-flex min-h-11 items-center underline underline-offset-4">Modifica le risposte</a>
+        {other.length > 0 && <button type="button" className="min-h-11 underline underline-offset-4"
+          aria-expanded={path.showAll} onClick={() => path.setShowAll(!path.showAll)}>
+          {path.showAll ? "Torna alla selezione" : "Includi tutte le voci"}
+        </button>}
+      </div>
+    </div>
+  );
+}
 
 function Question({ question, options, value, onChange }: {
   question: string;
@@ -32,15 +68,22 @@ function Question({ question, options, value, onChange }: {
   );
 }
 
-export default function GuideDecision({ path, sources }: Props) {
-  const [answers, setAnswers] = useState<number[]>([]);
+export default function GuideDecision({ path, sources, children }: Props) {
+  const [answers, select] = useState<number[]>([]);
+  const [choice, setChoice] = useState<CafChoice>("pending");
+  const [showAll, setShowAll] = useState(false);
+  function setAnswers(next: number[]) {
+    select(next);
+    setChoice("pending");
+    setShowAll(false);
+  }
   const heading = useRef<HTMLHeadingElement>(null);
   const primary = path.options[answers[0]];
   const followUp = primary && "question" in primary ? primary : undefined;
   const outcome = primary && "fields" in primary ? primary : followUp?.options[answers[1]];
   const source = outcome && sources[outcome.source];
 
-  return (
+  return <>
     <section id="percorso" aria-labelledby="guide-decision"
       className={`mt-6 scroll-mt-28 rounded-2xl border border-brand/25 bg-white p-5 text-ink sm:p-6 ${outcome ? "print:break-inside-avoid" : "print:hidden"}`}>
       <h2 id="guide-decision" ref={heading} tabIndex={-1} className="flex scroll-mt-28 items-center gap-3 text-lg font-bold">
@@ -52,13 +95,13 @@ export default function GuideDecision({ path, sources }: Props) {
         Il tuo percorso
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted print:hidden">
-        Scegli il caso più vicino al tuo per vedere un esempio compilato. Le risposte restano in questa pagina e si azzerano quando la ricarichi.
+        Scegli il tuo caso per personalizzare la lista e vedere un esempio compilato. Le risposte si azzerano quando ricarichi la pagina.
       </p>
       <Question question={path.question} options={path.options} value={answers[0]} onChange={(i) => setAnswers([i])} />
       {followUp && <Question question={followUp.question} options={followUp.options} value={answers[1]}
         onChange={(i) => setAnswers([answers[0], i])} />}
       <p className="sr-only print:hidden" role="status">
-        {outcome ? "Prossimo passo. " + outcome.title : followUp?.question}
+        {outcome ? "Lista aggiornata. " + outcome.title : followUp?.question}
       </p>
       {outcome && source && (
         <div className="mt-5 border-t border-line pt-4">
@@ -89,7 +132,7 @@ export default function GuideDecision({ path, sources }: Props) {
       )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 text-sm font-semibold print:hidden">
         {outcome
-          ? <a className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-white hover:bg-brand-dark" href="#documenti">Vai alla lista dei documenti ↓</a>
+          ? <a className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-white hover:bg-brand-dark" href="#documenti">Vai alla lista personalizzata ↓</a>
           : <a className="inline-flex min-h-11 items-center text-brand underline underline-offset-4" href="#prima">Il mio caso è diverso, continua con la guida</a>}
         {primary && (
           <button type="button" className="min-h-11 text-brand underline underline-offset-4"
@@ -97,5 +140,8 @@ export default function GuideDecision({ path, sources }: Props) {
         )}
       </div>
     </section>
-  );
+    <PreparationContext.Provider value={outcome ? { preparation: outcome.preparation, choice, setChoice, showAll, setShowAll } : null}>
+      {children}
+    </PreparationContext.Provider>
+  </>;
 }

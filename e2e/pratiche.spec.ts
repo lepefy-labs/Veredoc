@@ -622,13 +622,25 @@ test("@mobile il percorso ISEE cambia esempio, si stampa e lascia intatte le spu
   await savings.check();
   await path.getByRole("radio", { name: "Mi manca un dato" }).check();
   await expect(path).toContainText("Da richiedere alla banca");
+  await path.getByRole("link", { name: "Vai alla lista personalizzata" }).click();
+  const bank = documents.getByRole("checkbox", { name: "Dato da richiedere alla banca" });
+  await bank.check();
+  await expect(documents.getByRole("status")).toContainText("2 voci spuntate su 4");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("veredoc:preparation:pv_isee_1")!)))
+    .toEqual(["Dati delle persone del nucleo"]);
+  await documents.getByRole("link", { name: "Modifica le risposte" }).click();
   await path.getByRole("radio", { name: "Casa in affitto" }).check();
+  await expect(bank).toHaveCount(0);
+  await expect(documents.getByRole("checkbox").first()).toHaveAccessibleName("Contratto registrato ed eventuali variazioni");
+  await expect(documents.getByRole("status")).toContainText("1 voce spuntata su 4");
   await expect(path).toContainText("6.600 €");
   await expect(path.getByRole("radio")).toHaveCount(2);
   await savings.check();
   await expect(path.getByRole("heading", { name: "Esempio compilato" })).toHaveCount(0);
+  await expect(documents.getByRole("checkbox")).toHaveCount(3);
   await path.getByRole("radio", { name: "Sì, ho entrambi" }).check();
   await page.emulateMedia({ media: "print" });
+  await expect(documents.getByText("Certificazioni bancarie dello stesso anno", { exact: true })).toBeVisible();
   await expect(path.getByText("2.035,60 €")).toBeVisible();
   await expect(path.getByText("Errore da evitare")).toBeVisible();
   await expect(path.locator("a[data-guide-print-url]")).toHaveAttribute("href", /^https:\/\/www\.lavoro\.gov\.it\//);
@@ -643,6 +655,69 @@ test("@mobile il percorso ISEE cambia esempio, si stampa e lascia intatte le spu
   await expect(checked).toBeChecked();
   await expect(path.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(path.getByRole("heading", { name: "Esempio compilato" })).toHaveCount(0);
+});
+
+test("@mobile le voci escluse dal percorso conservano le spunte e rientrano nel conteggio su richiesta", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_bonus_sociale_1", "bonus-sociale-luce-gas-acqua");
+  await page.goto(`/guide/${slug}`);
+  const path = page.locator("#percorso");
+  const list = page.locator("#documenti");
+  const pdr = list.getByRole("checkbox", { name: "Codice PDR per il gas condominiale" });
+  await pdr.check();
+  await path.getByRole("radio", { name: "Utenza diretta" }).check();
+  await path.getByRole("radio", { name: "Acqua" }).check();
+  await expect(pdr).toHaveCount(0);
+  await expect(list.getByRole("status")).toContainText("0 voci spuntate su 3");
+  await list.getByRole("button", { name: "Includi tutte le voci" }).click();
+  await expect(pdr).toBeChecked();
+  await expect(list.getByRole("status")).toContainText("1 voce spuntata su 4");
+  await list.getByRole("button", { name: "Torna alla selezione" }).click();
+  await expect(pdr).toHaveCount(0);
+  await path.getByRole("radio", { name: "Gas centralizzato del condominio" }).check();
+  await expect(pdr).toBeChecked();
+  await expect(list.getByRole("checkbox").nth(1)).toHaveAccessibleName("Codice PDR per il gas condominiale");
+});
+
+test("@mobile il percorso di residenza si combina con abitazione, allegati e stato del promemoria", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_residenza_1", "cambio-residenza");
+  await page.goto(`/guide/${slug}`);
+  const path = page.locator("#percorso");
+  const list = page.locator("#documenti");
+  await list.getByRole("radio", { name: "Casa di proprietà" }).check();
+  await list.getByRole("combobox").selectOption("none");
+  for (const item of await list.getByRole("checkbox").all()) await item.check();
+  await expect(list.getByRole("status")).toContainText("Promemoria completato");
+  await path.getByRole("radio", { name: "Sì, con altri adulti" }).check();
+  await path.getByRole("radio", { name: "Manca una convalida" }).check();
+  await expect(list.getByRole("status")).toContainText("2 su 3");
+  await list.getByRole("checkbox", { name: "Convalide ancora da raccogliere" }).check();
+  await expect(list.getByRole("status")).toContainText("Promemoria completato");
+  await path.getByRole("radio", { name: "Sì, hanno convalidato" }).check();
+  await expect(list.getByRole("status")).toContainText("2 su 3");
+  await expect(list.getByRole("radio", { name: "Casa di proprietà" })).toBeChecked();
+  await expect(list.getByRole("combobox")).toHaveValue("none");
+});
+
+test("@mobile il promemoria CAF stampa la domanda del percorso senza salvarla tra le preferenze", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  await page.goto(`/guide/${slug}?modalita=caf`);
+  const list = page.locator("#documenti");
+  const summary = page.locator("#promemoria");
+  await list.getByLabel("Contratto di affitto e canone").selectOption("skip");
+  await page.locator("#percorso").getByRole("radio", { name: "Casa in affitto" }).check();
+  await expect(list.getByText(/Hai escluso una voce/)).toBeVisible();
+  await expect(list.getByRole("combobox").nth(1)).toHaveValue("skip");
+  await list.getByLabel("Contratto registrato ed eventuali variazioni").selectOption("ask");
+  await list.getByLabel("Saldo al 31 dicembre").selectOption("ready");
+  await expect(list).toContainText("1 su 7 disponibili");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("veredoc:caf:pv_isee_1:v1")!)))
+    .toEqual({ lease: "skip", balance: "ready" });
+  await page.emulateMedia({ media: "print" });
+  await expect(summary.getByText(/Quale canone annuo/)).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+  await page.getByRole("button", { name: "Ricomincia il percorso" }).click();
+  await expect(summary.getByText(/Quale canone annuo/)).toHaveCount(0);
+  await expect(list).toContainText("1 su 6 disponibili");
 });
 
 test("@mobile ricerca e pulsante restano accessibili a 320 pixel", async ({ page }) => {
