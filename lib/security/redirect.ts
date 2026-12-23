@@ -31,7 +31,9 @@ export function safeCallbackPath(
   }
   if (parsed.origin !== "https://internal.invalid") return fallback;
 
-  const allowed = ALLOWED_PREFIXES.some((prefix) => parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`));
+  const guideTransfer = /^\/guide\/[a-z0-9-]{2,100}$/.test(parsed.pathname) &&
+    (parsed.search === "?bozza=1" || parsed.search === "?modalita=caf&bozza=1");
+  const allowed = guideTransfer || ALLOWED_PREFIXES.some((prefix) => parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`));
   return allowed ? `${parsed.pathname}${parsed.search}` : fallback;
 }
 

@@ -720,6 +720,104 @@ test("@mobile il promemoria CAF stampa la domanda del percorso senza salvarla tr
   await expect(list).toContainText("1 su 6 disponibili");
 });
 
+test("@mobile checklist salvata dopo il login e ripresa su un altro dispositivo", async ({ page, browser }) => {
+  const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  const email = uniqueEmail("lista");
+  await register(page, email);
+  await page.goto(`/guide/${slug}?modalita=caf`);
+  expect((await page.request.put("/api/pratiche/checklists", { data: {} })).status()).toBe(401);
+  await page.getByRole("radio", { name: "Casa in affitto" }).check();
+  await page.getByLabel("Contratto registrato ed eventuali variazioni").selectOption("ask");
+  await page.getByLabel("Saldo al 31 dicembre").selectOption("ready");
+  await page.getByRole("button", { name: "Accedi per salvare la lista" }).click();
+  await expect(page).toHaveURL(/\/login\?callbackUrl=/);
+  await login(page, email);
+  await page.getByRole("button", { name: "Usa le mie scelte" }).click();
+  await expect(page.getByLabel("Saldo al 31 dicembre")).toHaveValue("ready");
+  await page.getByRole("button", { name: "Salva la lista nell’account" }).click();
+  await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
+  const second = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  try {
+    const other = await second.newPage();
+    await other.setExtraHTTPHeaders({ "x-forwarded-for": testIp() });
+    await other.goto("/login");
+    await login(other, email);
+    await expect(other.locator("#checklist")).toContainText("1 su 8 disponibili");
+    await other.getByRole("link", { name: "Riprendi checklist" }).click();
+    await expect(other.getByRole("radio", { name: "Casa in affitto" })).toBeChecked();
+    await expect(other.getByLabel("Saldo al 31 dicembre")).toHaveValue("ready");
+    await expect(other.getByLabel("Contratto registrato ed eventuali variazioni")).toHaveValue("ask");
+    await other.getByLabel("Giacenza media").selectOption("missing");
+    await other.getByRole("button", { name: "Salva modifiche" }).click();
+    await expect(other.getByText("Lista salvata nell’account.")).toBeVisible();
+    expect(await other.evaluate(() => localStorage.getItem("veredoc:caf:pv_isee_1:v1"))).toBeNull();
+    await page.getByLabel("Giacenza media").selectOption("ready");
+    await page.getByRole("button", { name: "Salva modifiche" }).click();
+    await expect(page.locator("#promemoria").getByRole("alert")).toContainText("altro dispositivo");
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "Ricarica la copia dell’account" }).click();
+    await expect(page.getByLabel("Giacenza media")).toHaveValue("missing");
+    await other.goto(`/guide/${slug}`);
+    await expect(other.getByRole("radio", { name: "Casa in affitto" })).not.toBeChecked();
+    await other.getByRole("checkbox", { name: "Dati delle persone del nucleo" }).check();
+    await other.getByRole("button", { name: "Salva la lista nell’account" }).click();
+    await expect(other.getByText("Lista salvata nell’account.")).toBeVisible();
+    const exported = await other.request.get("/api/account/export");
+    expect((await exported.json()).checklists).toHaveLength(2);
+    await other.goto("/dashboard");
+    await expect(other.getByRole("link", { name: "Riprendi checklist" })).toHaveCount(2);
+    other.once("dialog", dialog => dialog.accept());
+    await other.locator("#checklist li").filter({ hasText: "Appuntamento ISEE al CAF" }).getByRole("button").click();
+    await expect(other.getByRole("link", { name: "Riprendi checklist" })).toHaveCount(1);
+  } finally { await second.close(); }
+});
+
+test("checklist salvata di residenza isolata per account, con percorso e allegati", async ({ page, browser }) => {
+  const slug = await createPublishedFixture("pv_residenza_1", "cambio-residenza");
+  const email = uniqueEmail("residenza");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto(`/guide/${slug}`);
+  await page.getByRole("radio", { name: "Sì, con altri adulti" }).check();
+  await page.getByRole("radio", { name: "Manca una convalida" }).check();
+  await page.getByRole("radio", { name: "Casa di proprietà" }).check();
+  await page.locator("#documenti select").selectOption("needed");
+  await page.getByRole("checkbox", { name: "Convalide ancora da raccogliere" }).check();
+  await page.getByRole("checkbox", { name: "Indirizzo e persone che si trasferiscono" }).check();
+  await page.getByRole("button", { name: "Salva la lista nell’account" }).click();
+  await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Casa di proprietà" })).toBeChecked();
+  await expect(page.locator("#documenti select")).toHaveValue("needed");
+  await expect(page.locator("#documenti").getByRole("status")).toContainText("2 su 4");
+  await page.goto("/dashboard");
+  await expect(page.locator("#checklist")).toContainText("2 su 4 voci spuntate");
+  const owner = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+  const row = await prisma.savedChecklist.findFirstOrThrow({ where: { userId: owner.id } });
+  const data = { slug, edition: row.edition, mode: row.mode, revision: row.revision };
+  const second = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  try {
+    const other = await second.newPage();
+    const stranger = uniqueEmail("separato");
+    await register(other, stranger);
+    await login(other, stranger);
+    await expect(other).toHaveURL(/\/dashboard/);
+    await expect(other.locator("#checklist")).toHaveCount(0);
+    await other.goto(`/guide/${slug}`);
+    await expect(other.locator("#percorso").getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(other.getByRole("radio", { name: "Devo verificarlo" })).toBeChecked();
+    await expect(other.locator("#documenti select")).toHaveValue("unknown");
+    await expect(other.getByRole("checkbox", { checked: true })).toHaveCount(0);
+    const otherUser = await prisma.user.findUniqueOrThrow({ where: { email: stranger }, select: { id: true } });
+    const headers = { "x-checklist-account": otherUser.id };
+    expect((await other.request.delete("/api/pratiche/checklists", { data, headers })).status()).toBe(409);
+    expect((await other.request.put("/api/pratiche/checklists", { data: { ...data, state: row.state }, headers })).status()).toBe(409);
+    expect((await other.request.put("/api/pratiche/checklists", { data: { ...data, state: { text: "invalid" } }, headers })).status()).toBe(400);
+    expect((await other.request.delete("/api/pratiche/checklists", { data, headers: { "x-checklist-account": owner.id } })).status()).toBe(403);
+  } finally { await second.close(); }
+});
+
 test("@mobile ricerca e pulsante restano accessibili a 320 pixel", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/guide");

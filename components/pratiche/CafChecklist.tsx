@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { track } from "@vercel/analytics";
 import { cafChoices, cafGroups, cafList, readCafState, type CafChoice, type CafItem, type CafState } from "@/lib/pratiche/caf-checklist";
 import { PreparationNotice, usePreparation } from "./GuideDecision";
+import { SaveChecklist, useChecklist } from "./ChecklistAccount";
 
 const storageKey = "veredoc:caf:pv_isee_1:v1";
 const changed = "veredoc:caf-changed";
@@ -36,7 +37,9 @@ const button = "inline-flex min-h-11 items-center justify-center rounded-lg px-4
 export default function CafChecklist() {
   const stored = useSyncExternalStore(subscribe, snapshot, () => "");
   const [temporary, setTemporary] = useState<CafState | null>(null);
-  const state = temporary ?? readCafState(stored);
+  const session = useChecklist();
+  const account = session?.account && session.account !== "unavailable" ? session : null;
+  const state = account ? account.state.items as CafState : temporary ?? readCafState(stored);
   const path = usePreparation();
   const items = cafList(path?.preparation);
   const groups = cafGroups(state, items, path?.choice);
@@ -45,6 +48,10 @@ export default function CafChecklist() {
   const excluded = path?.preparation.caf?.first.some((id) => state[id] === "skip");
 
   function persist(next: CafState) {
+    if (account) {
+      account.update({ items: next });
+      return;
+    }
     try {
       if (Object.keys(next).length) window.localStorage.setItem(storageKey, JSON.stringify(next));
       else window.localStorage.removeItem(storageKey);
@@ -75,9 +82,9 @@ export default function CafChecklist() {
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-white"><div className="h-full bg-brand" style={{ width: (100 * ready / total) + "%" }} /></div>
           <p className="mt-3 text-sm tabular-nums">{groups.pending.length} da controllare · {groups.missing.length} da recuperare · {groups.ask.length} da chiedere</p>
-          <p className="mt-2 text-sm" role="status">{temporary !== null || stored === null
+          {!account && <p className="mt-2 text-sm" role="status">{temporary !== null || stored === null
             ? "Salvataggio non disponibile. Stampa il promemoria prima di lasciare la pagina."
-            : "Le scelte della lista di base restano in questo browser. Se condividi il dispositivo, azzera la lista alla fine."}</p>
+            : "Le scelte della lista di base restano in questo browser. Se condividi il dispositivo, azzera la lista alla fine."}</p>}
           <PreparationNotice />
           {excluded && <p className="mt-2 text-sm font-medium text-amber-900">Hai escluso una voce utile per questo percorso. Controlla se la scelta è ancora valida.</p>}
         </div>
@@ -125,11 +132,12 @@ export default function CafChecklist() {
           <button type="button" className={button + " bg-brand text-white hover:bg-brand-dark"} onClick={() => window.print()}>Stampa o salva in PDF</button>
           <a href="#documenti" className={button + " text-brand underline"}>Rivedi le voci</a>
           <button type="button" className={button + " text-ink underline"} disabled={!Object.keys(state).length && (!path || path.choice === "pending")}
-            onClick={() => { if (window.confirm("Azzerare tutte le scelte del promemoria CAF in questo browser?")) {
+            onClick={() => { if (window.confirm("Azzerare tutte le scelte del promemoria CAF?")) {
               persist({});
               path?.setChoice("pending");
             } }}>Azzera la lista</button>
         </div>
+        <SaveChecklist items={state} />
       </section>
     </>
   );

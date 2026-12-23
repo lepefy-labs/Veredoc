@@ -60,8 +60,22 @@ model User {
   accountState        AccountState?
   emailTokens         EmailToken[]
   cases               UserCase[]
+  savedChecklists     SavedChecklist[]
   knowledgeAudits     KnowledgeAudit[]
   createdAt           DateTime             @default(now())
+}
+
+model SavedChecklist {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  edition   String
+  mode      String
+  slug      String
+  state     Json
+  revision  String   @default(uuid())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([userId, edition, mode])
 }
 
 model AnalysisProfile {

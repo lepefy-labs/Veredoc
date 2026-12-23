@@ -5,6 +5,9 @@ import { notFound } from "next/navigation";
 import CafChecklist from "@/components/pratiche/CafChecklist";
 import GuideChecks from "@/components/pratiche/GuideChecks";
 import GuideDecision from "@/components/pratiche/GuideDecision";
+import { ChecklistSession } from "@/components/pratiche/ChecklistAccount";
+import { checklistAccount } from "@/lib/pratiche/saved-checklists";
+import type { ChecklistKey } from "@/lib/pratiche/checklist-state";
 import { guidePath } from "@/lib/pratiche/guide-paths";
 import { guideChecks } from "@/lib/pratiche/guide-checks";
 import GuideAssistant from "@/components/pratiche/GuideAssistant";
@@ -36,7 +39,7 @@ const relatedSlugs: Readonly<Record<string, readonly string[]>> = {
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ da?: string | string[]; modalita?: string | string[] }>;
+  searchParams: Promise<{ da?: string | string[]; modalita?: string | string[]; bozza?: string }>;
 };
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
@@ -60,22 +63,27 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 }
 
 export default async function PublicGuidePage({ params, searchParams }: Props) {
-  const [{ slug }, { da, modalita }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { da, modalita, bozza }] = await Promise.all([params, searchParams]);
   const item = await publicGuide(slug);
   if (!item) notFound();
   const path = guidePath(item.versionId);
   const checks = guideChecks(item.versionId);
+  const caf = supportsCaf(item) && (da === "caf" || modalita === "caf");
+  const identity: ChecklistKey = { slug, edition: item.versionId, mode: caf ? "caf" : "guide" };
+  const account = path && checks ? await checklistAccount(identity) : null;
   const withDecision = (checklist: ReactNode) => {
     const body = <><GuideChecks edition={item.versionId} />{checklist}</>;
     if (!path || !checks) return body;
     return (
-      <GuideDecision key={item.versionId} path={path}
-        sources={{ 0: checks[0], 1: checks[1], guide: item.guide.source }}>
-        {body}
-      </GuideDecision>
+      <ChecklistSession key={JSON.stringify([identity, account && account !== "unavailable" ? account.userId : account])}
+        identity={identity} account={account} path={path} titles={item.guide.documents.map(({ title }) => title)} transfer={bozza === "1"}>
+        <GuideDecision path={path} sources={{ 0: checks[0], 1: checks[1], guide: item.guide.source }}>
+          {body}
+        </GuideDecision>
+      </ChecklistSession>
     );
   };
-  if (supportsCaf(item) && (da === "caf" || modalita === "caf")) {
+  if (caf) {
     const entryPoint = da === "caf" ? "caf_pilot" : "public_guide";
     return (
       <main className="public-guide-print mx-auto w-full max-w-3xl flex-1 px-4 pb-24 pt-5 sm:px-6 sm:pt-8 print:max-w-none print:p-0">
@@ -93,7 +101,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         </section>
         <section className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
           <h2 className="text-lg font-semibold">Vuoi anche una pratica nel tuo account?</h2>
-          <p className="mt-2 text-sm leading-6">Accedi per seguire i passaggi della DSU su più dispositivi. Le scelte del promemoria restano separate in questo browser.</p>
+          <p className="mt-2 text-sm leading-6">La pratica guidata ti aiuta a seguire i passaggi della DSU. Il promemoria per il CAF resta separato.</p>
           <Link href={"/pratiche/" + item.slug + "?da=" + entryPoint} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">Continua con la checklist</Link>
         </section>
       </main>
@@ -187,7 +195,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
             <p className="mt-2 text-sm leading-6 text-muted">
               {isBillGuide
                 ? "Guarda un esempio gratuito di costi e consumi. Per usare la tua bolletta potrai accedere dopo."
-                : "Accedi per salvare i passaggi della pratica nel tuo account. La pratica è separata. Le scelte e le spunte di questa pagina restano nel browser."}
+                : "La pratica guidata ti aiuta a seguire i passaggi nell’account. La lista dei documenti della guida si salva separatamente."}
             </p>
             <Link href={isBillGuide ? "/analisi?tipo=bolletta" : `/pratiche/${item.slug}?da=${entryPoint}`} prefetch={false} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
               {isBillGuide ? "Vai all’analisi della bolletta" : "Continua con la checklist"}

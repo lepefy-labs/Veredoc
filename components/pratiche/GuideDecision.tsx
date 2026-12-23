@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useRef, type ReactNode } from "react";
+import { useChecklist } from "./ChecklistAccount";
 import type { GuidePath, Preparation } from "@/lib/pratiche/guide-paths";
 import type { CafChoice } from "@/lib/pratiche/caf-checklist";
 
@@ -11,7 +12,7 @@ type Props = {
   sources: { 0: Source; 1: Source; guide: Source };
 };
 
-// Keep answers and case-specific marks out of saved checklist data.
+// The path-specific item is separate from the browser's base checklist.
 const PreparationContext = createContext<{
   preparation: Preparation;
   choice: CafChoice;
@@ -30,7 +31,7 @@ export function PreparationNotice({ other = [] }: { other?: { title: string }[] 
   return (
     <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm leading-6 text-teal-950 print:break-inside-avoid">
       <p className="font-bold">Lista personalizzata</p>
-      <p>Inizia da «{path.preparation.title}». <span className="print:hidden">Questa voce e il suo stato valgono solo per il percorso attuale.</span></p>
+      <p>Inizia da «{path.preparation.title}». <span className="print:hidden">Se cambi percorso, la voce in evidenza riparte da zero.</span></p>
       {other.length > 0 && !path.showAll && (
         <p className="mt-2">Fuori dal conteggio per questo caso · {other.map(({ title }) => title).join(" · ")}</p>
       )}
@@ -69,13 +70,11 @@ function Question({ question, options, value, onChange }: {
 }
 
 export default function GuideDecision({ path, sources, children }: Props) {
-  const [answers, select] = useState<number[]>([]);
-  const [choice, setChoice] = useState<CafChoice>("pending");
-  const [showAll, setShowAll] = useState(false);
+  const { state: { answers, choice, showAll }, update, account } = useChecklist()!;
+  const setChoice = (value: CafChoice) => update({ choice: value });
+  const setShowAll = (value: boolean) => update({ showAll: value });
   function setAnswers(next: number[]) {
-    select(next);
-    setChoice("pending");
-    setShowAll(false);
+    update({ answers: next, choice: "pending", showAll: false });
   }
   const heading = useRef<HTMLHeadingElement>(null);
   const primary = path.options[answers[0]];
@@ -95,7 +94,9 @@ export default function GuideDecision({ path, sources, children }: Props) {
         Il tuo percorso
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted print:hidden">
-        Scegli il tuo caso per personalizzare la lista e vedere un esempio compilato. Le risposte si azzerano quando ricarichi la pagina.
+        Scegli il tuo caso per personalizzare la lista e vedere un esempio compilato. {account && account !== "unavailable"
+          ? "Salva dalla lista dei documenti per ritrovare le risposte."
+          : "Le risposte non salvate si azzerano quando ricarichi la pagina."}
       </p>
       <Question question={path.question} options={path.options} value={answers[0]} onChange={(i) => setAnswers([i])} />
       {followUp && <Question question={followUp.question} options={followUp.options} value={answers[1]}

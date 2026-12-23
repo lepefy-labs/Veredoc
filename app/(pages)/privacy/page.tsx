@@ -56,6 +56,12 @@ export default function PrivacyPage() {
                 completate e stato del percorso, se usi il modulo Pratiche.
                 In questa fase non raccogliamo allegati amministrativi.
               </li>
+              <li>
+                <strong>Checklist delle guide.</strong> Se scegli di salvarle nel tuo account, conserviamo
+                la guida, le risposte al percorso, le scelte sui documenti e la data di aggiornamento
+                per permetterti di riprenderle su altri dispositivi. Se accedi da una guida, la scheda
+                del browser può conservare temporaneamente una bozza per il passaggio.
+              </li>
             </ul>
           </section>
 
@@ -124,6 +130,7 @@ export default function PrivacyPage() {
                 eventuali copie nei backup tecnici vengono eliminate entro 30 giorni
               </li>
               <li>
+                Puoi eliminare le checklist salvate dalla dashboard o eliminando l’account.
                 Le pratiche e le risposte restano finché non elimini la singola pratica o
                 l&apos;account. L&apos;eliminazione dell&apos;account le cancella dal database.
               </li>
@@ -189,7 +196,7 @@ export default function PrivacyPage() {
         </div>
 
         <footer className="mt-12 pt-6 border-t border-line text-xs text-muted">
-          Ultimo aggiornamento: novembre 2026
+          Ultimo aggiornamento a dicembre 2026
         </footer>
       </div>
     </main>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import GuideSearchForm from "@/components/pratiche/GuideSearchForm";
+import { DashboardChecklists } from "@/components/pratiche/ChecklistAccount";
+import { dashboardChecklists } from "@/lib/pratiche/saved-checklists";
 import PwaInstallCard from "@/components/pwa/PwaInstallCard";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -103,15 +105,17 @@ export default async function DashboardPage() {
 
   const hasGuides = praticheEnabled();
   const userId = session.user.id;
-  const [index, cases] = await Promise.all([
+  const [index, cases, lists] = await Promise.all([
     readReviewIndex(userId),
     hasGuides ? praticheSchemaReady().then((ready) => ready ? recentCases(userId) : []) : [],
+    hasGuides ? dashboardChecklists(userId) : [],
   ]);
   const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "Europe/Rome" });
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 space-y-8 px-4 py-7 sm:px-6 sm:py-10">
       <h1 className="text-3xl font-bold tracking-tight text-ink">Cosa devi risolvere?</h1>
       <ReviewQueue index={index} />
+      <DashboardChecklists userId={userId} lists={lists} />
       {hasGuides && <section aria-label="Attività in corso">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <h2 className="text-xl font-bold text-ink">Attività in corso</h2>

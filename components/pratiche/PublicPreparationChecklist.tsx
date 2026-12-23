@@ -6,6 +6,8 @@ import type { PracticalGuide } from "@/lib/pratiche/guide-content";
 import { housingOptions, readResidence, residenceList, type ResidenceState } from "@/lib/pratiche/residence-checklist";
 import { preparationList } from "@/lib/pratiche/preparation-list";
 import { PreparationNotice, usePreparation } from "./GuideDecision";
+import { SaveChecklist, useChecklist } from "./ChecklistAccount";
+import { emptyChecklist } from "@/lib/pratiche/checklist-state";
 
 const changed = "veredoc:checklist-changed";
 
@@ -42,7 +44,9 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
       return "";
     }
   }, () => "");
-  const value = temporary ?? stored;
+  const session = useChecklist();
+  const account = session?.account && session.account !== "unavailable" ? session : null;
+  const value = account ? JSON.stringify(account.state.items) : temporary ?? stored;
   const personalized = edition === "pv_residenza_1" && documents.length === 5;
   const state = readResidence(personalized ? value : "[]");
   const checkedItems = personalized ? state.checked : readStoredItems(value);
@@ -56,6 +60,10 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
   const complete = list?.complete && !missing.length;
 
   function save(next: ResidenceState | string[] | null) {
+    if (account) {
+      account.update({ items: next ?? emptyChecklist(account.identity).items });
+      return;
+    }
     const serialized = next ? JSON.stringify(next) : "";
     try {
       if (next) window.localStorage.setItem(storageKey, serialized);
@@ -81,7 +89,7 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
       <PreparationNotice other={other} />
       {list && <>
         <p className="mt-2 text-sm leading-6 text-muted print:hidden">
-          Personalizza il promemoria senza inserire nomi o indirizzi. Le scelte e le spunte restano in questo browser. Se lo condividi, azzera il promemoria quando hai finito.
+          Personalizza il promemoria senza inserire nomi o indirizzi. {!account && "Le scelte della lista di base restano in questo browser. Se lo condividi, azzera il promemoria quando hai finito."}
         </p>
         <fieldset className="mt-5 print:hidden">
           <legend className="font-semibold">A che titolo abiti nella nuova casa?</legend>
@@ -116,14 +124,14 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
       </>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 print:hidden">
         {list ? <button type="button" className="min-h-11 text-sm font-semibold text-brand underline"
-          onClick={() => { if (window.confirm("Cancellare scelte e spunte del cambio di residenza da questo browser?")) {
+          onClick={() => { if (window.confirm("Azzerare scelte e spunte del promemoria di residenza?")) {
             save(null);
             path?.setChoice("pending");
           } }}>
           Azzera promemoria
         </button> : <div>
           <p className="text-sm leading-6 text-muted">
-            Spunta solo le voci che servono al tuo caso. Se il browser lo consente, le spunte della lista di base restano su questo dispositivo.
+            Spunta solo le voci che servono al tuo caso. {!account && "Se il browser lo consente, le spunte della lista di base restano su questo dispositivo."}
           </p>
           <p role="status" className="mt-1 text-sm font-semibold text-ink">{count === 1 ? "1 voce spuntata" : `${count} voci spuntate`} su {visible.length}</p>
         </div>}
@@ -155,6 +163,7 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
           );
         })}
       </ul>
+      <SaveChecklist items={personalized ? state : checkedItems} />
     </>
   );
 }

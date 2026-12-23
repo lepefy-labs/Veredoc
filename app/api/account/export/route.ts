@@ -46,7 +46,7 @@ export async function GET() {
   const limit = await enforceRateLimits("account_export", [{ rule: RATE_LIMITS.exportUser, subject: userId }]);
   if (!limit.allowed) return NextResponse.json({ error: "Troppe esportazioni. Riprova tra un'ora." }, { status: 429 });
 
-  const [user, profiles, documents, consents, notifications, cases, documentLinks] = await Promise.all([
+  const [user, profiles, documents, consents, notifications, cases, documentLinks, checklists] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { email: true, plan: true, createdAt: true } }),
     prisma.analysisProfile.findMany({
       where: { userId },
@@ -76,6 +76,10 @@ export async function GET() {
       select: { caseId: true, stepId: true, documentId: true, createdAt: true },
       orderBy: [{ caseId: "asc" }, { stepId: "asc" }, { documentId: "asc" }],
     })) : []),
+    optionalPracticeRows(() => prisma.savedChecklist.findMany({
+      where: { userId }, orderBy: { updatedAt: "desc" },
+      select: { edition: true, mode: true, slug: true, state: true, updatedAt: true },
+    })),
   ]);
   if (!user) return NextResponse.json({ error: "Non autenticato." }, { status: 401 });
 
@@ -105,6 +109,7 @@ export async function GET() {
     notifications,
     cases,
     documentLinks,
+    checklists,
   };
 
   logOperationalEvent("account.exported", { userId, documents: documents.length });
