@@ -238,6 +238,9 @@ test("@mobile la guida pubblica conserva le spunte e si può stampare", async ({
   const slug = await createPublishedFixture("pv_residenza_1", "cambio-residenza");
   await page.goto(`/guide/${slug}`);
 
+  const checks = page.getByRole("region", { name: "Prima di iniziare" });
+  await expect(checks.getByRole("link")).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const documents = page.getByRole("region", { name: "Documenti e dati da preparare" });
   await expect(documents.getByRole("checkbox")).toHaveCount(1);
   const rented = documents.getByRole("radio", { name: "Affitto o comodato registrato" });
@@ -264,6 +267,9 @@ test("@mobile la guida pubblica conserva le spunte e si può stampare", async ({
   await expect(page.getByRole("button", { name: "Stampa la guida" })).toBeVisible();
 
   await page.emulateMedia({ media: "print" });
+  await expect(checks).toBeVisible();
+  await expect(checks.getByRole("link", { name: /Comune di Milano/ }))
+    .toHaveAttribute("data-guide-print-url", "https://www.comune.milano.it/servizi/anagrafe/cambio-di-residenza");
   await expect(page.getByRole("button", { name: "Stampa la guida" })).toBeHidden();
   await expect(page.getByRole("link", { name: "Continua con la checklist" })).toBeHidden();
   await expect(documents.getByText("[✓]", { exact: true })).toBeVisible();
@@ -284,6 +290,9 @@ test("le nuove guide INPS sono pubbliche, collegate all’ISEE e incluse nella s
 
   await page.getByRole("region", { name: "Guide collegate" }).getByRole("link", { name: "Bonus asilo nido" }).click();
   await expect(page.getByRole("heading", { name: "Bonus asilo nido", level: 1 })).toBeVisible();
+  const deadlines = page.getByRole("region", { name: "Prima di iniziare" });
+  await expect(deadlines).toContainText("31 dicembre 2026");
+  await expect(deadlines).toContainText("30 aprile 2027");
   await expect(page.getByRole("checkbox", { name: "Prova del pagamento tracciabile" })).toBeVisible();
   const sitemap = await page.request.get("/sitemap.xml");
   await expect(sitemap).toBeOK();
@@ -318,7 +327,7 @@ test("le guide su bollette, casa e agevolazioni sono accessibili senza account",
     const guide = await page.request.get(path);
     await expect(guide).toBeOK();
     const entry = xml.match(new RegExp("<url>\\s*<loc>https://www\\.veredoc\\.it" + path + "</loc>\\s*<lastmod>([^<]+)</lastmod>"))?.[1];
-    expect(entry).toBe("2026-11-23");
+    expect(entry).toBe("2026-12-23");
   }
 
   await page.goto("/guide/come-leggere-bolletta-luce-gas");
@@ -326,13 +335,13 @@ test("le guide su bollette, casa e agevolazioni sono accessibili senza account",
   const description = /Trova consumi, quote fisse e prezzo/;
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", canonical);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", description);
-  await expect(page.getByText("Fonti verificate il", { exact: false })).toContainText("23 novembre 2026");
+  await expect(page.getByText("Guida aggiornata il", { exact: false })).toContainText("23 dicembre 2026");
   const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
   expect(JSON.parse(jsonLd ?? "")).toMatchObject({
     "@type": "Article",
     url: canonical,
     description: expect.stringMatching(description),
-    dateModified: "2026-11-23",
+    dateModified: "2026-12-23",
   });
   const example = page.getByRole("table", { name: "Esempio di lettura dello scontrino luce" });
   await expect(example.getByRole("row", { name: /Subtotale dell’esempio/ })).toContainText("39,40 €");
@@ -403,7 +412,7 @@ test("@mobile le guide immigrazione sono raggiungibili da tema, ricerca e sitema
   await expect(page.getByRole("link", { name: "Verifica lo stato sul sito ufficiale" }))
     .toHaveAttribute("href", "https://questure.poliziadistato.it/stranieri/");
   await expect(page.getByRole("checkbox", { name: "Ricevuta della domanda" })).toBeVisible();
-  await expect(page.locator("time")).toHaveAttribute("datetime", "2026-11-23");
+  await expect(page.locator("time")).toHaveAttribute("datetime", "2026-12-23");
 });
 
 test("gli eventi delle guide usano solo esito e identificativo pubblico", async ({ page }) => {
@@ -598,6 +607,13 @@ test("il percorso Famiglia riunisce cinque guide pubblicate, incluso il bonus so
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(5);
   const sitemap = await page.request.get("/sitemap.xml");
   expect(await sitemap.text()).toContain("/guide/temi/isee-e-famiglia");
+});
+
+test("@mobile ricerca e pulsante restano accessibili a 320 pixel", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/guide");
+  await expect(page.getByRole("button", { name: "Cerca", exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test("@mobile dalla ricerca al promemoria CAF senza account, con ripresa e stampa", async ({ page }) => {

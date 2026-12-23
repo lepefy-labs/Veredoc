@@ -458,6 +458,18 @@ Il seed `supabase/seeds/pratiche_pilots.sql` crea tre procedure in bozza: cambio
 
 I testi mostrati all'utente per le tre versioni pilota pubblicate sono semplificati in `lib/pratiche/plain-language.ts`, usando gli ID delle versioni come chiave. La stessa mappatura si applica al catalogo e ai casi già avviati; non modifica definizioni pubblicate, ID delle domande, risposte, condizioni, passaggi obbligatori o fonti. Il dettaglio delle tre guide pilota mostra prima della checklist il canale ufficiale, i documenti o dati da preparare e i passaggi sul portale dell'ente. Il riepilogo è legato agli ID delle versioni pubblicate in `lib/pratiche/guide-content.ts`. Il caso aperto conserva l'elenco richiudibile e collega al dettaglio della guida. Per altre versioni, l'elenco usa i passaggi di tipo `document` della definizione e segnala quelli condizionali.
 
+### Guide editoriali e fonti di approfondimento (23 dicembre 2026)
+
+Le 14 edizioni di `lib/pratiche/guide-content.ts` hanno due indicazioni in `lib/pratiche/guide-checks.ts`, mostrate in “Prima di iniziare” con collegamenti anche in stampa. I riferimenti sono associati all’ID della versione. Le guide pubblicate dal workflow seguono la propria procedura di revisione. La pubblicazione e il ritiro restano governati dal catalogo.
+
+La data di modifica editoriale alimenta pagina, sitemap e metadati. La verifica delle fonti usate dall’assistente (`reviewedOn`) ha una data propria. Per modifiche future a singole guide aggiornare la data di modifica solo delle edizioni coinvolte. Prima del passaggio al 2027 ricontrollare annualità DSU, soglie ARERA, scadenze e condizioni INPS. Per le istruzioni territoriali indicare l’ufficio di riferimento e distinguere gli esempi locali dai requisiti nazionali.
+
+Il test `tests/guide-checks.test.ts` verifica la presenza di due URL HTTPS distinti per edizione, almeno uno diverso dal servizio e dalla fonte principale. La verifica del contenuto e dell’accessibilità dei siti degli enti richiede un controllo editoriale separato.
+
+Nella revisione di dicembre il confronto ha incluso le istruzioni DSU del Ministero del Lavoro e la lista del CAAF Emilia-Romagna, ARERA e Italgas per le utenze, la circolare INPS 29/2026 e la comunicazione INPS sul nido. Alcune pagine di Comuni, Prefetture e Polizia erano leggibili solo negli estratti indicizzati. Ricontrollare l’apertura diretta di questi servizi alla prossima revisione. Per le istruzioni locali consultare sempre la sede competente.
+
+### Altre migrazioni
+
 La migrazione `supabase/migrations/002_analysis_profiles.sql` è stata applicata il 2026-08-30. Non sono richieste nuove migrazioni per payroll intelligence v2, PWA/mobile UX o lifecycle analisi (stato del job in `analysis._job`). Il trigger `Document_updatedAt_trigger` resta attivo: `updatedAt` non è affidabile per confronti di uguaglianza.
 
 Migrazioni applicate in produzione il 2026-10-11 (dichiarato dal proprietario del progetto):

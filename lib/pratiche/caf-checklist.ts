@@ -1,12 +1,12 @@
 // Companion to the published pv_isee_1 guide. No answers, amounts or files.
 export const cafItems = [
-  { id: "family", title: "Codici fiscali del nucleo", detail: "Controlla di averli per tutte le persone del nucleo.", question: "Chi devo includere nel mio nucleo?" },
+  { id: "family", title: "Codici fiscali del nucleo", detail: "Porta il tuo documento d’identità valido e il codice fiscale di ogni componente del nucleo alla data della DSU.", question: "Chi devo includere nel mio nucleo?" },
   { id: "income", title: "Documenti sui redditi", detail: "Ad esempio, Certificazione Unica o dichiarazione dei redditi.", question: "Quali documenti sui redditi devo portare?" },
   { id: "balance", title: "Saldo al 31 dicembre", detail: "Controlla di avere il saldo per ciascun conto.", question: "Per quali conti e per quale anno serve il saldo?" },
   { id: "average", title: "Giacenza media", detail: "Controlla che il documento di ogni conto riporti anche la media annua.", question: "Dove trovo la giacenza media e per quale anno?" },
   { id: "lease", title: "Contratto di affitto e canone", detail: "Se vivi in affitto, recupera il contratto registrato e il canone.", question: "Quali dati del contratto di affitto servono?" },
-  { id: "assets", title: "Immobili e altri beni", detail: "Verifica con la sede quali dati servono per i beni del nucleo.", question: "Quali dati devo portare per gli immobili e gli altri beni?" },
-  { id: "extra", title: "Altre richieste della sede", detail: "Rileggi le istruzioni ricevute alla prenotazione.", question: "Serve altro per la prestazione che voglio richiedere?" },
+  { id: "assets", title: "Immobili e altri beni", detail: "Verifica se servono i dati catastali, il capitale residuo del mutuo e le targhe dei veicoli del nucleo.", question: "Quali dati devo portare per gli immobili e gli altri beni?" },
+  { id: "extra", title: "Altre richieste della sede", detail: "Rileggi le istruzioni della sede. Se nel nucleo ci sono persone con disabilità, chiedi quali certificazioni portare.", question: "Serve altro per la prestazione che voglio richiedere?" },
 ] as const;
 
 export const cafChoices = {

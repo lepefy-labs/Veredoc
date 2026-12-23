@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { catalog, praticheEnabled, praticheSchemaReady } from "./service";
 import { practicalGuide } from "./guide-content";
+import { guideChecks, guideUpdate } from "./guide-checks";
 
 type EditorialMetadata = {
   description: string;
@@ -155,7 +156,7 @@ export const publicGuides = cache(async () => {
       slug, versionId, title: item.title,
       description: editorial?.description ?? item.description,
       reviewedOn: editorial?.reviewedOn,
-      lastModified: editorial?.lastModified,
+      lastModified: guideChecks(versionId) ? guideUpdate : editorial?.lastModified,
       guide,
     }];
   });

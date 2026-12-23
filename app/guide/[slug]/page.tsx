@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CafChecklist from "@/components/pratiche/CafChecklist";
+import GuideChecks from "@/components/pratiche/GuideChecks";
+import { guideChecks } from "@/lib/pratiche/guide-checks";
 import GuideAssistant from "@/components/pratiche/GuideAssistant";
 import PracticalGuide from "@/components/pratiche/PracticalGuide";
 import OfficialGuideLink from "@/components/pratiche/OfficialGuideLink";
@@ -68,11 +70,12 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         </nav>
         <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl print:text-2xl">Prepara l’appuntamento ISEE al CAF</h1>
         <p className="mt-3 leading-7 print:hidden">Segna cosa hai e cosa devi chiedere alla sede. Puoi stampare la lista senza registrarti o caricare file.</p>
+        <GuideChecks edition={item.versionId} />
         <CafChecklist />
         <section className="mt-6 border-t border-line pt-4 text-sm">
           <h2 className="font-semibold">Fonte e istruzioni</h2>
           <OfficialGuideLink href={item.guide.source.href} subject={slug} printable className="inline-flex min-h-11 items-center font-semibold text-brand underline">{item.guide.source.label}</OfficialGuideLink>
-          {item.reviewedOn && <p>Guida ISEE verificata il <time dateTime={item.reviewedOn}>{reviewDateFormat.format(new Date(item.reviewedOn))}</time></p>}
+          {item.lastModified && <p>Guida ISEE aggiornata il <time dateTime={item.lastModified}>{reviewDateFormat.format(new Date(item.lastModified))}</time></p>}
         </section>
         <section className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
           <h2 className="text-lg font-semibold">Vuoi anche una pratica nel tuo account?</h2>
@@ -103,82 +106,92 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
   const entryPoint = slug === "preparazione-dsu-isee" && da === "caf" ? "caf_pilot" : "public_guide";
 
   return (
-    <main className="public-guide-print mx-auto w-full max-w-3xl flex-1 px-4 pb-24 pt-8 sm:px-6 sm:pb-12 print:max-w-none print:p-0">
-      <nav aria-label="Percorso" className="print:hidden">
-        <ol className="flex flex-wrap items-center gap-x-2 text-sm">
-          <li><Link href="/guide" className="inline-flex min-h-11 items-center font-semibold text-brand underline">Tutte le guide</Link></li>
-          {topic && (
-            <li>
-              <span aria-hidden="true" className="mr-2 text-muted">/</span>
-              <Link href={topic.href} className="inline-flex min-h-11 items-center font-semibold text-brand underline">{topic.title}</Link>
-            </li>
-          )}
-        </ol>
-      </nav>
-      <h1 className="mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl">{item.title}</h1>
-      <p className="mt-3 leading-7 text-ink">{item.description}</p>
-      {supportsCaf(item) && (
-        <Link href={cafPath} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-brand-dark hover:underline print:hidden">
-          <strong>Hai un appuntamento al CAF?</strong>
-          <span className="font-semibold">Prepara il promemoria →</span>
-        </Link>
-      )}
-      {navigation && <p className="mt-2 leading-7 text-muted"><strong className="font-semibold text-ink">A chi serve.</strong> {navigation.audience}</p>}
-      {slug === "controllare-permesso-di-soggiorno" ? (
-        <OfficialGuideLink href={item.guide.link.href} subject={slug}
-          className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark print:hidden">
-          Verifica lo stato sul sito ufficiale
-        </OfficialGuideLink>
-      ) : (
-        <a href="#documenti" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark print:hidden">
-          Vai ai documenti e alla checklist
-        </a>
-      )}
-      {item.reviewedOn && (
-        <p className="mt-2 text-sm text-muted">
-          Fonti verificate il <time dateTime={item.reviewedOn}>{reviewDateFormat.format(new Date(item.reviewedOn))}</time>
-        </p>
-      )}
-      {article && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, "\\u003c") }}
-        />
-      )}
-      <nav aria-label="In questa guida" className="mt-6 border-y border-line py-2 print:hidden">
-        <ul className="flex flex-wrap gap-x-5">
-          {slug === "controllare-permesso-di-soggiorno" && <li><a href="#documenti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Dove trovare il numero</a></li>}
-          <li><a href="#dove" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">{item.guide.destinationHeading ?? "Dove fare domanda"}</a></li>
-          <li><a href="#passaggi" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Passaggi da seguire</a></li>
-          {item.guide.example && <li><a href="#esempio" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Esempio</a></li>}
-          <li><a href="#fonti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Fonti ufficiali</a></li>
-        </ul>
-      </nav>
-      <PracticalGuide guide={item.guide} checklistEdition={item.versionId} guideSlug={slug} />
-      <section aria-labelledby="save-checklist" className="mt-6 rounded-xl border border-line bg-white p-5 sm:p-6 print:hidden">
-        <h2 id="save-checklist" className="text-lg font-semibold text-ink">
-          {isBillGuide ? "Analizza la tua bolletta" : "Apri la pratica guidata"}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          {isBillGuide
-            ? "Guarda un esempio gratuito di costi e consumi. Per usare la tua bolletta potrai accedere dopo."
-            : "Accedi per salvare i passaggi della pratica nel tuo account. La pratica è separata. Le scelte e le spunte di questa pagina restano nel browser."}
-        </p>
-        <Link href={isBillGuide ? "/analisi?tipo=bolletta" : `/pratiche/${item.slug}?da=${entryPoint}`} prefetch={false} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
-          {isBillGuide ? "Vai all’analisi della bolletta" : "Continua con la checklist"}
-        </Link>
-      </section>
-      {!isBillGuide && <GuideAssistant slug={item.slug} />}
-      {related.length > 0 && <section aria-labelledby="related-guides" className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
-        <h2 id="related-guides" className="text-lg font-semibold text-ink">Guide collegate</h2>
-        <ul className="mt-2">
-          {related.map((candidate) => <li key={candidate.slug}>
-            <Link href={`/guide/${candidate.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">
-              {candidate.title}
+    <main className="public-guide-print mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-4 sm:px-6 sm:pb-12 print:max-w-none print:p-0">
+      <div className="mx-auto max-w-3xl lg:mx-0">
+        <nav aria-label="Percorso" className="print:hidden">
+          <ol className="flex flex-wrap items-center gap-x-2 text-sm">
+            <li><Link href="/guide" className="inline-flex min-h-11 items-center font-semibold text-brand underline">Tutte le guide</Link></li>
+            {topic && (
+              <li>
+                <span aria-hidden="true" className="mr-2 text-muted">/</span>
+                <Link href={topic.href} className="inline-flex min-h-11 items-center font-semibold text-brand underline">{topic.title}</Link>
+              </li>
+            )}
+          </ol>
+        </nav>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight text-balance text-ink sm:text-4xl">{item.title}</h1>
+        <p className="mt-3 leading-7 text-ink">{item.description}</p>
+        {supportsCaf(item) && (
+          <Link href={cafPath} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-brand-dark hover:underline print:hidden">
+            <strong>Hai un appuntamento al CAF?</strong>
+            <span className="font-semibold">Prepara il promemoria →</span>
+          </Link>
+        )}
+        {navigation && <p className="mt-2 leading-7 text-muted"><strong className="font-semibold text-ink">A chi serve.</strong> {navigation.audience}</p>}
+        {slug === "controllare-permesso-di-soggiorno" ? (
+          <OfficialGuideLink href={item.guide.link.href} subject={slug}
+            className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark print:hidden">
+            Verifica lo stato sul sito ufficiale
+          </OfficialGuideLink>
+        ) : (
+          <a href="#documenti" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark print:hidden">
+            Vai ai documenti e alla checklist
+          </a>
+        )}
+        {item.lastModified && (
+          <p className="mt-3 text-sm text-muted">
+            Guida aggiornata il <time dateTime={item.lastModified}>{reviewDateFormat.format(new Date(item.lastModified))}</time>
+          </p>
+        )}
+        {article && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(article).replace(/</g, "\\u003c") }}
+          />
+        )}
+      </div>
+      <div className="mx-auto max-w-3xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start lg:gap-8 print:block">
+        <nav aria-label="In questa guida" className="mt-6 border-y border-line py-2 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:rounded-2xl lg:border lg:bg-white lg:p-5 print:hidden">
+          <p className="hidden text-lg font-bold text-ink lg:block">In questa guida</p>
+          <ul className="flex flex-wrap gap-x-5 lg:mt-2 lg:flex-col lg:divide-y lg:divide-line">
+            {guideChecks(item.versionId) && <li><a href="#prima" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Prima di iniziare</a></li>}
+            {slug !== "controllare-permesso-di-soggiorno" && <li><a href="#documenti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Lista dei documenti</a></li>}
+            {slug === "controllare-permesso-di-soggiorno" && <li><a href="#documenti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Dove trovare il numero</a></li>}
+            <li><a href="#dove" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">{item.guide.destinationHeading ?? "Dove fare domanda"}</a></li>
+            <li><a href="#passaggi" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Passaggi da seguire</a></li>
+            {item.guide.example && <li><a href="#esempio" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Esempio</a></li>}
+            <li><a href="#fonti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Fonti ufficiali</a></li>
+          </ul>
+        </nav>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <GuideChecks edition={item.versionId} />
+          <PracticalGuide guide={item.guide} checklistEdition={item.versionId} guideSlug={slug} />
+          <section aria-labelledby="save-checklist" className="mt-6 rounded-xl border border-line bg-white p-5 sm:p-6 print:hidden">
+            <h2 id="save-checklist" className="text-lg font-semibold text-ink">
+              {isBillGuide ? "Analizza la tua bolletta" : "Apri la pratica guidata"}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              {isBillGuide
+                ? "Guarda un esempio gratuito di costi e consumi. Per usare la tua bolletta potrai accedere dopo."
+                : "Accedi per salvare i passaggi della pratica nel tuo account. La pratica è separata. Le scelte e le spunte di questa pagina restano nel browser."}
+            </p>
+            <Link href={isBillGuide ? "/analisi?tipo=bolletta" : `/pratiche/${item.slug}?da=${entryPoint}`} prefetch={false} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+              {isBillGuide ? "Vai all’analisi della bolletta" : "Continua con la checklist"}
             </Link>
-          </li>)}
-        </ul>
-      </section>}
+          </section>
+          {!isBillGuide && <GuideAssistant slug={item.slug} />}
+          {related.length > 0 && <section aria-labelledby="related-guides" className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
+            <h2 id="related-guides" className="text-lg font-semibold text-ink">Guide collegate</h2>
+            <ul className="mt-2">
+              {related.map((candidate) => <li key={candidate.slug}>
+                <Link href={`/guide/${candidate.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">
+                  {candidate.title}
+                </Link>
+              </li>)}
+            </ul>
+          </section>}
+        </div>
+      </div>
     </main>
   );
 }

@@ -614,6 +614,8 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
   },
 };
 
+export const editorialGuideIds = Object.keys(guides);
+
 export function practicalGuide(versionId: string | null): PracticalGuide | undefined {
   if (!versionId || !Object.hasOwn(guides, versionId)) return undefined;
   return guides[versionId];

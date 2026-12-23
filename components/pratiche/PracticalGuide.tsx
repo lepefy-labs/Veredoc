@@ -1,4 +1,5 @@
 import type { PracticalGuide as Guide } from "@/lib/pratiche/guide-content";
+import { guideChecks } from "@/lib/pratiche/guide-checks";
 import PublicPreparationChecklist from "./PublicPreparationChecklist";
 import OfficialGuideLink from "./OfficialGuideLink";
 
@@ -44,11 +45,14 @@ export default function PracticalGuide({ guide, checklistEdition, guideSlug }: {
       {checklistEdition && destination}
       <section id="passaggi" aria-labelledby="guide-steps" className="scroll-mt-24 rounded-xl border border-line bg-white p-5 sm:p-6">
         <h2 id="guide-steps" className="text-lg font-semibold text-ink">{guide.stepsHeading ?? "Passaggi sul portale ufficiale"}</h2>
-        <ol className="mt-4 list-decimal space-y-4 pl-5 marker:font-semibold marker:text-brand">
-          {guide.steps.map(({ title, detail }) => (
-            <li key={title} className="pl-1 print:break-inside-avoid">
-              <p className="text-sm font-semibold text-ink">{title}</p>
-              <p className="mt-1 text-sm leading-6 text-muted">{detail}</p>
+        <ol className="mt-4 space-y-5">
+          {guide.steps.map(({ title, detail }, index) => (
+            <li key={title} className="flex items-start gap-3 print:break-inside-avoid">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark">{index + 1}</span>
+              <div>
+                <p className="pt-1 font-semibold text-ink">{title}</p>
+                <p className="mt-1 text-sm leading-6 text-ink">{detail}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -81,6 +85,11 @@ export default function PracticalGuide({ guide, checklistEdition, guideSlug }: {
       {checklistEdition && (
         <section id="fonti" aria-labelledby="guide-sources" className="scroll-mt-24 border-t border-line pt-4">
           <h2 id="guide-sources" className="text-lg font-semibold text-ink">Fonti ufficiali</h2>
+          {guideChecks(checklistEdition) && (
+            <p className="text-sm text-muted print:hidden">
+              Trovi altri riferimenti accanto ai consigli in <a className="inline-flex min-h-11 items-center font-semibold text-brand underline" href="#prima">Prima di iniziare</a>.
+            </p>
+          )}
           {officialSource}
           {guide.references && (
             <ul>
