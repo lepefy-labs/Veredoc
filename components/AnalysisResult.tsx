@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import ReviewExtraction from "@/components/ReviewExtraction";
 import ResultHeadline from "@/components/ResultHeadline";
 import { reportReview } from "@/lib/ai/report-review";
@@ -104,6 +105,7 @@ function resolveDocMeta(doc: DocumentData): DocMeta {
 }
 
 export default function AnalysisResult({ documentId, onReset, onDocLoaded }: AnalysisResultProps) {
+  const router = useRouter();
   const [doc, setDoc] = useState<DocumentData | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [polls, setPolls] = useState(0);
@@ -315,6 +317,8 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
       <ReviewExtraction key={doc.id + doc.updatedAt} review={review}
         id={doc.id} updatedAt={doc.updatedAt} type={doc.type} data={data}
         original={doc.rawExtracted} onSaved={async () => {
+          // Invalidate the previous dashboard and archive when navigating back.
+          router.refresh();
           await fetchDoc();
           requestAnimationFrame(() => document.getElementById("controllo-dati")?.focus());
         }} />

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
+import { prisma } from "../lib/prisma";
 import { login, register, uniqueEmail } from "./helpers";
 
 // Documenti inseriti direttamente nel DB di test: niente Storage né AI.
@@ -80,7 +81,69 @@ test("archivio: riepiloghi paginati, nessun dato completo dell'analisi nella pag
     const foreign = await other.request.get(url);
     await expect(foreign).toBeOK();
     expect(await foreign.json()).toEqual({ documents: [], nextCursor: null });
+    expect(await (await other.request.get(url + "&filtro=incompleti")).json()).toEqual({ documents: [], nextCursor: null });
+    await expect(other.getByRole("region", { name: "Analisi da controllare" })).toHaveCount(0);
   } finally {
     await stranger.close();
   }
+});
+
+test("@mobile dashboard e archivio trovano un netto discordante oltre la prima pagina e si aggiornano dopo la correzione", async ({ page }) => {
+  const email = uniqueEmail("review-archive");
+  await register(page, email);
+  const { userId, profileId } = await seedBills(email, 12);
+  const second = await prisma.analysisProfile.create({ data: { userId, label: "Casa" } });
+  const pay = { competenza: "03/2026", datore_lavoro: "Ditta", stipendio_netto: 1730, stipendio_lordo: 2000,
+    competenze_totali: 2000, trattenute_totali: 500, contributi_inps: 180, irpef: 320, voci: [], internal: SENSITIVE_MARKER };
+  const payroll = await prisma.document.create({ data: {
+    userId, profileId, fileName: "cedolino.pdf", type: "BUSTA_PAGA", status: "DONE",
+    analysis: pay, rawExtracted: pay, createdAt: new Date("2020-01-03T00:00:00Z"),
+  } });
+  const gas = { tipo: "gas", periodo: "03/2026", fornitore: "Gas", importo_totale: 0,
+    scadenza: "2026-04-04", campi_ambigui: ["scadenza"], voci_dettaglio: [] };
+  await prisma.document.createMany({ data: [
+    { userId, profileId: second.id, fileName: "gas.pdf", type: "BOLLETTA_GAS", status: "DONE", analysis: gas },
+    { userId, profileId, fileName: "errore.pdf", type: "BOLLETTA_GAS", status: "ERROR", analysis: gas },
+    { userId, profileId, fileName: "eliminato.pdf", type: "BOLLETTA_GAS", status: "DELETED", deletedAt: new Date(), analysis: gas },
+  ] });
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const queue = page.getByRole("region", { name: "Analisi da controllare" });
+  await expect(queue.getByRole("listitem").first()).toContainText("Il netto non coincide");
+  await expect(queue).toContainText("Da verificare (2)");
+  await expect(queue).toContainText("Dati incompleti (12)");
+  await expect(queue).toContainText("Casa");
+  expect(await page.content()).not.toContain(SENSITIVE_MARKER);
+  await queue.getByRole("link", { name: /Dati incompleti/ }).click();
+  const filters = page.getByRole("navigation", { name: "Filtra documenti" });
+  const profiles = page.getByRole("navigation", { name: "Filtra per profilo" });
+  await page.getByRole("button", { name: "Mostra altri 2 di 2" }).click();
+  await expect(page.getByText("bolletta-12.pdf")).toBeVisible();
+  await expect(page.getByText("cedolino.pdf")).toHaveCount(0);
+  await profiles.getByRole("link", { name: "Casa" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Nessuna analisi con dati incompleti" })).toBeVisible();
+  await filters.getByRole("link", { name: /Da verificare/ }).click();
+  await expect(page.getByText("gas.pdf")).toBeVisible();
+  await expect(page.getByText("0,00 €", { exact: true })).toBeVisible();
+  await expect(page.getByText("cedolino.pdf")).toHaveCount(0);
+  await profiles.getByRole("link", { name: "Tutti i profili" }).click();
+  const link = page.getByRole("link", { name: /cedolino.pdf/ });
+  await expect(link).toContainText("Il netto non coincide");
+  await expect(link).not.toContainText("1.730,00");
+  await expect(page.getByText("errore.pdf")).toHaveCount(0);
+  await expect(page.getByText("eliminato.pdf")).toHaveCount(0);
+  expect(await page.content()).not.toContain(SENSITIVE_MARKER);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await link.click();
+  await expect(page).toHaveURL("/analyze?id=" + payroll.id);
+  await page.getByRole("button", { name: "Controlla Netto in busta (€)" }).click();
+  await page.getByRole("textbox", { name: "Netto in busta (€)" }).fill("1500");
+  await page.getByRole("button", { name: "Salva e aggiorna il report" }).click();
+  await expect(page.getByText("Modificato da te", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(filters.getByRole("link", { name: /1 Da verificare/ })).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await page.goto("/dashboard");
+  await expect(queue).toContainText("Da verificare (1)");
+  await expect(queue).not.toContainText("Il netto non coincide");
 });

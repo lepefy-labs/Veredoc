@@ -8,14 +8,20 @@ import { TEXTS } from "@/lib/config/texts";
 import { AnalysisStatus } from "@prisma/client";
 import { buildLongitudinalInsights } from "@/lib/insights/history";
 import { buildMultiPeriodTrends } from "@/lib/insights/trends";
-import { documentPage, readFirstDocumentPages, readInsightDocuments } from "@/lib/dashboard/documents";
+import { documentPage, matchingPages, readFirstDocumentPages, readInsightDocuments, readReviewIndex } from "@/lib/dashboard/documents";
+import { reviewFilter, type ReviewCounts } from "@/lib/dashboard/summary";
 
-export default async function DocumentsPage() {
+export default async function DocumentsPage({ searchParams }: {
+  searchParams: Promise<{ filtro?: string | string[]; profilo?: string | string[] }>;
+}) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=%2Fdashboard%2Fdocumenti");
 
   const userId = session.user.id;
-  const [profiles, pages, insightDocuments] = await Promise.all([
+  const query = await searchParams;
+  const filter = reviewFilter(query.filtro);
+  const index = readReviewIndex(userId);
+  const [profiles, pages, insightDocuments, rows] = await Promise.all([
     prisma.analysisProfile.findMany({
       where: { userId },
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
@@ -24,26 +30,36 @@ export default async function DocumentsPage() {
         label: true,
         kind: true,
         isDefault: true,
-        _count: { select: { documents: { where: { userId, status: { not: AnalysisStatus.DELETED } } } } },
+        _count: { select: { documents: { where: { userId, deletedAt: null, status: { not: AnalysisStatus.DELETED } } } } },
       },
     }),
-    readFirstDocumentPages(userId),
-    readInsightDocuments(userId),
+    filter ? index.then((rows) => matchingPages(userId, rows, filter)) : readFirstDocumentPages(userId),
+    filter ? null : index.then((rows) => readInsightDocuments(userId, rows)),
+    index,
   ]);
 
+  const counts = new Map<string, ReviewCounts>();
+  for (const row of rows) {
+    if (!row.review) continue;
+    const count = counts.get(row.profileId) ?? { verifica: 0, incompleti: 0 };
+    count[row.review.kind]++;
+    counts.set(row.profileId, count);
+  }
   const documentsCount = profiles.reduce((total, profile) => total + profile._count.documents, 0);
   const profileOptions = profiles.map(({ id, label, kind, isDefault }) => ({ id, label, kind, isDefault }));
   const dashboardProfiles = profiles.map(({ id, label, kind, isDefault, _count }) => {
-    const sample = insightDocuments.get(id) ?? [];
+    const sample = insightDocuments?.get(id) ?? [];
     return {
       id, label, kind, isDefault,
+      counts: counts.get(id) ?? { verifica: 0, incompleti: 0 },
       insights: buildLongitudinalInsights(sample),
       trends: buildMultiPeriodTrends(sample, id),
       documentPage: documentPage(pages.get(id) ?? []),
       documentCount: _count.documents,
     };
   });
-  const defaultProfile = profiles.find((profile) => profile.isDefault) ?? profiles[0];
+  const selected = profiles.find((profile) => profile.id === query.profilo);
+  const defaultProfile = selected ?? profiles.find((profile) => profile.isDefault) ?? profiles[0];
   const analyzeHref = defaultProfile ? `/analyze?profile=${encodeURIComponent(defaultProfile.id)}` : "/analyze";
 
   return (
@@ -60,15 +76,14 @@ export default async function DocumentsPage() {
             {TEXTS.dashboard.newAnalysis}
           </Link>
         </div>
-        <ProfileManager profiles={profileOptions} />
-
         {profiles.length === 0 ? (
           <div className="rounded-xl border border-line bg-white p-8 text-center">
             <p className="text-sm text-muted">Nessun profilo disponibile.</p>
           </div>
         ) : (
-          <ProfileDashboard profiles={dashboardProfiles} profileOptions={profileOptions} />
+          <ProfileDashboard profiles={dashboardProfiles} profileOptions={profileOptions} filter={filter} selectedProfileId={selected?.id} />
         )}
+        <ProfileManager profiles={profileOptions} />
       </div>
     </main>
   );

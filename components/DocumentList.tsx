@@ -7,7 +7,7 @@ import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import { DOCUMENTO_LABEL } from "@/lib/config/constants";
 import { AnalysisStatus, ProfileKind } from "@prisma/client";
-import { DASHBOARD_DOCUMENT_PAGE_SIZE, type DashboardDocumentPage } from "@/lib/dashboard/summary";
+import { DASHBOARD_DOCUMENT_PAGE_SIZE, type DashboardDocumentPage, type ReviewFilter } from "@/lib/dashboard/summary";
 
 interface ProfileOption {
   id: string;
@@ -21,6 +21,7 @@ interface DocumentListProps {
   documentCount: number;
   profiles: ProfileOption[];
   currentProfileId: string;
+  filter: ReviewFilter | null;
 }
 
 function ConfirmDialog({ onConfirm, onCancel, loading }: { onConfirm: () => void; onCancel: () => void; loading: boolean }) {
@@ -37,7 +38,7 @@ function ConfirmDialog({ onConfirm, onCancel, loading }: { onConfirm: () => void
   );
 }
 
-export default function DocumentList({ initialPage, documentCount, profiles, currentProfileId }: DocumentListProps) {
+export default function DocumentList({ initialPage, documentCount, profiles, currentProfileId, filter }: DocumentListProps) {
   const router = useRouter();
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -57,6 +58,7 @@ export default function DocumentList({ initialPage, documentCount, profiles, cur
     setPageError("");
     try {
       const query = new URLSearchParams({ cursor: extra.nextCursor });
+      if (filter) query.set("filtro", filter);
       const response = await fetch(`/api/profiles/${encodeURIComponent(currentProfileId)}/documents?${query}`);
       if (!response.ok) throw new Error("Pagina non disponibile");
       const page: DashboardDocumentPage = await response.json();
@@ -129,22 +131,29 @@ export default function DocumentList({ initialPage, documentCount, profiles, cur
 
           return (
             <Card key={doc.id} padding="sm" className="space-y-3">
-              <Link href={`/analyze?id=${doc.id}`} className="block rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              <Link href={`/analyze?id=${encodeURIComponent(doc.id)}`} prefetch={false} className="block rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-ink">{DOCUMENTO_LABEL[doc.type] ?? doc.type}</p>
+                  {doc.review ? <span className={"rounded-full px-2.5 py-1 text-xs font-semibold " +
+                    (doc.review.kind === "verifica" ? "bg-amber-100 text-amber-950" : "bg-brand-soft text-brand")}>
+                    {doc.review.kind === "verifica" ? "Da verificare" : "Dati incompleti"}
+                  </span> : <Badge status={doc.status as AnalysisStatus} />}
+                </div>
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                   <div className="min-w-0">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-ink">{DOCUMENTO_LABEL[doc.type] ?? doc.type}</p>
-                      <Badge status={doc.status as AnalysisStatus} />
-                    </div>
                     {doc.period && <p className="mt-1 text-sm font-medium wrap-anywhere text-ink">{doc.period}</p>}
                     <p className="mt-0.5 truncate text-xs text-muted">{doc.fileName}</p>
                     {fornitore && <p className="mt-0.5 truncate text-xs text-muted">{fornitore}</p>}
                   </div>
-                  <div className="shrink-0 text-right">
+                  <div className="max-w-32 text-right wrap-anywhere">
                     {importo !== null && <p className="font-mono text-sm font-bold text-ink">{importo.toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" })}</p>}
                     <p className="mt-0.5 text-xs text-muted">Caricato il<br />{new Date(doc.createdAt).toLocaleDateString("it-IT")}</p>
                   </div>
                 </div>
+                {doc.review && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 rounded-lg bg-page px-3 py-2 text-sm leading-5 text-ink">
+                  <span className="min-w-0 flex-1 basis-44 wrap-anywhere">{doc.review.reason}</span>
+                  <span className="py-1 font-semibold text-brand">Apri analisi →</span>
+                </div>}
               </Link>
 
               <div className="border-t border-line pt-3">

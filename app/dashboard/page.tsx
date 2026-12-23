@@ -4,6 +4,8 @@ import GuideSearchForm from "@/components/pratiche/GuideSearchForm";
 import PwaInstallCard from "@/components/pwa/PwaInstallCard";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readReviewIndex } from "@/lib/dashboard/documents";
+import { DOCUMENTO_LABEL } from "@/lib/config/constants";
 import { parseWorkflow, progress, type Answer } from "@/lib/pratiche/engine";
 import { plainTitle } from "@/lib/pratiche/plain-language";
 import { praticheEnabled, praticheSchemaReady } from "@/lib/pratiche/service";
@@ -53,16 +55,63 @@ function nextAction(item: Awaited<ReturnType<typeof recentCases>>[number]) {
   }
 }
 
+function ReviewQueue({ index }: { index: Awaited<ReturnType<typeof readReviewIndex>> }) {
+  const checks = index.filter((item) => item.review?.kind === "verifica");
+  const missing = index.filter((item) => item.review?.kind === "incompleti");
+  if (!checks.length && !missing.length) return null;
+  const priority = checks.length ? checks : missing;
+  const rows = [...priority.filter((item) => item.review?.uncertainAmount),
+    ...priority.filter((item) => !item.review?.uncertainAmount)].slice(0, 3);
+  return (
+    <section aria-label="Analisi da controllare" className="rounded-2xl border border-line bg-white text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 px-4 pt-4 sm:px-5">
+        <h2 className="text-xl font-bold">{checks.length ? "Analisi da verificare" : "Analisi con dati incompleti"}</h2>
+        <Link prefetch={false} href={"/dashboard/documenti?filtro=" + (checks.length ? "verifica" : "incompleti")} className={textLink}>
+          {checks.length ? "Da verificare" : "Dati incompleti"} ({priority.length}) →
+        </Link>
+      </div>
+      <ul className="divide-y divide-line px-4 sm:px-5">
+        {rows.map((item) => {
+          const data = item.analysis as Record<string, unknown>;
+          const period = item.type === "BUSTA_PAGA" ? data.competenza : data.periodo;
+          return <li key={item.id}>
+            <Link prefetch={false} href={"/analyze?id=" + encodeURIComponent(item.id)}
+              className="flex items-center gap-3 rounded-lg py-3 text-sm wrap-anywhere hover:bg-page focus-visible:outline-2 focus-visible:outline-brand">
+              <span aria-hidden="true" className={"grid size-7 shrink-0 place-items-center rounded-full font-bold " +
+                (checks.length ? "bg-amber-100 text-amber-950" : "bg-brand-soft text-brand")}>{checks.length ? "!" : "i"}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{DOCUMENTO_LABEL[item.type]} · {typeof period === "string" && period.trim()
+                  ? period.slice(0, 120) : "Caricato il " + item.createdAt.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}</span>
+                <span className="block text-muted">{item.profileLabel}</span>
+                <span className="mt-1 block">{item.review?.reason}</span>
+              </span>
+              <span className="font-semibold text-brand">Apri →</span>
+            </Link>
+          </li>;
+        })}
+      </ul>
+      {!!checks.length && !!missing.length && <div className="border-t border-line px-4 py-1 text-sm sm:px-5">
+        <Link prefetch={false} href="/dashboard/documenti?filtro=incompleti" className={textLink}>Dati incompleti ({missing.length}) →</Link>
+      </div>}
+    </section>
+  );
+}
+
 export default async function DashboardPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
   const hasGuides = praticheEnabled();
-  const cases = hasGuides && await praticheSchemaReady() ? await recentCases(session.user.id) : [];
+  const userId = session.user.id;
+  const [index, cases] = await Promise.all([
+    readReviewIndex(userId),
+    hasGuides ? praticheSchemaReady().then((ready) => ready ? recentCases(userId) : []) : [],
+  ]);
   const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "Europe/Rome" });
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 space-y-8 px-4 py-7 sm:px-6 sm:py-10">
       <h1 className="text-3xl font-bold tracking-tight text-ink">Cosa devi risolvere?</h1>
+      <ReviewQueue index={index} />
       {hasGuides && <section aria-label="Attività in corso">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <h2 className="text-xl font-bold text-ink">Attività in corso</h2>
