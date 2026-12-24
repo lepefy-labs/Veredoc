@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { buildLoginRedirectPath } from "@/lib/security/redirect";
 import type { GuidePath } from "@/lib/pratiche/guide-paths";
+import type { ChecklistSchedule } from "@/lib/pratiche/checklist-schedule";
+import { ChecklistAgenda, ChecklistDates, listAnchor, useRomeDay } from "./ChecklistDates";
 import { checklistUrl, emptyChecklist, parseChecklist, type ChecklistAccount, type ChecklistKey, type ChecklistProgress, type ChecklistState } from "@/lib/pratiche/checklist-state";
 
 type Options = {
@@ -139,6 +141,7 @@ export function SaveChecklist({ items }: { items: ChecklistState["items"] }) {
 type DashboardItem = {
   key: ChecklistKey; revision: string; updatedAt: string; title: string | null;
   progress: ChecklistProgress | null;
+  schedule: ChecklistSchedule | null;
 };
 
 const resumeLabels = {
@@ -190,8 +193,9 @@ function ChecklistSummary({ progress, caf }: { progress: ChecklistProgress; caf:
   </>;
 }
 
-export function DashboardChecklists({ userId, lists }: { userId: string; lists: DashboardItem[] }) {
+export function DashboardChecklists({ userId, lists, initialDay }: { userId: string; lists: DashboardItem[]; initialDay: string }) {
   const router = useRouter();
+  const today = useRomeDay(initialDay);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function remove(item: DashboardItem) {
@@ -207,16 +211,18 @@ export function DashboardChecklists({ userId, lists }: { userId: string; lists: 
   }
   if (!lists.length) return null;
   return <section id="checklist" aria-labelledby="checklist-title" className="scroll-mt-24">
+    <ChecklistAgenda lists={lists} today={today} />
     <h2 id="checklist-title" className="text-xl font-bold text-ink">Le mie checklist</h2>
     {error && <p role="alert" className="mt-2 text-danger-dark">{error}</p>}
     <ul className="mt-3 space-y-4">
-      {lists.map((item) => <li key={item.revision} className="rounded-2xl border border-line bg-white p-4 wrap-anywhere text-ink sm:p-5">
+      {lists.map((item) => <li key={item.revision} id={listAnchor(item.key)} tabIndex={-1} className="scroll-mt-24 rounded-2xl border border-line bg-white p-4 wrap-anywhere text-ink target:border-brand sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 className="text-lg font-bold">{item.title ?? "Guida non più disponibile"}</h3>
           <p className="text-sm text-muted">Salvata il <time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleString("it-IT", {
             dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Rome",
           })}</time></p>
         </div>
+        <ChecklistDates item={item} userId={userId} today={today} editable={!!item.progress} />
         {item.progress ? <ChecklistSummary progress={item.progress} caf={item.key.mode === "caf"} />
           : <p className="mt-2 text-sm text-muted">{item.title ? "Versione non più compatibile. " : ""}Cerca una guida aggiornata per preparare una nuova lista.</p>}
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">

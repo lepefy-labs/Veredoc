@@ -7,6 +7,7 @@ import { publicGuide } from "@/lib/pratiche/public-guides";
 import { guidePath } from "@/lib/pratiche/guide-paths";
 import { parseChecklist, type ChecklistKey } from "@/lib/pratiche/checklist-state";
 import { missingChecklistTable } from "@/lib/pratiche/saved-checklists";
+import { parseSchedule, splitSavedChecklist } from "@/lib/pratiche/checklist-schedule";
 
 function failure(error: string, status: number) {
   return NextResponse.json({ error }, { status });
@@ -22,7 +23,8 @@ async function change(request: Request) {
     return failure("Controlla l’account e ricarica la pagina.", 403);
   }
   try {
-    const { slug, edition, mode, state, revision } = await smallJson(request);
+    const body = await smallJson(request);
+    const { slug, edition, mode, state, revision } = body;
     if (typeof slug !== "string" || !/^[a-z0-9-]{2,100}$/.test(slug) ||
         typeof edition !== "string" || edition.length > 100 || (mode !== "guide" && mode !== "caf") ||
         (revision !== null && (typeof revision !== "string" || !revision || revision.length > 64))) {
@@ -39,10 +41,21 @@ async function change(request: Request) {
     const guide = await publicGuide(slug);
     const path = guidePath(edition);
     if (!guide || guide.versionId !== edition || !path) return failure("Guida non disponibile.", 404);
-    const clean = parseChecklist(state, key, path, guide.guide.documents.map(({ title }) => title));
+    const datesOnly = request.method === "PATCH";
+    if (datesOnly && (!revision || state !== undefined)) return failure("Seleziona una lista salvata.", 400);
+    // Both writers guard the final update with the same revision. Neither can
+    // replace the other part of the list using a stale browser copy.
+    const existing = revision === null ? null : await prisma.savedChecklist.findFirst({
+      where: { ...owner, revision }, select: { state: true },
+    });
+    if (datesOnly && !existing) return conflict();
+    const previous = splitSavedChecklist(existing?.state);
+    const schedule = datesOnly ? parseSchedule(body.schedule) : previous.schedule;
+    if (schedule === undefined) return failure("Controlla le date e il tipo di promemoria.", 400);
+    const clean = parseChecklist(datesOnly ? previous.state : state, key, path, guide.guide.documents.map(({ title }) => title));
     if (!clean) return failure("Controlla le scelte della lista e riprova.", 400);
     const saved = { revision: randomUUID(), updatedAt: new Date() };
-    const data = { state: clean, ...saved };
+    const data = { state: schedule ? { ...clean, schedule } : clean, ...saved };
     if (revision === null) {
       await prisma.savedChecklist.create({ data: { ...owner, ...data } });
     } else {
@@ -57,4 +70,4 @@ async function change(request: Request) {
   }
 }
 
-export { change as PUT, change as DELETE };
+export { change as PUT, change as PATCH, change as DELETE };

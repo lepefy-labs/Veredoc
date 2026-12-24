@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { expect, test } from "@playwright/test";
 import { prisma } from "../lib/prisma";
+import { beforeDeadline, todayInRome } from "../lib/pratiche/checklist-schedule";
 import { login, PASSWORD, register, testIp, uniqueEmail } from "./helpers";
 
 async function createPublishedFixture(versionId?: string, publicSlug?: string, publicTitle?: string, publicGuide = false) {
@@ -781,7 +782,7 @@ test("@mobile checklist salvata dopo il login e ripresa su un altro dispositivo"
     await expect(dashboard).toContainText("Controlla che il documento di ogni conto");
     expect(await other.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(other.viewportSize()!.width);
     other.once("dialog", dialog => dialog.accept());
-    await other.locator("#checklist li").filter({ hasText: "Appuntamento ISEE al CAF" }).getByRole("button").click();
+    await other.getByRole("button", { name: "Elimina Appuntamento ISEE al CAF" }).click();
     await expect(other.getByRole("link", { name: "Riprendi checklist" })).toHaveCount(1);
     await expect(caf).toHaveCount(0);
   } finally { await second.close(); }
@@ -830,6 +831,9 @@ test("checklist salvata di residenza isolata per account, con percorso e allegat
     await expect(other.getByRole("checkbox", { checked: true })).toHaveCount(0);
     const otherUser = await prisma.user.findUniqueOrThrow({ where: { email: stranger }, select: { id: true } });
     const headers = { "x-checklist-account": otherUser.id };
+    const dates = { ...data, schedule: { due: "2028-04-04", remind: null, kind: null } };
+    expect((await other.request.patch("/api/pratiche/checklists", { data: dates, headers })).status()).toBe(409);
+    expect((await other.request.patch("/api/pratiche/checklists", { data: dates, headers: { "x-checklist-account": owner.id } })).status()).toBe(403);
     expect((await other.request.delete("/api/pratiche/checklists", { data, headers })).status()).toBe(409);
     expect((await other.request.put("/api/pratiche/checklists", { data: { ...data, state: row.state }, headers })).status()).toBe(409);
     expect((await other.request.put("/api/pratiche/checklists", { data: { ...data, state: { text: "invalid" } }, headers })).status()).toBe(400);
@@ -919,4 +923,71 @@ test("@mobile la dashboard distingue le verifiche di residenza da una lista comp
   await expect(dashboard).toContainText("Tutti gli altri maggiorenni hanno convalidato su ANPR?");
   await dashboard.getByRole("link", { name: "Completa il percorso" }).click();
   await expect(page).toHaveURL(/#percorso$/);
+});
+
+test("@mobile le date personali restano associate alla checklist anche dopo una modifica in guida", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  const email = uniqueEmail("date-lista");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto(`/guide/${slug}?modalita=caf`);
+  await page.getByLabel("Giacenza media").selectOption("missing");
+  await page.getByRole("button", { name: "Salva la lista nell’account" }).click();
+  await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
+  await page.goto("/dashboard");
+  const card = page.locator("#lista-pv_isee_1-caf");
+  const agenda = page.getByRole("region", { name: "Scadenze e promemoria" });
+  const button = (name: string) => card.getByRole("button", { name, exact: true });
+  const today = todayInRome();
+  const due = beforeDeadline(today, -7);
+  const owner = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+  const row = await prisma.savedChecklist.findFirstOrThrow({ where: { userId: owner.id } });
+  const patch = (schedule: unknown) => page.request.patch("/api/pratiche/checklists", {
+    headers: { "x-checklist-account": owner.id },
+    data: { slug, edition: row.edition, mode: row.mode, revision: row.revision, schedule },
+  });
+  expect((await patch({ due, remind: "2027-02-29", kind: "review" })).status()).toBe(400);
+  await expect(agenda).toHaveCount(0);
+  await button("Aggiungi scadenza o promemoria").click();
+  await card.getByLabel("Scadenza", { exact: true }).fill(due);
+  const remind = card.getByLabel("Data del promemoria");
+  await remind.fill(beforeDeadline(due, -1));
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(button("Salva date")).toBeDisabled();
+  await button("7 giorni prima").click();
+  await expect(remind).toHaveValue(today);
+  await card.getByLabel("Cosa vuoi ricordare?").selectOption("appointment");
+  await button("Salva date").click();
+  await expect(agenda).toContainText("Oggi");
+  await expect(agenda).toContainText("Tra 7 giorni");
+  await expect(agenda.locator("time").first()).toHaveAttribute("datetime", today);
+  expect((await patch(null)).status()).toBe(409);
+  await agenda.getByRole("link").first().click();
+  await expect(page).toHaveURL(/#lista-pv_isee_1-caf$/);
+  await card.getByRole("link", { name: "Riprendi checklist" }).click();
+  await expect(page.getByLabel("Giacenza media")).toHaveValue("missing");
+  await page.getByLabel("Giacenza media").selectOption("ready");
+  await page.getByRole("button", { name: "Salva modifiche" }).click();
+  await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(card).toContainText("1 su 7 disponibili");
+  await expect(card).toContainText("Promemoria · Appuntamento");
+  const exported = await page.request.get("/api/account/export");
+  expect((await exported.json()).checklists[0].state.schedule).toEqual({ due, remind: today, kind: "appointment" });
+  page.once("dialog", dialog => dialog.accept());
+  await button("Rimuovi promemoria").click();
+  await expect(agenda.locator("time")).toHaveCount(1);
+  await expect(agenda.locator("time")).toHaveAttribute("datetime", due);
+  await button("Modifica date").click();
+  await card.getByLabel("Scadenza", { exact: true }).fill(beforeDeadline(today, 1));
+  await button("Salva date").click();
+  await expect(agenda).toContainText("Scaduta");
+  await button("Modifica date").click();
+  await button("Svuota date").click();
+  await button("Rimuovi date").click();
+  await expect(agenda).toHaveCount(0);
+  await page.reload();
+  await expect(button("Aggiungi scadenza o promemoria")).toBeVisible();
+  await expect(card).toContainText("1 su 7 disponibili");
 });
