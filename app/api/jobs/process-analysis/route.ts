@@ -10,6 +10,7 @@ import type { AnalysisOutcome } from "@/lib/jobs/process-document-core";
 import { elapsedMs, logOperationalEvent, toSafeErrorMessage } from "@/lib/observability/operations";
 import { isJobRequestAuthorized } from "@/lib/security/access";
 import { runNotificationDispatch } from "@/lib/notifications/dispatcher";
+import { runChecklistEmails } from "@/lib/notifications/checklist-service";
 import { purgeRateLimitsSql } from "@/lib/security/rate-limit";
 
 export const maxDuration = 300;
@@ -50,6 +51,17 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     notifications = { skipped: true, reason: "dispatch_failed" };
     logOperationalEvent("job.process_notifications.failed", { error: toSafeErrorMessage(error, 200) }, "error");
+  }
+
+  let checklistEmails;
+  try {
+    checklistEmails = await runChecklistEmails();
+    if ("claimed" in checklistEmails && checklistEmails.claimed) {
+      logOperationalEvent("job.checklist_emails.completed", { ...checklistEmails }, checklistEmails.notSent ? "warn" : "info");
+    }
+  } catch {
+    checklistEmails = { skipped: true, reason: "dispatch_failed" };
+    logOperationalEvent("job.checklist_emails.failed", {}, "error");
   }
 
   // Contatori del rate limit più vecchi di 24 h (tabella assente prima della migrazione 004).
@@ -119,5 +131,5 @@ export async function POST(req: NextRequest) {
     summary.unconfirmed > 0 ? "error" : summary.failed + summary.exhausted > 0 ? "warn" : "info"
   );
 
-  return NextResponse.json({ success: true, ...summary, notifications });
+  return NextResponse.json({ success: true, ...summary, notifications, checklistEmails });
 }

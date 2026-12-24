@@ -61,8 +61,26 @@ model User {
   emailTokens         EmailToken[]
   cases               UserCase[]
   savedChecklists     SavedChecklist[]
+  checklistEmail      ChecklistEmail?
   knowledgeAudits     KnowledgeAudit[]
   createdAt           DateTime             @default(now())
+}
+
+// 009_checklist_email.sql. Una sola riga per account, senza storico delle liste.
+model ChecklistEmail {
+  userId         String    @id
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deadlines      Boolean   @default(false)
+  reminders      Boolean   @default(false)
+  hour           Int       @default(8)
+  revision       String    @default(uuid())
+  updatedAt      DateTime  @default(now()) @db.Timestamptz(6)
+  dispatchDay    String?
+  dispatchId     String?
+  attempts       Int       @default(0)
+  nextTryAt      DateTime? @db.Timestamptz(6)
+  uncertainSince DateTime? @db.Timestamptz(6)
+  lastSentAt     DateTime? @db.Timestamptz(6)
 }
 
 model SavedChecklist {

@@ -963,7 +963,7 @@ test("@mobile le date personali restano associate alla checklist anche dopo una 
   await expect(agenda).toContainText("Tra 7 giorni");
   await expect(agenda.locator("time").first()).toHaveAttribute("datetime", today);
   expect((await patch(null)).status()).toBe(409);
-  await agenda.getByRole("link").first().click();
+  await agenda.getByRole("link", { name: /Promemoria · Appuntamento/ }).click();
   await expect(page).toHaveURL(/#lista-pv_isee_1-caf$/);
   await card.getByRole("link", { name: "Riprendi checklist" }).click();
   await expect(page.getByLabel("Giacenza media")).toHaveValue("missing");

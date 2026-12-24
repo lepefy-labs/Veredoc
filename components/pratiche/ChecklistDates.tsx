@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { agendaWindow, beforeDeadline, calendarDate, reminderKinds, scheduleEvents, todayInRome, type ChecklistSchedule } from "@/lib/pratiche/checklist-schedule";
 import type { ChecklistKey } from "@/lib/pratiche/checklist-state";
 
@@ -65,6 +66,7 @@ export function ChecklistAgenda({ lists, today }: { lists: DatedList[]; today: s
   }
   return <section aria-label="Scadenze e promemoria" className="mb-6 rounded-2xl border border-line bg-white px-4 py-2 text-ink sm:px-5">
     <h2 className="pt-2 text-xl font-bold">Scadenze e promemoria</h2>
+    <Link href="/account#notifiche" prefetch={false} className={link + " text-sm"}>Gestisci le email delle checklist</Link>
     {rows(visible)}
     {remaining.length > 0 && <details className="group border-t border-line">
       <summary className="cursor-pointer py-3 text-sm font-semibold text-brand">
@@ -152,7 +154,7 @@ export function ChecklistDates({ item, userId, today, editable }: {
     }}>
       <fieldset disabled={busy} className="min-w-0">
         <legend className="font-bold">Date personali</legend>
-        <p className="mt-1 leading-5">Puoi indicare anche una sola data. Il promemoria appare qui in dashboard, senza email o notifiche sul telefono. Le date seguono l’ora italiana.</p>
+        <p className="mt-1 leading-5">Puoi indicare anche una sola data. Le date seguono l’ora italiana. Per ricevere un riepilogo, salva le date e attiva le email nell’account.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="min-w-0 font-semibold">Scadenza
             <input type="date" min="1000-01-01" max="9999-12-31" className={field} value={due} onChange={event => setDue(event.target.value)} />

@@ -1,5 +1,47 @@
 import { expect, test } from "@playwright/test";
 import { PASSWORD, login, register, testIp, uniqueEmail } from "./helpers";
+import { prisma } from "../lib/prisma";
+
+test("@mobile preferenze email delle checklist, verifica indirizzo e revoca", async ({ page }) => {
+  const email = uniqueEmail("email-checklist");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const owner = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+  const endpoint = "/api/account/checklist-email";
+  const headers = { "x-checklist-account": owner.id };
+  const data = { deadlines: true, reminders: false, hour: 13, revision: null };
+  await page.goto("/account#notifiche");
+  const panel = page.locator("#notifiche");
+  const due = panel.getByLabel("Il giorno della scadenza");
+  const reminder = panel.getByLabel("Il giorno del promemoria");
+  await expect(due).toBeDisabled();
+  await expect(reminder).not.toBeChecked();
+  expect((await page.request.put(endpoint, { headers, data })).status()).toBe(403);
+  await prisma.accountState.update({ where: { userId: owner.id }, data: { emailVerifiedAt: new Date() } });
+  await page.reload();
+  await expect(due).toBeEnabled();
+  await expect(due).not.toBeChecked();
+  expect((await page.request.put(endpoint, { data })).status()).toBe(403);
+  await due.check();
+  await panel.getByRole("combobox").selectOption("13");
+  await panel.getByRole("button", { name: "Salva preferenze" }).click();
+  await expect(panel.getByText("Preferenze email salvate.")).toBeVisible();
+  expect((await page.request.put(endpoint, { headers, data })).status()).toBe(409);
+  await page.reload();
+  await expect(due).toBeChecked();
+  await expect(reminder).not.toBeChecked();
+  await expect(panel.getByRole("combobox")).toHaveValue("13");
+  const exported = await page.request.get("/api/account/export");
+  const preferences = (await exported.json()).checklistEmail;
+  expect(preferences).toMatchObject({ deadlines: true, reminders: false, hour: 13 });
+  expect(preferences).not.toHaveProperty("dispatchId");
+  await panel.getByRole("button", { name: "Disattiva email delle checklist" }).click();
+  await expect(panel.getByText("Email delle checklist disattivate.")).toBeVisible();
+  await page.reload();
+  await expect(due).not.toBeChecked();
+  await expect(reminder).not.toBeChecked();
+});
 
 test.describe("accesso e account", () => {
   test("pagine protette: ritorno alla destinazione dopo il login", async ({ page }) => {

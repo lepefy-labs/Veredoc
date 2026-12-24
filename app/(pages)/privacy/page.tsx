@@ -58,9 +58,11 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Checklist delle guide.</strong> Se scegli di salvarle nel tuo account, conserviamo
-                la guida, le risposte al percorso, le scelte sui documenti e la data di aggiornamento
+                la guida, le risposte al percorso, le scelte sui documenti, le eventuali date personali e la data di aggiornamento
                 per permetterti di riprenderle su altri dispositivi. Se accedi da una guida, la scheda
                 del browser può conservare temporaneamente una bozza per il passaggio.
+                Se attivi le email delle checklist, conserviamo anche le tue preferenze e lo stato
+                dell’ultimo invio. Puoi disattivarle dalle impostazioni dell’account.
               </li>
             </ul>
           </section>
@@ -78,7 +80,8 @@ export default function PrivacyPage() {
                 analisi ancora in corso o non completata, reimpostazione password), sulla
                 base dell&apos;esecuzione del servizio richiesto (Art. 6.1.b GDPR). Queste
                 email non contengono dati estratti dai documenti e non sono comunicazioni
-                promozionali
+                promozionali. Se lo richiedi, inviamo all’indirizzo confermato un riepilogo
+                delle scadenze e dei promemoria del giorno con i soli conteggi e i link all’area personale.
               </li>
               <li>Migliorare la qualità del servizio in forma aggregata e anonima</li>
             </ul>
@@ -93,7 +96,7 @@ export default function PrivacyPage() {
               Fornitori terzi e trasferimenti internazionali
             </h2>
             <p>
-              Il servizio si avvale di fornitori terzi per hosting, database e
+              Il servizio si avvale di fornitori terzi per hosting, database, invio delle email ed
               elaborazione dei documenti. Alcuni di questi operano al di fuori
               dell&apos;Unione Europea. Tutti i trasferimenti extra-UE sono coperti da
               garanzie adeguate ai sensi dell&apos;Art. 46 GDPR (Standard Contractual

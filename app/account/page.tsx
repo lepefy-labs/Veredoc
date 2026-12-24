@@ -6,6 +6,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getMonthlyUsage } from "@/lib/account/usage";
 import { canNotifyByEmail, isEmailProviderConfigured } from "@/lib/notifications/config";
+import { checklistDeliveryEnabled, checklistEmailSettings } from "@/lib/notifications/checklist-service";
+import { praticheEnabled } from "@/lib/pratiche/feature";
+import ChecklistEmailForm from "@/components/account/ChecklistEmailForm";
 import { getAccountSessionState, isLifecycleAvailable } from "@/lib/account/state";
 import PlanUsage from "@/components/account/PlanUsage";
 import PasswordChangeForm from "@/components/account/PasswordChangeForm";
@@ -56,9 +59,10 @@ export default async function AccountPage() {
   ]);
   if (!user) redirect("/login");
 
-  const [usage, accountState] = await Promise.all([
+  const [usage, accountState, checklistEmails] = await Promise.all([
     getMonthlyUsage(session.user.id, user.plan),
     getAccountSessionState(session.user.id, { fresh: true }),
+    checklistEmailSettings(session.user.id),
   ]);
   const emailStatus = accountState?.emailStatus ?? "unknown";
   const lifecycle = isLifecycleAvailable() && emailStatus !== "unknown" && isEmailProviderConfigured();
@@ -125,6 +129,10 @@ export default async function AccountPage() {
                 : "Le notifiche email sull'esito delle analisi non sono attive al momento: trovi sempre il risultato nella dashboard."}
           </p>
           <p className="text-xs text-muted">Sono comunicazioni di servizio legate alle tue analisi: non contengono dati dei documenti e non sono messaggi promozionali.</p>
+          {checklistEmails && (praticheEnabled() || checklistEmails.deadlines || checklistEmails.reminders)
+            ? <ChecklistEmailForm userId={session.user.id} initial={checklistEmails}
+                verified={emailStatus === "verified"} active={checklistDeliveryEnabled()} />
+            : praticheEnabled() && <p className="text-sm text-muted">Le email delle checklist non sono ancora disponibili.</p>}
         </Section>
 
         <Section id="privacy" title="Privacy e dati">
