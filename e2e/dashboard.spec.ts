@@ -147,3 +147,54 @@ test("@mobile dashboard e archivio trovano un netto discordante oltre la prima p
   await expect(queue).toContainText("Da verificare (1)");
   await expect(queue).not.toContainText("Il netto non coincide");
 });
+
+test("@mobile scadenzario, verifica, aggiunta, completamento e rimozione", async ({ page }) => {
+  const email = uniqueEmail("agenda");
+  await register(page, email);
+  const { userId } = await seedBills(email, 2);
+  const id = "e2e-" + userId + "-0";
+  await pool.query(`UPDATE "Document" SET analysis = analysis || jsonb_build_object(
+    'scadenza', '2030-05-15', 'scadenza_verificata', id <> $1) WHERE "userId"=$2`, [id, userId]);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const agenda = page.locator("#scadenzario");
+  const card = page.locator("#documento-" + id);
+  const { rows } = await pool.query('SELECT xmin::text AS revision FROM "Document" WHERE id=$1', [id]);
+  const patch = (confirmed: boolean, owner = userId) => page.request.patch("/api/agenda", {
+    headers: { "x-checklist-account": owner },
+    data: { id, revision: rows[0].revision, confirmed, schedule: { due: "2030-05-15", remind: null, kind: null } },
+  });
+  expect((await patch(true, "wrong-account")).status()).toBe(403);
+  expect((await patch(false)).status()).toBe(400);
+  await card.getByText("Verifica e aggiungi").click();
+  const save = card.getByText("Salva date");
+  await expect(save).toBeDisabled();
+  await card.getByLabel("Ho controllato la scadenza sul documento").check();
+  await card.getByText("15 giorni prima").click();
+  await expect(card.getByLabel("Data del promemoria")).toHaveValue("2030-04-30");
+  await save.click();
+  const dates = agenda.getByRole("region", { name: "Scadenze e promemoria" });
+  await expect(dates.locator("time")).toHaveCount(2);
+  expect((await patch(true)).status()).toBe(409);
+  await agenda.getByText("Aggiungi allo scadenzario").click();
+  await expect(dates.locator("time")).toHaveCount(3);
+  await page.reload();
+  await dates.getByRole("link", { name: /Promemoria/ }).click();
+  await card.getByText("Segna come completata").click();
+  await expect(dates.locator("time")).toHaveCount(1);
+  await agenda.getByRole("button", { name: "Completate" }).click();
+  await expect(dates.getByRole("link")).toHaveCount(2);
+  await dates.getByRole("link").first().click();
+  await card.getByText("Riapri date").click();
+  await expect(dates.getByRole("link")).toHaveCount(0);
+  await agenda.getByRole("button", { name: "Elenco" }).click();
+  await dates.getByRole("link", { name: /Promemoria/ }).click();
+  await card.getByText("Modifica date").click();
+  await card.getByText("Svuota date").click();
+  await card.getByText("Rimuovi date").click();
+  await expect(dates.locator("time")).toHaveCount(1);
+  await agenda.getByRole("button", { name: "Mese", exact: true }).click();
+  await agenda.getByLabel("Mese successivo").click();
+  await expect(agenda.locator('[aria-current="date"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

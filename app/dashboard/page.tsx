@@ -1,3 +1,5 @@
+import Agenda from "@/components/Agenda";
+import { agendaDocuments } from "@/lib/dashboard/agenda-documents";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import GuideSearchForm from "@/components/pratiche/GuideSearchForm";
@@ -106,8 +108,9 @@ export default async function DashboardPage() {
 
   const hasGuides = praticheEnabled();
   const userId = session.user.id;
-  const [index, cases, lists] = await Promise.all([
+  const [index, documents, cases, lists] = await Promise.all([
     readReviewIndex(userId),
+    agendaDocuments(userId),
     hasGuides ? praticheSchemaReady().then((ready) => ready ? recentCases(userId) : []) : [],
     hasGuides ? dashboardChecklists(userId) : [],
   ]);
@@ -115,6 +118,8 @@ export default async function DashboardPage() {
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 space-y-8 px-4 py-7 sm:px-6 sm:py-10">
       <h1 className="text-3xl font-bold tracking-tight text-ink">Cosa devi risolvere?</h1>
+      <Agenda userId={userId} lists={lists.map(({ key, title, revision, schedule }) => ({ key, title, revision, schedule }))}
+        documents={documents} initialDay={todayInRome()} />
       <ReviewQueue index={index} />
       {lists.length > 0 && <DashboardChecklists userId={userId} lists={lists} initialDay={todayInRome()} />}
       {hasGuides && <section aria-label="Attività in corso">

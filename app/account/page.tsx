@@ -129,10 +129,10 @@ export default async function AccountPage() {
                 : "Le notifiche email sull'esito delle analisi non sono attive al momento: trovi sempre il risultato nella dashboard."}
           </p>
           <p className="text-xs text-muted">Sono comunicazioni di servizio legate alle tue analisi: non contengono dati dei documenti e non sono messaggi promozionali.</p>
-          {checklistEmails && (praticheEnabled() || checklistEmails.deadlines || checklistEmails.reminders)
+          {checklistEmails && (praticheEnabled() || checklistEmails.weekly || checklistEmails.deadlines || checklistEmails.reminders)
             ? <ChecklistEmailForm userId={session.user.id} initial={checklistEmails}
                 verified={emailStatus === "verified"} active={checklistDeliveryEnabled()} />
-            : praticheEnabled() && <p className="text-sm text-muted">Le email delle checklist non sono ancora disponibili.</p>}
+            : praticheEnabled() && <p className="text-sm text-muted">Le email dello scadenzario non sono ancora disponibili.</p>}
         </Section>
 
         <Section id="privacy" title="Privacy e dati">

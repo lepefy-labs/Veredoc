@@ -7,7 +7,7 @@ import {
 import { getAppBaseUrl, isDeliverableEmail } from "./config.ts";
 
 export type DailyClaim = {
-  userId: string; email: string; deadlines: number; reminders: number;
+  userId: string; email: string; week: number; deadlines: number; reminders: number;
   dispatchId: string; attempts: number; alreadyUncertain: boolean;
 };
 
@@ -16,7 +16,7 @@ export type DailyClaim = {
 export function claimChecklistEmails(now: Date, limit: number) {
   return Prisma.sql`
     WITH clock AS (
-      SELECT t, to_char(t AT TIME ZONE 'Europe/Rome', 'YYYY-MM-DD') AS day,
+      SELECT t, (t AT TIME ZONE 'Europe/Rome')::date AS local_date, to_char(t AT TIME ZONE 'Europe/Rome', 'YYYY-MM-DD') AS day,
              extract(hour FROM t AT TIME ZONE 'Europe/Rome') AS hour
       FROM (SELECT ${now.toISOString()}::timestamptz AS t) instant
     ), candidates AS (
@@ -26,12 +26,21 @@ export function claimChecklistEmails(now: Date, limit: number) {
       JOIN "AccountState" a ON a."userId" = p."userId" AND a."emailVerifiedAt" IS NOT NULL
       JOIN "User" u ON u.id = p."userId"
       CROSS JOIN LATERAL (
-        SELECT count(*) FILTER (WHERE p.deadlines AND s.state->'schedule'->>'due' = clock.day)::int AS deadlines,
-               count(*) FILTER (WHERE p.reminders AND s.state->'schedule'->>'remind' = clock.day)::int AS reminders
-        FROM "SavedChecklist" s WHERE s."userId" = p."userId"
+        SELECT count(*) FILTER (WHERE p.deadlines AND category = 'due' AND day_value = clock.day)::int AS deadlines,
+               count(*) FILTER (WHERE p.reminders AND category = 'remind' AND day_value = clock.day)::int AS reminders,
+               count(*) FILTER (WHERE p.weekly AND extract(isodow FROM clock.local_date) = 1
+                 AND day_value BETWEEN clock.day AND to_char(clock.local_date + 6, 'YYYY-MM-DD'))::int AS week
+        FROM (
+          SELECT s.state->'schedule' AS dates FROM "SavedChecklist" s WHERE s."userId" = p."userId"
+          UNION ALL
+          SELECT d.agenda FROM "Document" d WHERE p.documents AND d."userId" = p."userId"
+            AND d.status = 'DONE' AND d."deletedAt" IS NULL AND d.agenda IS NOT NULL
+        ) entries
+        CROSS JOIN LATERAL (VALUES ('due', dates->>'due'), ('remind', dates->>'remind')) v(category, day_value)
+        WHERE dates->>'done' IS DISTINCT FROM 'true'
       ) counts
-      WHERE (p.deadlines OR p.reminders) AND p.hour <= clock.hour
-        AND (counts.deadlines > 0 OR counts.reminders > 0)
+      WHERE (p.deadlines OR p.reminders OR p.weekly) AND p.hour <= clock.hour
+        AND (counts.week > 0 OR counts.deadlines > 0 OR counts.reminders > 0)
         AND (p."dispatchDay" IS DISTINCT FROM clock.day OR (
           p."nextTryAt" <= clock.t AND p.attempts < ${MAX_NOTIFICATION_ATTEMPTS}
           AND (p."uncertainSince" IS NULL OR p."uncertainSince" > clock.t - ${AMBIGUOUS_RETRY_WINDOW_MS} * interval '1 millisecond')
@@ -46,7 +55,7 @@ export function claimChecklistEmails(now: Date, limit: number) {
       "nextTryAt" = c.t + make_interval(secs => ${NOTIFICATION_LEASE_SECONDS}),
       "uncertainSince" = CASE WHEN c.fresh THEN c.t ELSE coalesce(p."uncertainSince", c.t) END
     FROM candidates c WHERE p."userId" = c."userId"
-    RETURNING p."userId", c.email, c.deadlines, c.reminders, p."dispatchId", p.attempts,
+    RETURNING p."userId", c.email, c.week, c.deadlines, c.reminders, p."dispatchId", p.attempts,
               p."uncertainSince" < c.t AS "alreadyUncertain"`;
 }
 

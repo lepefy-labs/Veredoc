@@ -57,7 +57,7 @@ export async function GET() {
       where: { userId, status: { not: AnalysisStatus.DELETED } },
       select: {
         id: true, profileId: true, type: true, fileName: true, filePath: true, status: true,
-        createdAt: true, rawExtracted: true, analysis: true,
+        createdAt: true, rawExtracted: true, analysis: true, agenda: true,
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -82,7 +82,7 @@ export async function GET() {
     })),
     optionalPracticeRows(() => prisma.checklistEmail.findMany({
       where: { userId },
-      select: { deadlines: true, reminders: true, hour: true, updatedAt: true, lastSentAt: true },
+      select: { deadlines: true, reminders: true, weekly: true, documents: true, hour: true, updatedAt: true, lastSentAt: true },
     })),
   ]);
   if (!user) return NextResponse.json({ error: "Non autenticato." }, { status: 401 });

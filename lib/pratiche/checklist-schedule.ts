@@ -1,4 +1,6 @@
 export const reminderKinds = {
+  payment: "Verificare il pagamento",
+  document: "Controllare il documento",
   prepare: "Preparare i documenti",
   review: "Controllare la lista",
   appointment: "Appuntamento",
@@ -7,6 +9,7 @@ export const reminderKinds = {
 };
 
 export type ChecklistSchedule = {
+  done?: true;
   due: string | null;
   remind: string | null;
   kind: keyof typeof reminderKinds | null;
@@ -28,7 +31,7 @@ export function daysBetween(from: string, to: string) {
   return (Date.parse(to) - Date.parse(from)) / 86400000;
 }
 
-function validDay(value: unknown): value is string {
+export function validDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
   const day = new Date(value);
   return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
@@ -43,14 +46,16 @@ export function beforeDeadline(due: string, days: number) {
 // null explicitly clears both dates. Invalid input must never clear a saved reminder.
 export function parseSchedule(value: unknown): ChecklistSchedule | null | undefined {
   if (value === null) return null;
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 3) return;
-  const { due, remind, kind } = value as Record<string, unknown>;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const { due, remind, kind, done } = value as Record<string, unknown>;
+  const completed = done === true ? { done: true as const } : {};
+  if (Object.keys(value).length !== (done === true ? 4 : 3)) return;
   if (due !== null && !validDay(due)) return;
   if (remind !== null && !validDay(remind)) return;
-  if (remind === null) return due && kind === null ? { due, remind, kind } : undefined;
+  if (remind === null) return due && kind === null ? { due, remind, kind, ...completed } : undefined;
   if (due && remind > due) return;
   if (typeof kind !== "string" || !Object.hasOwn(reminderKinds, kind)) return;
-  return { due, remind, kind: kind as keyof typeof reminderKinds };
+  return { ...completed, due, remind, kind: kind as keyof typeof reminderKinds };
 }
 
 // The guide's four-field state and anonymous drafts never contain account dates.

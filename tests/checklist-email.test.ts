@@ -21,7 +21,7 @@ test("l’email include solo conteggi, dashboard e impostazioni", () => {
   const msg = checklistMessage("https://www.veredoc.it", input);
   for (const content of [msg.htmlContent, msg.textContent]) {
     assert.match(content, /2 scadenze e 1 promemoria/);
-    assert.match(content, /https:\/\/www.veredoc.it\/dashboard#checklist/);
+    assert.match(content, /https:\/\/www.veredoc.it\/dashboard#scadenzario/);
     assert.match(content, /https:\/\/www.veredoc.it\/account#notifiche/);
     assert.doesNotMatch(content, /private-id|user@example.com/);
   }
@@ -40,6 +40,10 @@ test("migrazione 009 e riepilogo giornaliero con opt-in, orario di Roma e retry 
     const migration = readFileSync(new URL("../supabase/migrations/009_checklist_email.sql", import.meta.url), "utf8");
     await db.exec(migration);
     await db.exec(migration);
+    await db.exec('CREATE TABLE "Document" ("userId" text, status text, "deletedAt" timestamptz)');
+    const agenda = readFileSync(new URL("../supabase/migrations/010_agenda.sql", import.meta.url), "utf8");
+    await db.exec(agenda);
+    await db.exec(agenda);
     await db.exec(`INSERT INTO "SavedChecklist" ("userId", edition, mode, slug, revision, state)
       SELECT id, 'one', 'guide', 'sensitive-title', '1',
         '{"schedule":{"due":"2027-07-12","remind":"2027-07-12","kind":"review"}}' FROM "User";
@@ -108,9 +112,30 @@ test("migrazione 009 e riepilogo giornaliero con opt-in, orario di Roma e retry 
     assert.equal((await run(ok)).sent, 1);
     assert.equal(sends.at(-1)?.to, "new@example.com");
     assert.match(sends.at(-1)!.textContent, /2 promemoria/);
-    assert.doesNotMatch(sends.at(-1)!.textContent, /scadenz/);
+    assert.doesNotMatch(sends.at(-1)!.textContent, /\d+ scadenz[ae]/);
     await db.exec(`UPDATE "ChecklistEmail" SET reminders=false; UPDATE "ChecklistEmail" SET reminders=true;`);
     assert.deepEqual(await get(), []);
+    now = new Date("2027-12-06T17:00:00Z"); // Monday
+    await db.exec(`INSERT INTO "Document" VALUES
+      ('a','DONE',null,'{"due":"2027-12-06","remind":"2027-12-06"}'),
+      ('a','DONE',null,'{"due":"2027-12-12"}'),
+      ('a','DONE',null,'{"due":"2027-12-13"}'),
+      ('a','DONE',null,'{"due":"2027-12-06","done":true}'),
+      ('a','DELETED',now(),'{"due":"2027-12-06"}'),
+      ('b','DONE',null,'{"due":"2027-12-06"}');
+      UPDATE "SavedChecklist" SET state='{"schedule":{"due":"2027-12-06","done":true}}';
+      UPDATE "ChecklistEmail" SET weekly=true, deadlines=true;`);
+    assert.deepEqual(await get(), []);
+    await db.exec('UPDATE "ChecklistEmail" SET documents=true');
+    assert.equal((await run(ok)).sent, 1);
+    assert.match(sends.at(-1)!.textContent, /1 scadenza e 1 promemoria. Da oggi a domenica hai 3 date/);
+    assert.deepEqual(await get(), []);
+    now = new Date("2027-12-07T17:00:00Z");
+    assert.deepEqual(await get(), []);
+    now = new Date("2027-12-13T17:00:00Z");
+    await db.exec('UPDATE "ChecklistEmail" SET deadlines=false, reminders=false');
+    assert.equal((await run(ok)).sent, 1);
+    assert.match(sends.at(-1)!.textContent, /^Da oggi a domenica hai 1 data/);
     await db.exec(`DELETE FROM "User" WHERE id='a'`);
     assert.equal((await db.query('SELECT * FROM "ChecklistEmail" WHERE "userId"=\'a\'')).rows.length, 0);
     await db.exec("SET ROLE authenticated");

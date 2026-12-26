@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { buildLoginRedirectPath } from "@/lib/security/redirect";
 import type { GuidePath } from "@/lib/pratiche/guide-paths";
 import type { ChecklistSchedule } from "@/lib/pratiche/checklist-schedule";
-import { ChecklistAgenda, ChecklistDates, listAnchor, useRomeDay } from "./ChecklistDates";
+import { ChecklistDates, listAnchor, useRomeDay } from "./ChecklistDates";
 import { checklistUrl, emptyChecklist, parseChecklist, type ChecklistAccount, type ChecklistKey, type ChecklistProgress, type ChecklistState } from "@/lib/pratiche/checklist-state";
 
 type Options = {
@@ -211,7 +211,6 @@ export function DashboardChecklists({ userId, lists, initialDay }: { userId: str
   }
   if (!lists.length) return null;
   return <section id="checklist" aria-labelledby="checklist-title" className="scroll-mt-24">
-    <ChecklistAgenda lists={lists} today={today} />
     <h2 id="checklist-title" className="text-xl font-bold text-ink">Le mie checklist</h2>
     {error && <p role="alert" className="mt-2 text-danger-dark">{error}</p>}
     <ul className="mt-3 space-y-4">

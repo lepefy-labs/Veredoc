@@ -2,11 +2,11 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { agendaWindow, beforeDeadline, calendarDate, reminderKinds, scheduleEvents, todayInRome, type ChecklistSchedule } from "@/lib/pratiche/checklist-schedule";
+import type { DocumentDates } from "@/lib/dashboard/agenda";
+import { beforeDeadline, calendarDate, reminderKinds, scheduleEvents, todayInRome, type ChecklistSchedule } from "@/lib/pratiche/checklist-schedule";
 import type { ChecklistKey } from "@/lib/pratiche/checklist-state";
 
-type DatedList = {
+export type DatedList = {
   key: ChecklistKey;
   title: string | null;
   schedule: ChecklistSchedule | null;
@@ -32,7 +32,7 @@ export function useRomeDay(initial: string) {
 
 type DateEvent = ReturnType<typeof scheduleEvents>[number];
 
-function DateLabel({ event }: { event: DateEvent }) {
+export function DateLabel({ event }: { event: DateEvent }) {
   const { days, day, reminder } = event;
   const timing = days < 0 ? (reminder ? "Da ricordare" : "Scaduta")
     : days === 0 ? "Oggi" : days === 1 ? "Domani" : days <= 7 ? `Tra ${days} giorni` : "";
@@ -47,57 +47,33 @@ export function listAnchor(key: ChecklistKey) {
   return `lista-${key.edition}-${key.mode}`;
 }
 
-export function ChecklistAgenda({ lists, today }: { lists: DatedList[]; today: string }) {
-  const events = lists.flatMap(item => item.schedule
-    ? scheduleEvents(item.schedule, today).map(event => ({ ...event, item })) : []);
-  if (!events.length) return null;
-  const { visible, remaining } = agendaWindow(events);
-  function rows(entries: typeof events) {
-    return <ul className="divide-y divide-line">
-      {entries.map(event => <li key={event.item.revision + event.label}>
-        <a href={"#" + listAnchor(event.item.key)}
-          className="grid items-center gap-2 rounded-lg py-3 text-sm hover:bg-page focus-visible:outline-2 focus-visible:outline-brand sm:grid-cols-[13rem_1fr_auto]">
-          <span><DateLabel event={event} /></span>
-          <span className="wrap-anywhere"><strong className="block">{event.reminder && "Promemoria · "}{event.label}</strong>{event.item.title ?? "Guida non più disponibile"}</span>
-          <span aria-hidden="true" className="hidden text-lg text-brand sm:block">↓</span>
-        </a>
-      </li>)}
-    </ul>;
-  }
-  return <section aria-label="Scadenze e promemoria" className="mb-6 rounded-2xl border border-line bg-white px-4 py-2 text-ink sm:px-5">
-    <h2 className="pt-2 text-xl font-bold">Scadenze e promemoria</h2>
-    <Link href="/account#notifiche" prefetch={false} className={link + " text-sm"}>Gestisci le email delle checklist</Link>
-    {rows(visible)}
-    {remaining.length > 0 && <details className="group border-t border-line">
-      <summary className="cursor-pointer py-3 text-sm font-semibold text-brand">
-        <span className="group-open:hidden">Altre date ({remaining.length})</span>
-        <span className="hidden group-open:inline">Mostra meno</span>
-      </summary>
-      {rows(remaining)}
-    </details>}
-  </section>;
-}
-
 export function ChecklistDates({ item, userId, today, editable }: {
-  item: DatedList; userId: string; today: string; editable: boolean;
+  item: DatedList | DocumentDates; userId: string; today: string; editable: boolean;
 }) {
   const { schedule } = item;
+  const doc = "id" in item ? item : null;
+  const initialDue = schedule?.due ?? (!schedule ? doc?.suggested ?? "" : "");
+  const [confirmed, setConfirmed] = useState(false);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [due, setDue] = useState(schedule?.due ?? "");
+  const [due, setDue] = useState(initialDue);
   const [remind, setRemind] = useState(schedule?.remind ?? "");
-  const [kind, setKind] = useState<keyof typeof reminderKinds>(schedule?.kind ?? "prepare");
+  const defaultKind = doc ? "document" : "prepare";
+  const [kind, setKind] = useState<keyof typeof reminderKinds>(schedule?.kind ?? defaultKind);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [busy, start] = useTransition();
   const invalid = !!due && remind > due;
-  const shortcuts = [1, 3, 7].map(days => ({ days, day: beforeDeadline(due, days) })).filter(option => option.day >= today);
+  const shortcuts = [1, 3, 7, 15].map(days => ({ days, day: beforeDeadline(due, days) })).filter(option => option.day >= today);
+  const verify = doc?.uncertain && due !== schedule?.due && due && !confirmed;
+  const tomorrow = beforeDeadline(today, -1);
   const dirty = due !== (schedule?.due ?? "") || remind !== (schedule?.remind ?? "") || (!!remind && kind !== schedule?.kind);
 
   function cancel() {
-    setDue(schedule?.due ?? "");
+    setDue(initialDue);
+    setConfirmed(false);
     setRemind(schedule?.remind ?? "");
-    setKind(schedule?.kind ?? "prepare");
+    setKind(schedule?.kind ?? defaultKind);
     setError("");
     setEditing(false);
   }
@@ -107,18 +83,22 @@ export function ChecklistDates({ item, userId, today, editable }: {
     setError("");
     start(async () => {
       try {
-        const response = await fetch("/api/pratiche/checklists", {
+        const response = await fetch(doc ? "/api/agenda" : "/api/pratiche/checklists", {
           method: "PATCH",
           headers: { "Content-Type": "application/json", "X-Checklist-Account": userId },
-          body: JSON.stringify({ ...item.key, revision: item.revision, schedule: next }),
+          body: JSON.stringify({ ...("key" in item ? item.key : { id: item.id, confirmed }), revision: item.revision, schedule: next }),
         });
         if (response.status === 409) {
           setConflict(true);
-          setError("Questa lista è cambiata su un altro dispositivo. Ricarica prima di modificare le date.");
+          setError("La voce è cambiata su un altro dispositivo. Ricarica prima di modificare le date.");
         } else if (!response.ok) {
           setError(response.status === 401 || response.status === 403
-            ? "Verifica l’account e ricarica la pagina." : "Date non salvate. Controlla la lista e riprova.");
+            ? "Verifica l’account e ricarica la pagina." : "Date non salvate. Controlla le date e riprova.");
         } else {
+          if (doc) {
+            window.location.hash = next ? "date-agenda" : "date-documenti";
+            setEditing(false);
+          }
           router.refresh();
         }
       } catch {
@@ -128,41 +108,53 @@ export function ChecklistDates({ item, userId, today, editable }: {
   }
 
   return <div className="mt-2 text-sm">
-    {schedule && <div className="space-y-1.5 pt-1">
+    {schedule?.done ? <p className="font-semibold text-teal-900">Completata · {calendarDate(schedule.due ?? schedule.remind!)}</p> : schedule && <div className="space-y-1.5 pt-1">
       {scheduleEvents(schedule, today).map(event => <p key={event.label} className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-medium">{event.reminder && "Promemoria · "}{event.label}</span>
         <DateLabel event={event} />
       </p>)}
     </div>}
     {editable && !editing && <div className="flex flex-wrap gap-x-4">
-      <button type="button" className={link} disabled={busy} onClick={() => setEditing(true)}>
+      {schedule && <button type="button" className={link} disabled={busy || conflict}
+        onClick={() => save(schedule.done ? { due: schedule.due, remind: schedule.remind, kind: schedule.kind } : { ...schedule, done: true })}>
+        {schedule.done ? "Riapri date" : "Segna come completata"}
+      </button>}
+      {!schedule && doc?.suggested && !doc.uncertain && <button type="button" className={link} disabled={busy || conflict}
+        onClick={() => save({ due: doc.suggested, remind: null, kind: null })}>Aggiungi allo scadenzario</button>}
+      {!schedule?.done && <button type="button" className={link} disabled={busy} onClick={() => setEditing(true)}>
         <svg aria-hidden="true" className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18M9 16h6"/>
         </svg>
-        {schedule ? "Modifica date" : "Aggiungi scadenza o promemoria"}
-      </button>
-      {schedule?.remind && schedule.remind <= today && <button type="button" className={link} disabled={busy || conflict}
+        {schedule ? "Modifica date" : doc?.uncertain ? "Verifica e aggiungi" : "Aggiungi scadenza o promemoria"}
+      </button>}
+      {!schedule?.done && schedule?.remind && schedule.remind <= today && (!schedule.due || tomorrow <= schedule.due) &&
+        <button type="button" className={link} disabled={busy || conflict} onClick={() => save({ ...schedule, remind: tomorrow })}>Posticipa a domani</button>}
+      {!schedule?.done && schedule?.remind && schedule.remind <= today && <button type="button" className={link} disabled={busy || conflict}
         onClick={() => {
-          if (window.confirm("Rimuovere il promemoria? La checklist e l’eventuale scadenza restano salvate.")) {
+          if (window.confirm("Rimuovere il promemoria? L’eventuale scadenza resta salvata.")) {
             save(schedule.due ? { due: schedule.due, remind: null, kind: null } : null);
           }
         }}>Rimuovi promemoria</button>}
     </div>}
     {editing && <form className="mt-3 rounded-xl bg-page p-3 sm:p-4" onSubmit={event => {
       event.preventDefault();
-      if (!invalid && dirty) save(due || remind ? { due: due || null, remind: remind || null, kind: remind ? kind : null } : null);
+      if (!invalid && !verify && dirty) save(due || remind ? { due: due || null, remind: remind || null, kind: remind ? kind : null } : null);
     }}>
       <fieldset disabled={busy} className="min-w-0">
         <legend className="font-bold">Date personali</legend>
-        <p className="mt-1 leading-5">Puoi indicare anche una sola data. Le date seguono l’ora italiana. Per ricevere un riepilogo, salva le date e attiva le email nell’account.</p>
+        <p className="mt-1 leading-5">Puoi indicare anche una sola data. Le date seguono l’ora italiana. Per ricevere un riepilogo, salva le date e attiva le email nell’account.{doc && " Seleziona anche “Includi i documenti”."}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="min-w-0 font-semibold">Scadenza
-            <input type="date" min="1000-01-01" max="9999-12-31" className={field} value={due} onChange={event => setDue(event.target.value)} />
+            <input type="date" min="1000-01-01" max="9999-12-31" className={field} value={due} onChange={event => { setDue(event.target.value); setConfirmed(false); }} />
           </label>
           <label className="min-w-0 font-semibold">Data del promemoria
             <input type="date" min="1000-01-01" max="9999-12-31" className={field} value={remind} aria-invalid={invalid} onChange={event => setRemind(event.target.value)} />
           </label>
         </div>
+        {doc?.uncertain && due !== schedule?.due && due && <label className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-amber-950">
+          <input type="checkbox" className="size-5 shrink-0" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+          Ho controllato la scadenza sul documento
+        </label>}
         {shortcuts.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-x-3">
           <span>Ricordami</span>
           {shortcuts.map(({ day, days }) => <button key={days} className={link} type="button" onClick={() => setRemind(day)}>
@@ -176,7 +168,7 @@ export function ChecklistDates({ item, userId, today, editable }: {
           </select>
         </label>}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <button type="submit" className="min-h-11 rounded-lg bg-brand px-4 font-semibold text-white disabled:opacity-60" disabled={!dirty || invalid || conflict}>
+          <button type="submit" className="min-h-11 rounded-lg bg-brand px-4 font-semibold text-white disabled:opacity-60" disabled={!dirty || !!verify || invalid || conflict}>
             {busy ? "Salvataggio…" : due || remind || !schedule ? "Salva date" : "Rimuovi date"}
           </button>
           <button type="button" className={link} onClick={cancel}>Annulla</button>

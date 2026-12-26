@@ -314,6 +314,8 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
   return <>
     <section aria-label="Riepilogo del risultato" className="rounded-2xl border border-line bg-white wrap-anywhere [&>header]:rounded-t-2xl">
       <ResultHeadline data={data} review={review} />
+      <a className="mx-5 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4"
+        href={"/dashboard#documento-" + encodeURIComponent(doc.id)}>Gestisci scadenza e promemoria</a>
       <ReviewExtraction key={doc.id + doc.updatedAt} review={review}
         id={doc.id} updatedAt={doc.updatedAt} type={doc.type} data={data}
         original={doc.rawExtracted} onSaved={async () => {

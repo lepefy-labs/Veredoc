@@ -68,6 +68,8 @@ model User {
 
 // 009_checklist_email.sql. Una sola riga per account, senza storico delle liste.
 model ChecklistEmail {
+  documents      Boolean   @default(false)
+  weekly         Boolean   @default(false)
   userId         String    @id
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   deadlines      Boolean   @default(false)
@@ -122,6 +124,7 @@ model PasswordResetToken {
 }
 
 model Document {
+  agenda             Json?
   id                 String          @id @default(cuid())
   userId             String
   user               User            @relation(fields: [userId], references: [id])

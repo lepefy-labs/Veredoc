@@ -145,6 +145,7 @@ export async function DELETE(
       deletedAt: new Date(),
       fileName: "documento_eliminato",
       filePath: null,
+      agenda: Prisma.DbNull,
       analysis: Prisma.DbNull,
       rawExtracted: Prisma.DbNull,
       anonymizedText: null,

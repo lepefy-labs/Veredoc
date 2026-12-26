@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PASSWORD, login, register, testIp, uniqueEmail } from "./helpers";
 import { prisma } from "../lib/prisma";
 
-test("@mobile preferenze email delle checklist, verifica indirizzo e revoca", async ({ page }) => {
+test("@mobile preferenze email dello scadenzario, verifica indirizzo e revoca", async ({ page }) => {
   const email = uniqueEmail("email-checklist");
   await register(page, email);
   await login(page, email);
@@ -24,6 +24,8 @@ test("@mobile preferenze email delle checklist, verifica indirizzo e revoca", as
   await expect(due).not.toBeChecked();
   expect((await page.request.put(endpoint, { data })).status()).toBe(403);
   await due.check();
+  await panel.getByLabel(/Ogni lunedì/).check();
+  await panel.getByLabel(/Includi i documenti/).check();
   await panel.getByRole("combobox").selectOption("13");
   await panel.getByRole("button", { name: "Salva preferenze" }).click();
   await expect(panel.getByText("Preferenze email salvate.")).toBeVisible();
@@ -34,11 +36,13 @@ test("@mobile preferenze email delle checklist, verifica indirizzo e revoca", as
   await expect(panel.getByRole("combobox")).toHaveValue("13");
   const exported = await page.request.get("/api/account/export");
   const preferences = (await exported.json()).checklistEmail;
-  expect(preferences).toMatchObject({ deadlines: true, reminders: false, hour: 13 });
+  expect(preferences).toMatchObject({ documents: true, weekly: true, deadlines: true, reminders: false, hour: 13 });
   expect(preferences).not.toHaveProperty("dispatchId");
-  await panel.getByRole("button", { name: "Disattiva email delle checklist" }).click();
-  await expect(panel.getByText("Email delle checklist disattivate.")).toBeVisible();
+  await panel.getByRole("button", { name: "Disattiva email dello scadenzario" }).click();
+  await expect(panel.getByText("Email dello scadenzario disattivate.")).toBeVisible();
   await page.reload();
+  await expect(panel.getByLabel(/Ogni lunedì/)).not.toBeChecked();
+  await expect(panel.getByLabel(/Includi i documenti/)).not.toBeChecked();
   await expect(due).not.toBeChecked();
   await expect(reminder).not.toBeChecked();
 });

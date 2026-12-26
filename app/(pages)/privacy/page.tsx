@@ -61,7 +61,13 @@ export default function PrivacyPage() {
                 la guida, le risposte al percorso, le scelte sui documenti, le eventuali date personali e la data di aggiornamento
                 per permetterti di riprenderle su altri dispositivi. Se accedi da una guida, la scheda
                 del browser può conservare temporaneamente una bozza per il passaggio.
-                Se attivi le email delle checklist, conserviamo anche le tue preferenze e lo stato
+              </li>
+              <li>
+                <strong>Scadenzario.</strong> Puoi salvare scadenze e promemoria anche sui documenti
+                analizzati. Le proposte automatiche restano escluse dagli avvisi finché non le aggiungi.
+                Conserviamo le date, il motivo del promemoria e lo stato di completamento fino a quando
+                rimuovi le date o elimini la checklist o il documento associato.
+                Se attivi le email dello scadenzario, conserviamo anche le tue preferenze e lo stato
                 dell’ultimo invio. Puoi disattivarle dalle impostazioni dell’account.
               </li>
             </ul>

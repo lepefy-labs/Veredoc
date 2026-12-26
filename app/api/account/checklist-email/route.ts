@@ -25,7 +25,7 @@ export async function PUT(request: Request) {
     if (!settings) return failure("Preferenze non valide.", 400);
     const { revision, ...options } = settings;
     // Allow opt-out even when the provider or verification service is unavailable.
-    if (options.deadlines || options.reminders) {
+    if (options.weekly || options.deadlines || options.reminders) {
       if (!praticheEnabled()) return failure("Le checklist non sono disponibili.", 503);
       const account = await getAccountSessionState(userId, { fresh: true });
       if (account?.emailStatus !== "verified" || !isDeliverableEmail(account.email)) {

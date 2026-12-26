@@ -15,7 +15,7 @@ export async function checklistEmailSettings(userId: string) {
   try {
     return await prisma.checklistEmail.findUnique({
       where: { userId },
-      select: { deadlines: true, reminders: true, hour: true, revision: true },
+      select: { documents: true, weekly: true, deadlines: true, reminders: true, hour: true, revision: true },
     }) ?? defaultSettings;
   } catch (error) {
     if (isMissingTableError(error)) return null;
