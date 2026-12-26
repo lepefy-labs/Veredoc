@@ -36,7 +36,7 @@ const reviewColumns = Prisma.sql`
     'altro', jsonb_build_object('canone_rai_eur', d.analysis#>'{altro,canone_rai_eur}')
   ) END AS analysis
 `;
-const summaryColumns = Prisma.sql`${reviewColumns}, d."fileName"`;
+export const summaryColumns = Prisma.sql`${reviewColumns}, d."fileName"`;
 
 export function documentPage(rows: DocumentRow[]): DashboardDocumentPage {
   const page = rows.slice(0, DASHBOARD_DOCUMENT_PAGE_SIZE);

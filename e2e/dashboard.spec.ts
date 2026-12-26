@@ -198,3 +198,62 @@ test("@mobile scadenzario, verifica, aggiunta, completamento e rimozione", async
   await expect(agenda.locator('[aria-current="date"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("@mobile ricerca archivio su tutte le pagine, criteri combinati e isolamento", async ({ page }) => {
+  const otherEmail = uniqueEmail("archivio-other");
+  await register(page, otherEmail);
+  await seedBills(otherEmail, 1);
+  const email = uniqueEmail("archivio");
+  await register(page, email);
+  const { userId, profileId } = await seedBills(email, 12);
+  await pool.query(`UPDATE "Document" SET agenda='{"due":"2020-01-01"}',
+    "createdAt"='2024-03-30 23:30:00', analysis=analysis || '{"periodo":"marzo 2024"}'
+    WHERE id=$1`, ["e2e-" + userId + "-11"]);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/dashboard/documenti");
+  const form = page.getByRole("search", { name: "Cerca nell’archivio" });
+  const result = page.getByRole("region", { name: "Risultati della ricerca" });
+  const text = form.getByRole("searchbox");
+  const submit = form.getByRole("button", { name: "Cerca", exact: true });
+  await text.fill("FORNITORE");
+  await submit.click();
+  await expect(result.getByText("12 risultati")).toBeVisible();
+  expect(page.url()).not.toContain("FORNITORE");
+  await result.getByRole("button", { name: "Mostra altri 2 di 2" }).click();
+  await expect(result.getByText("bolletta-12.pdf")).toBeVisible();
+  await text.fill("luce marzo 12.pdf");
+  await form.getByText(/Filtri e ordinamento/).click();
+  await form.getByLabel("Tipo di documento").selectOption("BOLLETTA_LUCE");
+  await form.getByLabel("Profilo da cercare").selectOption(profileId);
+  await form.getByLabel("Scadenzario").selectOption("late");
+  await form.getByLabel("Ordina per").selectOption("old");
+  await form.getByLabel("Caricato dal").fill("2024-03-31");
+  await form.getByLabel("Caricato fino al").fill("2024-03-30");
+  await expect(submit).toBeDisabled();
+  await form.getByLabel("Caricato fino al").fill("2024-03-31");
+  await form.getByRole("button", { name: "Applica filtri" }).click();
+  await expect(result.getByText("1 risultato")).toBeVisible();
+  await expect(result.getByText("bolletta-12.pdf")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await form.getByText("Azzera filtri").click();
+  await text.fill("%");
+  await submit.click();
+  await expect(result.getByText("Nessun documento trovato")).toBeVisible();
+  await form.getByText("Annulla ricerca").click();
+  await expect(result).toHaveCount(0);
+
+  const search = (query: object) => page.request.post("/api/documents/search", { data: { query } });
+  expect((await search({ userId })).status()).toBe(400);
+  expect((await (await search({ text: SENSITIVE_MARKER })).json()).total).toBe(0);
+  const first = await (await search({ review: "incompleti", sort: "old" })).json();
+  expect(first.total).toBe(12);
+  expect(first.documents[0].fileName).toBe("bolletta-12.pdf");
+  expect(JSON.stringify(first)).not.toContain(SENSITIVE_MARKER);
+  expect(first.documents[0]).not.toHaveProperty("analysis");
+  const next = await page.request.post("/api/documents/search", {
+    data: { query: { review: "incompleti", sort: "old" }, cursor: first.nextCursor },
+  });
+  expect((await next.json()).documents).toHaveLength(2);
+  expect((await (await search({ text: "fornitore" })).json()).total).toBe(12);
+});

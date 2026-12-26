@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import ArchiveSearch from "@/components/ArchiveSearch";
 import ProfileManager from "@/components/ProfileManager";
 import ProfileDashboard from "@/components/ProfileDashboard";
 import { TEXTS } from "@/lib/config/texts";
@@ -81,7 +82,9 @@ export default async function DocumentsPage({ searchParams }: {
             <p className="text-sm text-muted">Nessun profilo disponibile.</p>
           </div>
         ) : (
-          <ProfileDashboard profiles={dashboardProfiles} profileOptions={profileOptions} filter={filter} selectedProfileId={selected?.id} />
+          <ArchiveSearch key={JSON.stringify([userId, selected?.id, filter])} profiles={profileOptions} profile={selected?.id} review={filter}>
+            <ProfileDashboard profiles={dashboardProfiles} profileOptions={profileOptions} filter={filter} selectedProfileId={selected?.id} />
+          </ArchiveSearch>
         )}
         <ProfileManager profiles={profileOptions} />
       </div>

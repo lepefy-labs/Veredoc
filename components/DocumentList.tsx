@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchArchive, type ArchiveQuery } from "@/lib/dashboard/search";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import { DOCUMENTO_LABEL } from "@/lib/config/constants";
 import { AnalysisStatus, ProfileKind } from "@prisma/client";
 import { DASHBOARD_DOCUMENT_PAGE_SIZE, type DashboardDocumentPage, type ReviewFilter } from "@/lib/dashboard/summary";
 
-interface ProfileOption {
+export interface ProfileOption {
   id: string;
   label: string;
   kind: ProfileKind;
@@ -20,7 +21,9 @@ interface DocumentListProps {
   initialPage: DashboardDocumentPage;
   documentCount: number;
   profiles: ProfileOption[];
-  currentProfileId: string;
+  currentProfileId?: string;
+  search?: ArchiveQuery;
+  onChanged?: () => void;
   filter: ReviewFilter | null;
 }
 
@@ -38,7 +41,7 @@ function ConfirmDialog({ onConfirm, onCancel, loading }: { onConfirm: () => void
   );
 }
 
-export default function DocumentList({ initialPage, documentCount, profiles, currentProfileId, filter }: DocumentListProps) {
+export default function DocumentList({ initialPage, documentCount, profiles, currentProfileId, filter, search, onChanged }: DocumentListProps) {
   const router = useRouter();
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -57,11 +60,16 @@ export default function DocumentList({ initialPage, documentCount, profiles, cur
     setLoadingPage(true);
     setPageError("");
     try {
-      const query = new URLSearchParams({ cursor: extra.nextCursor });
-      if (filter) query.set("filtro", filter);
-      const response = await fetch(`/api/profiles/${encodeURIComponent(currentProfileId)}/documents?${query}`);
-      if (!response.ok) throw new Error("Pagina non disponibile");
-      const page: DashboardDocumentPage = await response.json();
+      let page: DashboardDocumentPage;
+      if (search) page = await fetchArchive(search, extra.nextCursor);
+      else {
+        if (!currentProfileId) throw new Error("Profilo mancante");
+        const query = new URLSearchParams({ cursor: extra.nextCursor });
+        if (filter) query.set("filtro", filter);
+        const response = await fetch(`/api/profiles/${encodeURIComponent(currentProfileId)}/documents?${query}`);
+        if (!response.ok) throw new Error("Pagina non disponibile");
+        page = await response.json();
+      }
       const loadedIds = new Set(allDocuments.map((document) => document.id));
       setExtra((previous) => ({
         documents: [...previous.documents, ...page.documents.filter((document) => !loadedIds.has(document.id))],
@@ -83,6 +91,7 @@ export default function DocumentList({ initialPage, documentCount, profiles, cur
         setRowError((prev) => ({ ...prev, [id]: data.error ?? "Errore durante l'eliminazione." }));
       } else {
         setHiddenIds((prev) => [...prev, id]);
+        onChanged?.();
         router.refresh();
       }
     } catch {
@@ -94,7 +103,7 @@ export default function DocumentList({ initialPage, documentCount, profiles, cur
   }
 
   async function handleMove(id: string, profileId: string) {
-    if (profileId === currentProfileId) return;
+    if (profileId === documents.find(doc => doc.id === id)?.profileId) return;
     setMovingId(id);
     setRowError((prev) => ({ ...prev, [id]: "" }));
     try {
@@ -109,6 +118,7 @@ export default function DocumentList({ initialPage, documentCount, profiles, cur
         return;
       }
       setHiddenIds((prev) => [...prev, id]);
+      onChanged?.();
       router.refresh();
     } catch {
       setRowError((prev) => ({ ...prev, [id]: "Errore di rete." }));
@@ -147,7 +157,7 @@ export default function DocumentList({ initialPage, documentCount, profiles, cur
                   </div>
                   <div className="max-w-32 text-right wrap-anywhere">
                     {importo !== null && <p className="font-mono text-sm font-bold text-ink">{importo.toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" })}</p>}
-                    <p className="mt-0.5 text-xs text-muted">Caricato il<br />{new Date(doc.createdAt).toLocaleDateString("it-IT")}</p>
+                    <p className="mt-0.5 text-xs text-muted">Caricato il<br />{new Date(doc.createdAt).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}</p>
                   </div>
                 </div>
                 {doc.review && <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 rounded-lg bg-page px-3 py-2 text-sm leading-5 text-ink">
