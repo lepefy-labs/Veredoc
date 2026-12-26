@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import CafChecklist from "@/components/pratiche/CafChecklist";
 import GuideChecks from "@/components/pratiche/GuideChecks";
+import GuideSimulation from "@/components/pratiche/GuideSimulation";
+import { guideExercises } from "@/lib/pratiche/guide-exercises";
 import GuideDecision from "@/components/pratiche/GuideDecision";
 import { ChecklistSession } from "@/components/pratiche/ChecklistAccount";
 import { checklistAccount } from "@/lib/pratiche/saved-checklists";
@@ -74,10 +76,15 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
   const withDecision = (checklist: ReactNode) => {
     const body = <><GuideChecks edition={item.versionId} />{checklist}</>;
     if (!path || !checks) return body;
+    const sources = { 0: checks[0], 1: checks[1], guide: item.guide.source };
+    const cases = guideExercises(item.versionId, path).map(exercise => ({
+      ...exercise, source: sources[exercise.outcome.source],
+    }));
     return (
       <ChecklistSession key={JSON.stringify([identity, account && account !== "unavailable" ? account.userId : account])}
         identity={identity} account={account} path={path} titles={item.guide.documents.map(({ title }) => title)} transfer={bozza === "1"}>
-        <GuideDecision path={path} sources={{ 0: checks[0], 1: checks[1], guide: item.guide.source }}>
+        <GuideDecision path={path} sources={sources}>
+          <GuideSimulation cases={cases} />
           {body}
         </GuideDecision>
       </ChecklistSession>
@@ -177,6 +184,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
           <p className="hidden text-lg font-bold text-ink lg:block">In questa guida</p>
           <ul className="flex flex-wrap gap-x-5 lg:mt-2 lg:flex-col lg:divide-y lg:divide-line">
             {path && checks && <li><a href="#percorso" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Il tuo percorso</a></li>}
+            {path && checks && <li><a href="#simulazione" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Simulazioni ed esempi</a></li>}
             {checks && <li><a href="#prima" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Prima di iniziare</a></li>}
             {slug !== "controllare-permesso-di-soggiorno" && <li><a href="#documenti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Lista dei documenti</a></li>}
             {slug === "controllare-permesso-di-soggiorno" && <li><a href="#documenti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Dove trovare il numero</a></li>}

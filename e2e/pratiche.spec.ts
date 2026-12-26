@@ -991,3 +991,87 @@ test("@mobile le date personali restano associate alla checklist anche dopo una 
   await expect(button("Aggiungi scadenza o promemoria")).toBeVisible();
   await expect(card).toContainText("1 su 7 disponibili");
 });
+
+test("@mobile simulazione DSU con scheda compilata, calcolo e checklist indipendente", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  await page.goto(`/guide/${slug}`);
+  const checked = page.locator("#documenti").getByRole("checkbox").first();
+  await checked.check();
+  const path = page.locator("#percorso");
+  await path.getByRole("radio", { name: "Conti e risparmi" }).check();
+  await page.getByRole("link", { name: "Simulazioni ed esempi" }).click();
+  const lab = page.locator("#simulazione");
+  await lab.getByRole("button", { name: /^Affitto/ }).click();
+  await lab.getByRole("button", { name: "550 €", exact: true }).click();
+  await expect(lab.getByText("Riprova.", { exact: true })).toBeVisible();
+  await lab.getByRole("button", { name: "6.600 €", exact: true }).click();
+  await expect(lab.getByText(/Risposta corretta/)).toBeVisible();
+  const input = lab.getByLabel("Canone mensile (€)");
+  await input.fill("675,25");
+  await expect(lab.getByText(/8.103,00/)).toBeVisible();
+  await input.fill("");
+  await expect(lab.getByText(/richiede un valore/)).toBeVisible();
+  await lab.getByText("Ripristina i valori").click();
+  await expect(input).toHaveValue("550");
+  await expect(checked).toBeChecked();
+  await expect(path.getByRole("radio", { name: "Conti e risparmi" })).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.emulateMedia({ media: "print" });
+  await expect(lab).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await lab.getByRole("button", { name: "Conto corrente" }).click();
+  await expect(input).toHaveCount(0);
+  await lab.getByText("Mostra la soluzione").click();
+  await expect(lab.getByText(/Scheda compilata/)).toBeVisible();
+  await lab.getByText("Chiudi e azzera").click();
+  await expect(lab.getByText(/Scheda compilata/)).toHaveCount(0);
+});
+
+test("@mobile simulazione bolletta confronta i periodi e distingue debito e credito", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_lettura_bolletta_1", "come-leggere-bolletta-luce-gas");
+  await page.goto(`/guide/${slug}#simulazione`);
+  const lab = page.locator("#simulazione");
+  for (const name of ["Prezzo del gas", "Consumi di luce", "Ricalcolo"]) {
+    await lab.getByRole("button", { name: new RegExp("^" + name) }).click();
+    await lab.getByText("Mostra la soluzione").click();
+    if (name === "Prezzo del gas") {
+      await expect(lab.getByText(/0,45 €\/Smc/).first()).toBeVisible();
+      await lab.getByLabel("Consumo (Smc)").fill("0");
+      await expect(lab.getByText(/maggiore di zero/)).toBeVisible();
+    } else if (name === "Consumi di luce") {
+      await lab.getByLabel("Giorni del secondo periodo").fill("30");
+      await expect(lab.getByText(/più alto/)).toBeVisible();
+    } else {
+      await lab.getByLabel(/negativo se a credito/).fill("-12");
+      await expect(lab.getByText(/56,00/)).toBeVisible();
+    }
+  }
+  await page.reload();
+  await expect(lab.locator("input")).toHaveCount(0);
+});
+
+test("le simulazioni delle 14 guide mostrano 42 schede complete con la fonte", async ({ page }) => {
+  test.setTimeout(90_000);
+  for (const [edition, route] of [
+    ["pv_isee_1", "preparazione-dsu-isee"], ["pv_isee_corrente_1", "isee-corrente"],
+    ["pv_assegno_unico_1", "assegno-unico"], ["pv_bonus_nido_1", "bonus-asilo-nido"],
+    ["pv_bonus_nuovi_nati_2026_1", "bonus-nuovi-nati-2026"], ["pv_bonus_sociale_1", "bonus-sociale-luce-gas-acqua"],
+    ["pv_lettura_bolletta_1", "come-leggere-bolletta-luce-gas"], ["pv_voltura_subentro_1", "voltura-o-subentro-luce-gas"],
+    ["pv_residenza_1", "cambio-residenza"], ["pv_certificati_1", "certificati-anagrafici"],
+    ["pv_permesso_famiglia_1", "permesso-soggiorno-motivi-familiari"], ["pv_ricongiungimento_1", "ricongiungimento-familiare"],
+    ["pv_controllo_permesso_1", "controllare-permesso-di-soggiorno"], ["pv_cittadinanza_residenza_1", "cittadinanza-italiana-per-residenza"],
+  ]) {
+    const slug = await createPublishedFixture(edition, route);
+    await page.goto(`/guide/${slug}#simulazione`);
+    const lab = page.locator("#simulazione");
+    const cases = lab.locator('button[aria-controls="simulation-case"]');
+    await expect(cases).toHaveCount(3);
+    for (let i = 0; i < 3; i++) {
+      await cases.nth(i).click();
+      await expect(lab.locator("dd").filter({ hasText: "Da completare" })).toHaveCount(1);
+      await lab.getByText("Mostra la soluzione").click();
+      await expect(lab.locator("dd").filter({ hasText: "Da completare" })).toHaveCount(0);
+      await expect(lab.locator('a[href^="https://"]')).toHaveCount(1);
+    }
+  }
+});
