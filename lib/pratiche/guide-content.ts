@@ -1,3 +1,4 @@
+import { eventGuides } from "./event-guides.ts";
 export type PracticalGuide = {
   destination: string;
   destinationHeading?: string;
@@ -17,6 +18,7 @@ export type PracticalGuide = {
 
 // Riepiloghi per le versioni pilota pubblicate. Una nuova versione richiede una propria revisione dei testi.
 const guides: Readonly<Record<string, PracticalGuide>> = {
+  ...Object.fromEntries(eventGuides.map(entry => [entry.versionId, entry.guide])),
   pv_permesso_famiglia_1: {
     destination: "Per il primo rilascio dopo il ricongiungimento, contatta lo Sportello Unico che ha rilasciato il nulla osta per il Modulo 1. Presenta il kit in un ufficio postale Sportello Amico. Per il rinnovo, controlla gli allegati e consegna il kit allo Sportello Amico.",
     link: {

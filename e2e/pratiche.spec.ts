@@ -1,3 +1,4 @@
+import { eventGuides } from "../lib/pratiche/event-guides";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { expect, test } from "@playwright/test";
@@ -1085,9 +1086,10 @@ test("@mobile simulazione bolletta confronta i periodi e distingue debito e cred
   await expect(lab.locator("input")).toHaveCount(0);
 });
 
-test("le simulazioni delle 14 guide mostrano 42 schede complete con la fonte", async ({ page }) => {
+test("le simulazioni delle 21 guide mostrano 63 schede complete con la fonte", async ({ page }) => {
   test.setTimeout(90_000);
   for (const [edition, route] of [
+    ...eventGuides.map(g => [g.versionId, g.slug]),
     ["pv_isee_1", "preparazione-dsu-isee"], ["pv_isee_corrente_1", "isee-corrente"],
     ["pv_assegno_unico_1", "assegno-unico"], ["pv_bonus_nido_1", "bonus-asilo-nido"],
     ["pv_bonus_nuovi_nati_2026_1", "bonus-nuovi-nati-2026"], ["pv_bonus_sociale_1", "bonus-sociale-luce-gas-acqua"],
@@ -1096,7 +1098,7 @@ test("le simulazioni delle 14 guide mostrano 42 schede complete con la fonte", a
     ["pv_permesso_famiglia_1", "permesso-soggiorno-motivi-familiari"], ["pv_ricongiungimento_1", "ricongiungimento-familiare"],
     ["pv_controllo_permesso_1", "controllare-permesso-di-soggiorno"], ["pv_cittadinanza_residenza_1", "cittadinanza-italiana-per-residenza"],
   ]) {
-    const slug = await createPublishedFixture(edition, route);
+    const slug = await createPublishedFixture(edition, route, eventGuides.find(g => g.versionId === edition)?.title);
     await page.goto(`/guide/${slug}#simulazione`);
     const lab = page.locator("#simulazione");
     const cases = lab.locator('button[aria-controls="simulation-case"]');
@@ -1145,4 +1147,20 @@ test("@mobile assistente pratica segue risposte e documenti e invia solo riferim
   await expect(panel).toContainText("Istruzioni dalla guida pubblicata.");
   await expect(step.getByRole("checkbox")).not.toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("@mobile dalle nuove guide alla checklist personalizzata", async ({ page }) => {
+  for (const guide of eventGuides) {
+    await createPublishedFixture(guide.versionId, guide.slug, guide.title);
+    await page.goto("/guide/" + guide.slug);
+    await expect(page.locator("#prima a")).toHaveCount(2);
+    const first = guide.path.options[0];
+    if (!("fields" in first)) throw Error(guide.slug);
+    await page.locator("#percorso").getByRole("radio", { name: first.choice, exact: true }).check();
+    await expect(page.locator("#documenti")).toContainText(first.preparation.title);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), guide.slug).toBe(true);
+  }
+  await page.goto("/guide?q=come+faccio+la+dis+coll");
+  await page.locator('a[href="/guide/dis-coll"]').first().click();
+  await expect(page.getByRole("heading", { name: "DIS-COLL per collaboratori" })).toBeVisible();
 });

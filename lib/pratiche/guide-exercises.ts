@@ -1,3 +1,4 @@
+import { eventGuides } from "./event-guides.ts";
 import type { GuideOutcome, GuidePath } from "./guide-paths.ts";
 import type { Lab } from "./guide-labs.ts";
 
@@ -5,6 +6,7 @@ import type { Lab } from "./guide-labs.ts";
 // explanation come from the same outcome as the user's preparation sheet.
 type Prompt = [choice: string, caseName: string, context: string, fieldLabel: string, alternative: string, lab?: Lab];
 const prompts: Record<string, Prompt[]> = {
+  ...Object.fromEntries(eventGuides.map(entry => [entry.versionId, entry.prompts])),
   pv_isee_1: [
     ["Sì, ho entrambi", "Conto corrente", "La banca indica un saldo finale di 1.240 € e una media annua di 2.035,60 €. Quale cifra indica la giacenza media?", "Giacenza media 2024", "1.240,00 €"],
     ["Mi manca un dato", "Certificazione incompleta", "Il prospetto mostra solo il saldo. Come completi la scheda di preparazione?", "Giacenza media 2024", "680,00 € come il saldo"],

@@ -13,10 +13,6 @@ export const dynamic = "force-dynamic";
 
 const featuredSlugs = ["preparazione-dsu-isee", "cambio-residenza", "assegno-unico"];
 const examples = ["Ho cambiato casa", "Bolletta troppo alta", "Mi è scaduto il permesso"];
-const topics = [
-  ...guideTopics,
-  { id: "lavoro" as const, title: "Lavoro e reddito", description: "Leggi le voci della tua busta paga.", href: "/guide?q=busta+paga" },
-];
 
 const action = "inline-flex min-h-11 items-center font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
@@ -62,7 +58,7 @@ export default async function Home() {
         <section aria-labelledby="home-topics">
           <h2 id="home-topics" className="text-2xl font-bold tracking-tight text-ink">Esplora per argomento</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {topics.map(({ id, title, description, href }) => <li key={id}>
+            {guideTopics.map(({ id, title, description, href }) => <li key={id}>
               <Link href={href} className="vd-card group flex h-full items-center gap-3 p-4 lg:flex-col lg:items-start hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 <GuideTopicIcon topic={id} />
                 <span className="min-w-0 flex-1"><span className="font-semibold text-ink group-hover:text-brand">{title}</span>

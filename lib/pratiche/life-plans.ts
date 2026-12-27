@@ -110,10 +110,10 @@ export const plans: LifePlan[] = [
         ][energy],
         source: "energia", guide: "voltura-o-subentro-luce-gas", documents: [identity, address, "POD luce e PDR gas, se presenti, e letture alla consegna"],
       });
-      tasks.push({ id: "tari", title: "Controlla la TARI nelle due abitazioni", source: "comune",
+      tasks.push({ id: "tari", guide: "tari-trasloco", title: "Controlla la TARI nelle due abitazioni", source: "comune",
         detail: "Chiedi agli uffici tributi dei Comuni coinvolti chi deve dichiarare ingresso, variazione o cessazione e con quali termini. Verifica anche per un soggiorno breve.",
         documents: [address, "Superficie e dati catastali, eventuale codice utenza precedente"] });
-      if (health === 0) tasks.push({ id: "medico", title: "Verifica se puoi mantenere il medico", source: "salute",
+      if (health === 0) tasks.push({ id: "medico", guide: "cambio-medico", title: "Verifica se puoi mantenere il medico", source: "salute",
         detail: "Contatta l’ASL di destinazione per la scelta del medico o del pediatra. Per un soggiorno temporaneo chiedi se puoi richiedere assistenza a termine.",
         documents: [identity, "Tessera sanitaria"] });
       return tasks;
@@ -131,10 +131,10 @@ export const plans: LifePlan[] = [
     ],
     tasks: ([registered, benefit, updated, nursery]) => {
       const tasks: Task[] = [];
-      if (!registered) tasks.push({ id: "nascita", title: "Dichiara la nascita", source: "nascita",
+      if (!registered) tasks.push({ id: "nascita", guide: "dichiarazione-nascita", title: "Dichiara la nascita", source: "nascita",
         detail: "Per una nascita in Italia scegli una sola via. Entro 3 giorni presso la direzione sanitaria del centro di nascita oppure entro 10 giorni presso il Comune competente. Se il termine è passato contatta subito lo stato civile.",
         documents: [identity, "Attestazione di nascita rilasciata dalla struttura o da chi ha assistito al parto"] });
-      tasks.push({ id: "pediatra", title: "Verifica il codice fiscale e scegli il pediatra", source: "salute",
+      tasks.push({ id: "pediatra", guide: "primo-pediatra", title: "Verifica il codice fiscale e scegli il pediatra", source: "salute",
         detail: "Dopo la registrazione verifica il codice fiscale del bambino. Chiedi all’ASL come iscriverlo al servizio sanitario e scegliere il pediatra.",
         documents: [identity, child] });
       if (updated) tasks.push(isee(false));
@@ -166,11 +166,11 @@ export const plans: LifePlan[] = [
         detail: "Contatta subito INPS o un patronato con il contratto. Dimissioni e accordi richiedono una verifica delle eccezioni, come la giusta causa. Per lavoro agricolo o autonomo chiedi quale tutela e quale termine si applicano.",
         source: collab ? "discoll" : "naspi", documents: [identity, work, "Eventuali prove del motivo della cessazione"] });
       if (kind !== 2) {
-        tasks.push({ id: collab ? "discoll" : "naspi", title: collab ? "Verifica la DIS-COLL" : "Verifica la NASpI",
+        tasks.push({ id: collab ? "discoll" : "naspi", guide: collab ? "dis-coll" : "naspi", title: collab ? "Verifica la DIS-COLL" : "Verifica la NASpI",
           detail: (collab ? "Verifica iscrizione esclusiva alla Gestione Separata, contributi e perdita involontaria del lavoro." : "Verifica categoria assicurata, contributi e disoccupazione involontaria.") +
             " Di norma hai 68 giorni dalla cessazione per la domanda. Controlla subito decorrenza, eccezioni e sospensioni con INPS prima di calcolare la scadenza.",
           source: collab ? "discoll" : "naspi", documents: [identity, work, "Estratto contributivo e dati per l’accredito"] });
-        tasks.push({ id: "siisl", title: "Se ricevi l’indennità, accedi al SIISL", source: "siisl",
+        tasks.push({ id: "siisl", guide: "siisl-pad", title: "Se ricevi l’indennità, accedi al SIISL", source: "siisl",
           detail: "Entro 15 giorni dall’inizio della fruizione di NASpI o DIS-COLL accedi alla piattaforma, completa il curriculum e sottoscrivi il Patto di attivazione digitale. Segui le indicazioni del Centro per l’impiego.",
           documents: ["Comunicazione INPS con decorrenza e curriculum aggiornato"] });
       }
@@ -183,6 +183,7 @@ export const plans: LifePlan[] = [
 
 export function matchingPlans(query: string) {
   const clean = query.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ");
+  if (/\bnon ho perso (?:il )?lavoro\b/.test(clean)) return [];
   return plans.filter(p => p.match.test(clean));
 }
 

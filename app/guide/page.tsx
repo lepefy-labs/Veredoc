@@ -102,7 +102,7 @@ export default async function GuidesPage({ searchParams }: Props) {
       {!query && <PlanCards />}
       <nav aria-label="Argomenti delle guide" className="mt-9">
         <h2 className="text-xl font-bold text-ink">Esplora per argomento</h2>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {guideTopics.map(({ id, title, description, href }) => (
             <li key={id}>
               <Link href={href} className="vd-card group flex h-full gap-3 p-4 lg:flex-col">
@@ -119,10 +119,11 @@ export default async function GuidesPage({ searchParams }: Props) {
 
       {!query && [...guideTopics, { id: "altre", title: "Altre guide" }].map(({ id, title }) => {
         const entries = guides.filter(({ slug }) => (guideNavigation[slug]?.topic ?? "altre") === id);
-        if (!entries.length) return null;
+        if (!entries.length && id !== "lavoro") return null;
         return (
           <section key={id} id={id} aria-labelledby={`topic-${id}`} className="mt-9 scroll-mt-24">
             <h2 id={`topic-${id}`} className="text-xl font-bold text-ink">{title}</h2>
+            {id === "lavoro" && <Link className={linkClass} href="/guide?q=busta+paga">Leggi la tua busta paga →</Link>}
             <ul className="mt-3 grid gap-3 sm:grid-cols-2">
               {entries.map(({ slug, title, description, guide }) => (
                 <li key={slug} className="vd-card relative flex flex-col p-4 sm:p-5 focus-within:ring-2 focus-within:ring-brand">

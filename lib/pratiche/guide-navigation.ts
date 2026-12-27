@@ -4,14 +4,22 @@ export const immigrationTopicPath = "/guide/temi/permessi-e-cittadinanza";
 
 export const guideTopics = [
   { id: "immigrazione", title: "Permessi e cittadinanza", description: "Rilascio, rinnovo, ricongiungimento e stato della pratica.", href: immigrationTopicPath },
-  { id: "casa", title: "Casa e residenza", description: "Cambio di residenza e certificati anagrafici.", href: "/guide#casa" },
+  { id: "casa", title: "Casa e residenza", description: "Residenza, certificati, TARI e scelta del medico.", href: "/guide#casa" },
   { id: "utenze", title: "Bollette e utenze", description: "Leggi la bolletta, cambia intestatario o controlla il bonus sociale.", href: "/guide#utenze" },
+  { id: "lavoro", title: "Lavoro e reddito", description: "Disoccupazione, SIISL e lettura della busta paga.", href: "/guide#lavoro" },
   { id: "famiglia", title: "ISEE, famiglia e bonus", description: "DSU, ISEE corrente e contributi per le famiglie.", href: familyTopicPath },
 ] as const;
 
 type TopicId = (typeof guideTopics)[number]["id"];
 
 export const guideNavigation: Readonly<Record<string, { topic: TopicId; audience: string; keywords: string }>> = {
+  "tari-trasloco": { topic: "casa", audience: "Chi entra o lascia un’abitazione, anche nello stesso Comune.", keywords: "tari tassa rifiuti trasloco affitto disdetta chiusura occupazione cessazione cambio casa" },
+  "cambio-medico": { topic: "casa", audience: "Chi cambia zona sanitaria o vive temporaneamente fuori sede.", keywords: "cambiare medico base famiglia domicilio sanitario scelta revoca asl trasloco" },
+  "dichiarazione-nascita": { topic: "famiglia", audience: "Chi deve registrare una nascita avvenuta in Italia.", keywords: "nascita neonato figlio registrare denuncia riconoscimento comune ospedale" },
+  "primo-pediatra": { topic: "famiglia", audience: "Chi deve iscrivere il neonato al servizio sanitario.", keywords: "neonato pediatra scelta asl codice fiscale tessera sanitaria iscrizione bambino" },
+  naspi: { topic: "lavoro", audience: "Chi ha perso un lavoro dipendente e vuole verificare la tutela applicabile.", keywords: "naspi disoccupazione licenziamento scadenza dimissioni requisiti contributi indennità domanda" },
+  "dis-coll": { topic: "lavoro", audience: "Collaboratori, assegnisti e dottorandi con borsa.", keywords: "discoll dis coll cococo collaborazione gestione separata disoccupazione contratto contributi" },
+  "siisl-pad": { topic: "lavoro", audience: "Chi riceve NASpI o DIS-COLL e deve attivarsi sulla piattaforma.", keywords: "siisl pad patto digitale did cv curriculum centro impiego accesso" },
   "permesso-soggiorno-motivi-familiari": { topic: "immigrazione", audience: "Chi è entrato con un visto per ricongiungimento o deve rinnovare il permesso per motivi familiari, codice 13.", keywords: "famiglia familiari kit posta rinnovo rilascio documenti carta soggiorno convivenza" },
   "ricongiungimento-familiare": { topic: "immigrazione", audience: "Chi soggiorna regolarmente in Italia con un titolo idoneo e vuole farsi raggiungere da un familiare che vive all’estero.", keywords: "famiglia familiari nulla osta visto ingresso sportello unico" },
   "controllare-permesso-di-soggiorno": { topic: "immigrazione", audience: "Chi ha già presentato una domanda di rilascio o rinnovo del permesso di soggiorno elettronico.", keywords: "permesso pronto stato pratica ricevuta ritiro controllare verificare assicurata questura" },
@@ -259,7 +267,23 @@ export function guideSearch(guides: readonly GuideSummary[], query: string): Sea
   const isee = /\b(isee|dsu)\b/.test(phrase);
   const hasCaf = /\bcaf\b/.test(phrase);
 
-  if (jobLoss) {
+  if (!negative || /\bnon (riesco|trovo|so)\b/.test(phrase)) {
+    const specific = [
+      [/\b(siisl|pad|patto di attivazione)\b/, "siisl-pad"],
+      [/\bdis ?coll\b/, "dis-coll"],
+      [/\bnaspi\b/, "naspi"],
+      [/\b(tari|tassa (sui )?rifiuti)\b/, "tari-trasloco"],
+      [/\bpediatra\b|codice fiscale.*(figli|neonat|bimb)/, "primo-pediatra"],
+      [/\bmedico (di (base|famiglia)|curante)\b|cambi\w* (il )?medico\b/, "cambio-medico"],
+      [/\b(dichiar\w*|registr\w*|denuncia) (la |di )?nascita\b/, "dichiarazione-nascita"],
+    ] as const;
+    const slugs = specific.filter(([pattern]) => pattern.test(phrase)).map(([, slug]) => slug);
+    const results = available(guides, ...slugs);
+    if (results.length) return { results };
+  }
+  if (jobLoss || (!negative && /\b(disoccupazione|licenziament[oi]|licenziat[oa])\b/.test(phrase))) {
+    const benefits = available(guides, "naspi", "dis-coll");
+    if (!isee && benefits.length) return { prompt: "Che tipo di rapporto è terminato?", results: [...benefits, ...available(guides, "isee-corrente")] };
     return {
       prompt: isee ? "Vuoi aggiornare l’ISEE?" : "Cerchi informazioni sull’ISEE dopo un cambio di lavoro?",
       hint: "Questa guida riguarda solo l’ISEE corrente. Per altri servizi cerca il nome della prestazione.",
@@ -300,7 +324,7 @@ export function guideSearch(guides: readonly GuideSummary[], query: string): Sea
   if (/\b(ho cambiato casa|cambio casa|trasloc[oa]|ho traslocato|mi sono trasferit[oa]|nuova casa)\b/.test(phrase)) {
     const utilities = /\b(utenze|gas|luce|bollett[ae]|voltura|subentro)\b/.test(phrase);
     const address = /\bresidenza\b/.test(phrase);
-    const slugs = ["cambio-residenza", "voltura-o-subentro-luce-gas"];
+    const slugs = ["cambio-residenza", "voltura-o-subentro-luce-gas", "tari-trasloco", "cambio-medico"];
     return { prompt: "Che cosa devi aggiornare?", results: available(guides, ...(utilities === address ? slugs : [slugs[utilities ? 1 : 0]])) };
   }
 
@@ -317,7 +341,7 @@ export function guideSearch(guides: readonly GuideSummary[], query: string): Sea
   }
   if (/\b(nat[oa] (mi[oa] |un |una )?(figli[oa]|bimb[oa]|bambin[oa])|ho avuto (un|una) (figli[oa]|bimb[oa]|bambin[oa])|nuov[oa] nat[oa])\b/.test(phrase)) {
     return { prompt: "Quale aiuto per la famiglia vuoi conoscere?", hint: "Controlla nella guida le date e i requisiti per il tuo caso.",
-      results: available(guides, "assegno-unico", "bonus-nuovi-nati-2026", "preparazione-dsu-isee") };
+      results: available(guides, "dichiarazione-nascita", "primo-pediatra", "assegno-unico", "bonus-nuovi-nati-2026", "preparazione-dsu-isee") };
   }
   if (/\b(stipendio|cedolino|busta paga)\b/.test(phrase) && /\b(bass[oa]|meno|calat[oa]|ridott[oa]|diminuit[oa]|trattenut[ae]|nett[oa])\b/.test(phrase)) {
     return { prompt: "Vuoi controllare le voci del cedolino?", results: [documentAnalysis] };

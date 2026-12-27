@@ -1,3 +1,4 @@
+import { eventGuides, eventGuide, reviewedOn } from "./event-guides";
 import { cache } from "react";
 import { catalog, praticheEnabled, praticheSchemaReady } from "./service";
 import { practicalGuide } from "./guide-content";
@@ -16,6 +17,9 @@ type PublicEdition = {
 };
 
 const PUBLIC_EDITIONS: readonly PublicEdition[] = [
+  ...eventGuides.map(({ slug, versionId, description }) => ({
+    slug, versionId, editorial: { description, reviewedOn, lastModified: reviewedOn },
+  })),
   {
     slug: "cambio-residenza",
     versionId: "pv_residenza_1",
@@ -163,7 +167,7 @@ export const publicGuides = cache(async () => {
       slug, versionId, title: item.title,
       description: editorial?.description ?? item.description,
       reviewedOn: editorial?.reviewedOn,
-      lastModified: guideChecks(versionId) ? guideUpdate : editorial?.lastModified,
+      lastModified: eventGuide(versionId) ? reviewedOn : guideChecks(versionId) ? guideUpdate : editorial?.lastModified,
       guide,
     }];
   });

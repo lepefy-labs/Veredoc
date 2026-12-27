@@ -1,3 +1,5 @@
+import { practiceSources } from "./event-sources.ts";
+
 export type Answer = string | string[] | boolean;
 export type Condition = { questionId: string; equals: string | boolean };
 export type Question = {
@@ -58,6 +60,9 @@ export function isOfficialUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
+    // Approve only the reviewed local service pages, never an entire municipal domain.
+    if (url === "https://siisl.lavoro.gov.it/") return true;
+    if (Object.values(practiceSources).some(([, href]) => href === url)) return true;
     const host = parsed.hostname.toLowerCase();
     return host === "anagrafenazionale.interno.it" || host.endsWith(".anagrafenazionale.interno.it") || host === "sc.anpr.interno.it" || host === "interno.gov.it" || host.endsWith(".interno.gov.it") || host === "inps.it" || host.endsWith(".inps.it") || host === "www.portaleimmigrazione.it" || host === "portaleservizi.dlci.interno.it" || host === "questure.poliziadistato.it" || host === "arera.it" || host === "www.arera.it" || host === "normattiva.it" || host.endsWith(".normattiva.it") || host === "agenziaentrate.gov.it" || host.endsWith(".agenziaentrate.gov.it");
   } catch { return false; }
