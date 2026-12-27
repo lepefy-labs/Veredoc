@@ -24,15 +24,18 @@ export default async function ImmigrationTopicPage() {
   const entries = immigrationDirectory(await publicGuides());
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-4 sm:px-6 sm:py-8">
       <nav aria-label="Percorso">
         <ol className="flex flex-wrap items-center gap-x-2 text-sm">
           <li><Link href="/guide" className="inline-flex min-h-11 items-center font-semibold text-brand underline">Guide</Link></li>
           <li><span aria-hidden="true" className="mr-2 text-muted">/</span><span aria-current="page" className="text-muted">Permessi e cittadinanza</span></li>
         </ol>
       </nav>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Permessi e cittadinanza</h1>
-      <p className="mt-3 max-w-xl leading-7 text-muted">Scegli cosa devi fare per trovare i documenti e il servizio ufficiale. Le richieste si presentano sui siti e agli sportelli degli enti indicati.</p>
+      <header className="vd-hero mt-2 rounded-3xl border border-line p-5 sm:p-7">
+        <p className="vd-kicker">Guide per argomento</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Permessi e cittadinanza</h1>
+        <p className="mt-3 max-w-xl leading-7 text-muted">Scegli cosa devi fare per trovare i documenti e il servizio ufficiale. Le richieste si presentano sui siti e agli sportelli degli enti indicati.</p>
+      </header>
 
       <nav aria-label="Scegli cosa devi fare" className="mt-6 rounded-xl border border-brand/20 bg-brand-soft p-4">
         <ul className="grid gap-x-5 sm:grid-cols-2">

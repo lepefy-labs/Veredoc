@@ -38,11 +38,12 @@ export default async function GuidesPage({ searchParams }: Props) {
   const { results, prompt, hint, permitStatus } = guideSearch(guides, query);
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
-      <div className="grid grid-cols-1 items-center gap-5 rounded-3xl bg-brand-dark p-5 text-white sm:p-8 lg:grid-cols-[4fr_5fr] lg:gap-10">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6 sm:py-8">
+      <div className="vd-hero grid grid-cols-1 items-center gap-4 rounded-3xl border border-line p-4 text-ink sm:p-8 lg:grid-cols-[4fr_5fr] lg:gap-10">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">Guide per le pratiche</h1>
-          {!query && <p className="mt-3 leading-7">Scopri quali documenti servono, dove inviare la richiesta e come seguirla. Puoi usare e stampare le checklist senza registrarti.</p>}
+          <p className="vd-kicker">Biblioteca delle pratiche</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Guide per le pratiche</h1>
+          {!query && <p className="mt-2 text-sm leading-6 text-muted sm:text-base">Scopri quali documenti servono, dove inviare la richiesta e come seguirla. Puoi usare e stampare le checklist senza registrarti.</p>}
         </div>
         <GuideSearchForm id="guide-search" query={query} />
       </div>
@@ -66,7 +67,7 @@ export default async function GuidesPage({ searchParams }: Props) {
           {results.length ? (
             <ul className="mt-4 grid max-w-3xl gap-3">
               {results.map(({ title, href, description, authority }) => (
-                <li key={href + title} className="relative rounded-xl border border-line bg-white px-5 py-4 hover:border-brand focus-within:ring-2 focus-within:ring-brand">
+                <li key={href + title} className="vd-card relative px-5 py-4 focus-within:ring-2 focus-within:ring-brand">
                   <p className="text-sm font-medium text-ink">
                     {authority ? "Sito ufficiale · " + authority + " ↗" : href.startsWith("/analisi?") ? "Esempio gratuito · Senza accesso" :
                       href === cafPath ? "Promemoria gratuito" : "Guida gratuita"}
@@ -99,7 +100,7 @@ export default async function GuidesPage({ searchParams }: Props) {
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {guideTopics.map(({ id, title, description, href }) => (
             <li key={id}>
-              <Link href={href} className="group flex h-full gap-3 rounded-2xl border border-line bg-white p-4 hover:border-brand/50 hover:shadow-sm lg:flex-col">
+              <Link href={href} className="vd-card group flex h-full gap-3 p-4 lg:flex-col">
                 <GuideTopicIcon topic={id} />
                 <span>
                   <span className="font-bold text-ink underline-offset-4 group-hover:text-brand group-hover:underline">{title}</span>
@@ -119,7 +120,7 @@ export default async function GuidesPage({ searchParams }: Props) {
             <h2 id={`topic-${id}`} className="text-xl font-bold text-ink">{title}</h2>
             <ul className="mt-3 grid gap-3 sm:grid-cols-2">
               {entries.map(({ slug, title, description, guide }) => (
-                <li key={slug} className="relative flex flex-col rounded-2xl border border-line bg-white p-5 hover:border-brand/50 focus-within:ring-2 focus-within:ring-brand">
+                <li key={slug} className="vd-card relative flex flex-col p-4 sm:p-5 focus-within:ring-2 focus-within:ring-brand">
                   <h3 className="text-lg font-semibold text-brand-dark"><Link href={`/guide/${slug}`} className="after:absolute after:inset-0 hover:underline">{title}</Link></h3>
                   <p className="mt-2 flex-1 text-sm leading-6 text-ink">{description}</p>
                   <p className="mt-4 flex items-center justify-between border-t border-line pt-3 text-sm text-muted">

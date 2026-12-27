@@ -1,3 +1,5 @@
+import ChecklistArt from "@/components/ui/ChecklistArt";
+import GuideTopicIcon from "@/components/pratiche/GuideTopicIcon";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -136,9 +138,11 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
 
   return (
     <main className="public-guide-print mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-4 sm:px-6 sm:pb-12 print:max-w-none print:p-0">
-      <div className="mx-auto max-w-3xl lg:mx-0">
+      <div className="vd-hero relative mx-auto max-w-3xl rounded-3xl border border-line px-4 pt-2 pb-4 sm:px-7 sm:pt-4 sm:pb-6 lg:max-w-none lg:pr-[18rem] print:border-0 print:bg-none print:p-0">
+        <div className="absolute top-1/2 right-8 hidden -translate-y-1/2 lg:block print:hidden"><ChecklistArt /></div>
         <nav aria-label="Percorso" className="print:hidden">
           <ol className="flex flex-wrap items-center gap-x-2 text-sm">
+            {topic && <li aria-hidden="true"><GuideTopicIcon topic={topic.id} /></li>}
             <li><Link href="/guide" className="inline-flex min-h-11 items-center font-semibold text-brand underline">Tutte le guide</Link></li>
             {topic && (
               <li>
@@ -148,15 +152,15 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
             )}
           </ol>
         </nav>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight text-balance text-ink sm:text-4xl">{item.title}</h1>
-        <p className="mt-3 leading-7 text-ink">{item.description}</p>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-balance text-ink min-[375px]:text-3xl sm:text-4xl">{item.title}</h1>
+        <p className="mt-2 leading-6 text-ink sm:leading-7">{item.description}</p>
         {supportsCaf(item) && (
-          <Link href={cafPath} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-brand-dark hover:underline print:hidden">
+          <Link href={cafPath} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-brand/30 bg-white px-4 py-3 text-brand-dark hover:underline print:hidden">
             <strong>Hai un appuntamento al CAF?</strong>
             <span className="font-semibold">Prepara il promemoria →</span>
           </Link>
         )}
-        {navigation && <p className="mt-2 leading-7 text-muted"><strong className="font-semibold text-ink">A chi serve.</strong> {navigation.audience}</p>}
+        {navigation && <p className="mt-3 text-sm leading-6 text-muted sm:text-base"><strong className="font-semibold text-ink">A chi serve.</strong> {navigation.audience}</p>}
         {slug === "controllare-permesso-di-soggiorno" ? (
           <OfficialGuideLink href={item.guide.link.href} subject={slug}
             className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark print:hidden">
@@ -180,9 +184,9 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         )}
       </div>
       <div className="mx-auto max-w-3xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start lg:gap-8 print:block">
-        <nav aria-label="In questa guida" className="mt-6 border-y border-line py-2 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:rounded-2xl lg:border lg:bg-white lg:p-5 print:hidden">
+        <nav aria-label="In questa guida" className="mt-3 lg:mt-6 lg:max-h-[calc(100dvh-7rem)] lg:overflow-auto lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:rounded-2xl lg:border lg:border-line lg:bg-white lg:p-5 print:hidden">
           <p className="hidden text-lg font-bold text-ink lg:block">In questa guida</p>
-          <ul className="flex flex-wrap gap-x-5 lg:mt-2 lg:flex-col lg:divide-y lg:divide-line">
+          <ul className="flex gap-x-2 max-lg:overflow-x-auto max-lg:p-1 max-lg:[&_a]:rounded-xl max-lg:[&_a]:border max-lg:[&_a]:border-line max-lg:[&_a]:bg-white max-lg:[&_a]:px-3 max-lg:[&_a]:whitespace-nowrap max-lg:[&_a]:no-underline lg:mt-2 lg:flex-col lg:divide-y lg:divide-line">
             {path && checks && <li><a href="#percorso" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Il tuo percorso</a></li>}
             {path && checks && <li><a href="#simulazione" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Simulazioni ed esempi</a></li>}
             {checks && <li><a href="#prima" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Prima di iniziare</a></li>}

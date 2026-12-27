@@ -18,12 +18,12 @@
 
   /* Testo */
   --color-ink: #0f172a;
-  --color-muted: #64748b;
+  --color-muted: #53637c;
   --color-faint: #94a3b8;
 
   /* Superfici e bordi */
-  --color-line: #e2e8f0;
-  --color-page: #f7f9fc;
+  --color-line: #dce4ef;
+  --color-page: #f6f8fc;
   --color-chip: #f1f5f9;
 
   /* Semantici */
@@ -35,6 +35,65 @@
 
 body {
   font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+@layer components {
+  .vd-hero {
+    background: radial-gradient(ellipse at 95% 0%, #d2f6ee 0, transparent 46%),
+      linear-gradient(118deg, white, #eaf0ff);
+  }
+  .vd-caf {
+    background: radial-gradient(ellipse at 85% -25%, #477dff, transparent 65%),
+      linear-gradient(135deg, var(--color-brand), #102f91);
+    box-shadow: 0 15px 32px -18px #163ba877;
+  }
+  .vd-kicker {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    color: var(--color-brand-dark);
+    font-size: .73rem;
+    line-height: 1.4;
+    font-weight: 700;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+  }
+  .vd-kicker::before {
+    content: "";
+    width: 1.5rem;
+    height: .22rem;
+    border-radius: 1rem;
+    background: var(--color-success);
+  }
+  .vd-card {
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: white;
+    box-shadow: 0 3px 8px -5px #1c376229;
+  }
+  .vd-card:is(:hover, :focus-within) {
+    border-color: var(--color-brand);
+    box-shadow: 0 9px 22px -13px #14369140;
+  }
+  .vd-search {
+    box-shadow: 0 7px 20px -9px #102f9138;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .vd-card { transition: border-color .16s, box-shadow .16s; }
+  }
+  @media screen and (width < 40rem) {
+    html:has(.app-bottom-bar) {
+      scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    }
+    .public-guide-print :is(#percorso, #documenti, #simulazione, #dove, #passaggi, #prima, #esempio) {
+      padding: 1rem;
+    }
+    .public-guide-print table { overflow-wrap: anywhere; }
+    .public-guide-print :is(h1, h2, h3) { text-wrap: balance; }
+    .public-guide-print input:not([type=checkbox],[type=radio]), .public-guide-print select {
+      font-size: 1rem;
+    }
+  }
 }
 
 ::selection {

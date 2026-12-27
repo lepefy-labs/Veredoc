@@ -173,6 +173,41 @@ test("@mobile mostra documenti, passaggi e servizio ANPR prima della checklist",
   }
 });
 
+test("@mobile grafica responsiva di home, guide e dashboard", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": testIp() });
+  async function checkWidths() {
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 840 });
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), page.url()).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 390, height: 840 });
+  }
+  await page.setViewportSize({ width: 320, height: 840 });
+  await page.goto("/");
+  const header = page.getByRole("navigation", { name: "Principale" });
+  await page.evaluate(() => document.fonts.ready);
+  expect(await header.evaluate(el => el.clientHeight)).toBeLessThan(80);
+  await checkWidths();
+  await expect(page.getByRole("link", { name: "Prepara il promemoria" })).toBeInViewport();
+  await page.goto("/guide");
+  await checkWidths();
+  await page.goto(`/guide/${slug}`);
+  await checkWidths();
+  await page.getByRole("navigation", { name: "In questa guida" }).getByText("Lista dei documenti").click();
+  await expect(page.locator("#documenti")).toBeInViewport();
+
+  const email = uniqueEmail("grafica");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await checkWidths();
+  await expect(page.getByRole("link", { name: "Apri l’archivio" })).toBeInViewport();
+  await expect(page.getByRole("navigation", { name: "Navigazione app" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Scadenzario" }).getByText("Scadute")).toHaveCount(0);
+});
+
 test("@mobile le guide sono pubbliche e il link CAF conserva il percorso dopo il login", async ({ page }) => {
   const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
   const email = uniqueEmail("isee-caf");

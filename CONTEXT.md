@@ -1,6 +1,6 @@
 # CONTEXT.md — Veredoc
 
-> Aggiornato: 2026-11-23. Home orientata ai bisogni, attività e archivio documenti.
+> Fase 27. Home, guide e dashboard condividono gli stili in `app/globals.css`. Su mobile l’indice delle guide scorre in orizzontale e la navigazione dell’account resta in basso. Nella dashboard i filtri dello scadenzario compaiono solo in presenza di date salvate. Il test di layout in `e2e/pratiche.spec.ts` copre da 320 a 1280 px.
 
 ---
 

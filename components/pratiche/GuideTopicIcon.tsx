@@ -1,8 +1,12 @@
 import type { guideTopics } from "@/lib/pratiche/guide-navigation";
 
-type Topic = typeof guideTopics[number]["id"];
+type Topic = typeof guideTopics[number]["id"] | "lavoro";
 
 const icons = {
+  lavoro: {
+    color: "bg-sky-100 text-sky-900",
+    path: "M3 7h18v13H3zM8 7V4h8v3M3 12q9 5 18 0M12 13v3",
+  },
   immigrazione: {
     color: "bg-indigo-100 text-indigo-800",
     path: "M5 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5V3Zm0 14h14M9 10h6m-3-3v6m3.5-3a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z",

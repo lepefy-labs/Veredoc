@@ -68,7 +68,7 @@ function ReviewQueue({ index }: { index: Awaited<ReturnType<typeof readReviewInd
   const rows = [...priority.filter((item) => item.review?.uncertainAmount),
     ...priority.filter((item) => !item.review?.uncertainAmount)].slice(0, 3);
   return (
-    <section aria-label="Analisi da controllare" className="rounded-2xl border border-line bg-white text-ink">
+    <section id="controlli" aria-label="Analisi da controllare" className="scroll-mt-24 rounded-2xl border border-line bg-white text-ink">
       <div className="flex flex-wrap items-center justify-between gap-x-4 px-4 pt-4 sm:px-5">
         <h2 className="text-xl font-bold">{checks.length ? "Analisi da verificare" : "Analisi con dati incompleti"}</h2>
         <Link prefetch={false} href={"/dashboard/documenti?filtro=" + (checks.length ? "verifica" : "incompleti")} className={textLink}>
@@ -115,9 +115,30 @@ export default async function DashboardPage() {
     hasGuides ? dashboardChecklists(userId) : [],
   ]);
   const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "Europe/Rome" });
+  const empty = !index.length && !documents.length && !cases.length && !lists.length;
+  const guideSearch = hasGuides && (
+    <section aria-labelledby="start-guide">
+      <h2 id="start-guide" className="mb-3 text-xl font-bold text-ink">Inizia un percorso</h2>
+      <GuideSearchForm id="dashboard-search" />
+      <Link href="/guide" className={textLink}>Sfoglia tutte le guide</Link>
+    </section>
+  );
+  const reviews = index.filter(row => row.review).length;
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 space-y-8 px-4 py-7 sm:px-6 sm:py-10">
-      <h1 className="text-3xl font-bold tracking-tight text-ink">Cosa devi risolvere?</h1>
+    <main className="mx-auto w-full max-w-4xl flex-1 space-y-5 px-4 py-4 sm:space-y-7 sm:px-6 sm:py-8">
+      <section aria-labelledby="document-area" className="vd-hero rounded-3xl border border-line p-4 sm:p-6">
+        <p id="document-area" className="vd-kicker">Il tuo spazio</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-4xl">Cosa devi risolvere?</h1>
+        <div className="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
+          <Link href="/analyze" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand px-4 text-white hover:bg-brand-dark max-sm:grow">Analizza un documento</Link>
+          <Link href="/dashboard/documenti" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-line bg-white px-4 text-brand hover:border-brand max-sm:grow">Apri l’archivio</Link>
+          {lists.length > 0 && <a href="#checklist" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-line bg-white px-4 text-brand hover:border-brand max-sm:grow">Checklist ({lists.length})</a>}
+        </div>
+        {reviews > 0 && <a href="#controlli" className="mt-3 flex min-h-11 items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-950 hover:underline">
+          {reviews} analisi da controllare <span aria-hidden="true">↓</span>
+        </a>}
+      </section>
+      {empty && guideSearch}
       <Agenda userId={userId} lists={lists.map(({ key, title, revision, schedule }) => ({ key, title, revision, schedule }))}
         documents={documents} initialDay={todayInRome()} />
       <ReviewQueue index={index} />
@@ -146,18 +167,7 @@ export default async function DashboardPage() {
             </li>)}
           </ul>}
       </section>}
-      {hasGuides && <section aria-labelledby="start-guide">
-        <h2 id="start-guide" className="mb-3 text-xl font-bold text-ink">Inizia un percorso</h2>
-        <GuideSearchForm id="dashboard-search" />
-        <Link href="/guide" className={textLink}>Sfoglia tutte le guide</Link>
-      </section>}
-      <section aria-labelledby="document-area" className="rounded-xl border border-line bg-white p-4 sm:p-5">
-        <h2 id="document-area" className="text-xl font-bold text-ink">Documenti</h2>
-        <div className="mt-1 flex flex-wrap gap-x-6">
-          <Link href="/dashboard/documenti" className={textLink}>Apri l’archivio</Link>
-          <Link href="/analyze" className={textLink}>Analizza un documento</Link>
-        </div>
-      </section>
+      {!empty && guideSearch}
       <PwaInstallCard />
     </main>
   );
