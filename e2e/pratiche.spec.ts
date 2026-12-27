@@ -629,20 +629,28 @@ test("l’assistente della guida mostra istruzioni pubblicate e fonte ufficiale"
   await expect(assistant.getByText("Fonti verificate il", { exact: false })).toBeVisible();
 });
 
-test("il percorso Famiglia riunisce cinque guide pubblicate, incluso il bonus sociale", async ({ page }) => {
-  for (const [version, slug] of [
+test("il percorso Famiglia collega tutte le otto guide pubblicate", async ({ page }) => {
+  const fixtures = [
+    ["pv_dichiarazione_nascita_1", "dichiarazione-nascita"],
+    ["pv_primo_pediatra_1", "primo-pediatra"],
+    ["pv_bonus_nuovi_nati_2026_1", "bonus-nuovi-nati-2026"],
     ["pv_isee_1", "preparazione-dsu-isee"],
     ["pv_isee_corrente_1", "isee-corrente"],
     ["pv_assegno_unico_1", "assegno-unico"],
     ["pv_bonus_nido_1", "bonus-asilo-nido"],
     ["pv_bonus_sociale_1", "bonus-sociale-luce-gas-acqua"],
-  ]) await createPublishedFixture(version, slug);
+  ];
+  for (const [version, slug] of fixtures) {
+    await createPublishedFixture(version, slug, eventGuides.find(g => g.versionId === version)?.title);
+  }
 
   await page.goto("/");
   await page.getByRole("link", { name: /ISEE, famiglia e bonus/ }).click();
   await expect(page).toHaveURL(/\/guide\/temi\/isee-e-famiglia$/);
   await expect(page.getByRole("heading", { name: "ISEE, famiglia e bonus", level: 1 })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(5);
+  const list = page.getByRole("main").getByRole("listitem");
+  await expect(list).toHaveCount(fixtures.length);
+  for (const [, slug] of fixtures) await expect(list.locator(`a[href="/guide/${slug}"]`)).toHaveCount(1);
   const sitemap = await page.request.get("/sitemap.xml");
   expect(await sitemap.text()).toContain("/guide/temi/isee-e-famiglia");
 });
