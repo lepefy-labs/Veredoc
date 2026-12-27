@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { GuidePath } from "@/lib/pratiche/guide-paths";
 import { checklistProgress } from "@/lib/pratiche/checklist-state";
-import { localLookup, type Evidence } from "@/lib/pratiche/assistant-evidence";
+import { localLookup, lookupRevision, type Evidence } from "@/lib/pratiche/assistant-evidence";
 import { useChecklist } from "./ChecklistAccount";
 import { useState } from "react";
 import { assistantTopics, type AssistantInstruction, type AssistantTopic } from "@/lib/pratiche/guide-assistant";
@@ -11,6 +11,7 @@ import { assistantTopics, type AssistantInstruction, type AssistantTopic } from 
 type Result = {
   instructions: (AssistantInstruction & Partial<Pick<Evidence, "source" | "section">>)[];
   assisted: boolean;
+  moreDocuments?: boolean;
   reviewedOn?: string;
   source: { label: string; href: string };
   portal?: { label: string; href: string };
@@ -76,7 +77,7 @@ export default function GuideAssistant({ slug, context, scope }: { slug: string;
     try {
       const response = await fetch("/api/guide/assistente", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(lookup ? { slug, topic: "ricerca", edition: scope?.edition, lookup }
+        body: JSON.stringify(lookup ? { slug, topic: "ricerca", edition: scope?.edition, revision: lookupRevision, lookup }
           : { slug, topic, edition: context?.edition, focus: context?.focus }),
         signal: AbortSignal.timeout(12000),
       });
@@ -146,6 +147,9 @@ export default function GuideAssistant({ slug, context, scope }: { slug: string;
         {result.instructions.length > 0 ? <>
           {context && <p className="font-semibold">Indicazioni generali della guida. Verifica quali si applicano al tuo caso.</p>}
           <p className="text-muted">{result.assisted ? "Estratti selezionati con l’IA dalla guida pubblicata." : "Istruzioni dalla guida pubblicata."}</p>
+          {result.moreDocuments && scope && session?.identity.mode !== "caf" && (
+            <p className="rounded-lg bg-white px-3 text-ink">Questi sono solo alcuni documenti. <a href="#documenti" className={link}>Controlla la checklist completa</a></p>
+          )}
           <ol className="space-y-3">{result.instructions.map(({ title, detail, source, section }, index) =>
             <li className="rounded-xl border border-line bg-white p-3 leading-6" key={index}>
               <strong>{title}</strong><p className="mt-1">{detail}</p>
@@ -156,7 +160,7 @@ export default function GuideAssistant({ slug, context, scope }: { slug: string;
             </li>)}</ol>
         </> : <p>La guida non contiene indicazioni specifiche per questa domanda. Consulta la fonte ufficiale.</p>}
         {result.portal && <a href={result.portal.href} className="block min-h-11 w-fit pt-2 font-semibold text-brand underline">{result.portal.label}</a>}
-        {!result.instructions.some(row => row.source) && <a href={result.source.href} className={link}>{result.source.label}</a>}
+        {(!result.instructions.length || result.instructions.some(row => !row.source)) && <a href={result.source.href} className={link}>{result.source.label}</a>}
         {result.reviewedOn && <p className="text-muted">Fonti verificate il <time dateTime={result.reviewedOn}>{date.format(new Date(result.reviewedOn))}</time></p>}
       </div>}
     </section>

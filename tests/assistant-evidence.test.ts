@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { guideEvidence, localLookup, resolveLookup } from "../lib/pratiche/assistant-evidence.ts";
 import { editorialGuideIds, practicalGuide } from "../lib/pratiche/guide-content.ts";
 import { guideChecks } from "../lib/pratiche/guide-checks.ts";
-import { applyInstructionSelection } from "../lib/pratiche/guide-assistant.ts";
+import { mergeSelection, validateSelection, applyInstructionSelection } from "../lib/pratiche/guide-assistant.ts";
 
 const rowsFor = (id: string) => guideEvidence(practicalGuide(id)!, guideChecks(id));
 const isee = rowsFor("pv_isee_1");
@@ -54,5 +54,107 @@ test("ogni edizione offre documenti e accesso con riferimenti pubblicati", () =>
         assert.equal(new URL(item.source.href).protocol, "https:");
       }
     }
+  }
+});
+
+function search(id: string, query: string) {
+  const rows = rowsFor("pv_" + id + "_1");
+  const result = resolveLookup(localLookup(query, rows), rows);
+  assert.ok(result, query);
+  return result;
+}
+
+test("documenti e accesso per 21 guide · 42 domande attraverso la ricerca del browser", () => {
+  for (const id of editorialGuideIds) {
+    const rows = rowsFor(id);
+    for (const [q, section] of [["Quali documenti devo preparare?", "documenti"], ["Dove trovo il servizio?", "dove"]]) {
+      const match = resolveLookup(localLookup(q, rows), rows);
+      assert.equal(match?.candidates[0]?.section, section, id + q);
+    }
+  }
+});
+
+const deadlines: [string, RegExp[]][] = [
+  ["dis_coll", [/68 giorni/, /15 giorni/]],
+  ["naspi", [/68 giorni/, /15 giorni/]],
+  ["siisl_pad", [/15 giorni/]],
+  ["permesso_famiglia", [/otto giorni lavorativi/, /60 giorni/]],
+  ["ricongiungimento", [/sei mesi/, /otto giorni lavorativi/]],
+  ["bonus_nido", [/31 dicembre 2026/, /30 aprile 2027/]],
+  ["bonus_nuovi_nati_2026", [/120 giorni/]],
+  ["residenza", [/20 giorni/]],
+  ["tari_trasloco", [/90 giorni/]],
+  ["dichiarazione_nascita", [/tre giorni/, /dieci giorni/]],
+];
+
+for (const [id, patterns] of deadlines) {
+  test("scadenze protette anche con selezione incompleta · " + id, () => {
+    const { candidates, required } = search(id, "Quali sono le scadenze?");
+    for (const raw of ["[0]", "[" + (candidates.length - 1) + "]", "[300]", ""]) {
+      const rows = mergeSelection(candidates, required, applyInstructionSelection(candidates, raw));
+      assert.ok(rows.length <= 3 && new Set(rows).size === rows.length);
+      for (const pattern of patterns) assert.match(rows.map(r => r.detail).join(" "), pattern);
+    }
+  });
+}
+
+test("pertinenza anche se il modello omette la risposta diretta", () => {
+  for (const [id, question, expected] of [
+    ["isee", "Di quale anno serve la giacenza media?", "Quale anno usare"],
+    ["lettura_bolletta", "Come controllo i consumi?", "Consumi e quote fisse"],
+    ["permesso_famiglia", "Quante foto servono?", "Fototessere"],
+    ["permesso_famiglia", "Quando devo rinnovare il permesso?", "Quando chiedere il rinnovo"],
+    ["permesso_famiglia", "Serve la marca da bollo?", "Marca da bollo"],
+    ["controllo_permesso", "Cosa porto al ritiro?", "Solo per il ritiro"],
+    ["dis_coll", "Entro quando firmo il PAD?", "Dopo l’accoglimento"],
+  ]) {
+    const { candidates, required } = search(id, question);
+    const rows = mergeSelection(candidates, required, candidates.slice(-1));
+    assert.ok(rows[0]?.title.startsWith(expected), question + " " + rows[0]?.title);
+  }
+  assert.match(search("isee", "Quali sono le scadenze?").candidates[0].detail, /31 dicembre dell’anno di presentazione/);
+  assert.equal(search("certificati", "Quali sono le scadenze?").candidates.length, 0);
+});
+
+test("risposte IA · rifiuto integrale, motivazione senza testo libero e recupero locale", () => {
+  const { candidates, required } = search("voltura_subentro", "Come funziona il subentro?");
+  assert.deepEqual(validateSelection(candidates, "```json\n[1,0]\n```").selection, [candidates[1], candidates[0]]);
+  for (const [raw, reason] of [["[1,1]", "duplicate"], ["[0,99]", "index"], ["[1,2,3,0]", "count"], ["[0] oppure [1]", "format"]]) {
+    const result = validateSelection(candidates, raw);
+    assert.deepEqual(result, { selection: null, reason });
+    assert.match(mergeSelection(candidates, required, result.selection)[0].detail, /disattivata/);
+  }
+});
+
+const practicalQuestions = [
+  ["tari_trasloco", "Quali superfici devo indicare?", "box"],
+  ["cambio_medico", "Serve la delega?", "delegato"],
+  ["dichiarazione_nascita", "Serve l’attestazione di nascita?", "punto nascita"],
+  ["primo_pediatra", "Serve la tessera sanitaria?", "codice fiscale"],
+  ["naspi", "Ho dato le dimissioni, mi spetta la NASpI?", "settimane"],
+  ["dis_coll", "Cosa verifico sui contributi?", "Gestione Separata"],
+  ["siisl_pad", "Che cosa metto nel curriculum?", "mansioni"],
+  ["permesso_famiglia", "Quali documenti servono per i figli minori?", "assenso"],
+  ["ricongiungimento", "Come dimostro il reddito?", "buste paga"],
+  ["controllo_permesso", "Quale numero uso per la ricerca?", "10 caratteri"],
+  ["cittadinanza_residenza", "Serve il certificato penale?", "Paesi"],
+  ["bonus_sociale", "Dove trovo il PDR del condominio?", "amministratore"],
+  ["lettura_bolletta", "Come controllo i consumi?", "kWh"],
+  ["voltura_subentro", "Come funziona il subentro?", "disattivata"],
+  ["isee_corrente", "Come aggiorno il patrimonio?", "precedente"],
+  ["bonus_nuovi_nati_2026", "Quanto tempo ho per la domanda?", "120 giorni"],
+  ["assegno_unico", "Quale IBAN devo indicare?", "accredito"],
+  ["bonus_nido", "Come provo il pagamento?", "bonifico"],
+  ["residenza", "Quali dati servono per l’affitto?", "registrazione"],
+  ["certificati", "Come pago il bollo?", "pagoPA"],
+  ["isee", "Quale anno serve per la giacenza media?", "2024"],
+] as const;
+
+test("una domanda specifica per ogni guida con riscontro nelle prime tre istruzioni", () => {
+  assert.deepEqual(practicalQuestions.map(([id]) => "pv_" + id + "_1").sort(), [...editorialGuideIds].sort());
+  for (const [id, question, expected] of practicalQuestions) {
+    const { candidates, required } = search(id, question);
+    const rows = mergeSelection(candidates, required, null);
+    assert.ok(rows.some(row => row.detail.includes(expected)), question);
   }
 });

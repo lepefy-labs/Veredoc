@@ -1,3 +1,4 @@
+import { guideUpdate } from "../lib/pratiche/guide-checks";
 import { eventGuides } from "../lib/pratiche/event-guides";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
@@ -364,7 +365,7 @@ test("le guide su bollette, casa e agevolazioni sono accessibili senza account",
     const guide = await page.request.get(path);
     await expect(guide).toBeOK();
     const entry = xml.match(new RegExp("<url>\\s*<loc>https://www\\.veredoc\\.it" + path + "</loc>\\s*<lastmod>([^<]+)</lastmod>"))?.[1];
-    expect(entry).toBe("2026-12-23");
+    expect(entry).toBe(guideUpdate);
   }
 
   await page.goto("/guide/come-leggere-bolletta-luce-gas");
@@ -372,13 +373,13 @@ test("le guide su bollette, casa e agevolazioni sono accessibili senza account",
   const description = /Trova consumi, quote fisse e prezzo/;
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", canonical);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", description);
-  await expect(page.getByText("Guida aggiornata il", { exact: false })).toContainText("23 dicembre 2026");
+  await expect(page.getByText("Guida aggiornata il", { exact: false })).toContainText(new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: "UTC" }).format(new Date(guideUpdate)));
   const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
   expect(JSON.parse(jsonLd ?? "")).toMatchObject({
     "@type": "Article",
     url: canonical,
     description: expect.stringMatching(description),
-    dateModified: "2026-12-23",
+    dateModified: guideUpdate,
   });
   const example = page.getByRole("table", { name: "Esempio di lettura dello scontrino luce" });
   await expect(example.getByRole("row", { name: /Subtotale dell’esempio/ })).toContainText("39,40 €");
@@ -449,7 +450,7 @@ test("@mobile le guide immigrazione sono raggiungibili da tema, ricerca e sitema
   await expect(page.getByRole("link", { name: "Verifica lo stato sul sito ufficiale" }))
     .toHaveAttribute("href", "https://questure.poliziadistato.it/stranieri/");
   await expect(page.getByRole("checkbox", { name: "Ricevuta della domanda" })).toBeVisible();
-  await expect(page.locator("time")).toHaveAttribute("datetime", "2026-12-23");
+  await expect(page.locator("time")).toHaveAttribute("datetime", guideUpdate);
 });
 
 test("gli eventi delle guide usano solo esito e identificativo pubblico", async ({ page }) => {
@@ -1189,7 +1190,7 @@ test("@mobile assistente contestuale usa l’edizione pubblicata senza inviare i
   const incoming = page.waitForRequest(req => req.url().endsWith(api));
   await assistant.getByRole("button", { name: "Chiedi", exact: true }).click();
   const body = (await incoming).postDataJSON();
-  expect(body).toEqual({ slug, topic: "ricerca", edition: "pv_isee_1", lookup: { intent: "termini", terms: [expect.any(Number), expect.any(Number)] } });
+  expect(body).toEqual({ slug, topic: "ricerca", edition: "pv_isee_1", revision: expect.any(String), lookup: { intent: "termini", terms: [expect.any(Number), expect.any(Number)] } });
   await expect(assistant.locator("ol")).toContainText("2024");
   await expect(assistant.locator('ol a[href^="https://www.lavoro.gov.it/"]')).toHaveCount(1);
   await expect(assistant).toContainText("Istruzioni dalla guida pubblicata.");
@@ -1197,8 +1198,38 @@ test("@mobile assistente contestuale usa l’edizione pubblicata senza inviare i
   await query.press("Enter");
   await expect(assistant).toContainText("Non ho trovato un riscontro");
   await expect(assistant.locator("ol")).toHaveCount(0);
+  expect((await page.request.post(api, { data: { ...body, revision: "old" } })).status()).toBe(409);
   expect((await page.request.post(api, { data: { ...body, edition: "old" } })).status()).toBe(409);
   expect((await page.request.post(api, { data: { ...body, text: "non ammesso" } })).status()).toBe(400);
   expect((await page.request.post(api, { data: { ...body, lookup: { intent: "termini", terms: [99999] } } })).status()).toBe(400);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("@mobile permesso per famiglia distingue kit, rinnovo e convocazione", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_permesso_famiglia_1", "permesso-soggiorno-motivi-familiari", "Permesso di soggiorno per motivi familiari");
+  await page.goto("/guide/" + slug);
+  const docs = page.locator("#documenti");
+  const radio = (name: string) => page.locator("#percorso").getByRole("radio", { name, exact: true });
+  const box = (name: RegExp) => docs.getByRole("checkbox", { name });
+  await expect(docs.getByRole("link", { name: /INCA Treviso/ })).toHaveAttribute("href", /^https:\/\/www\.cgiltreviso\.it\//);
+  await radio("No, preparo i documenti").check();
+  await radio("Primo rilascio dopo il ricongiungimento").check();
+  await expect(box(/Primo ingresso con visto/)).toBeVisible();
+  await expect(box(/Rinnovo · reddito/)).toHaveCount(0);
+  await box(/^Passaporto$/).check();
+  await radio("Rinnovo").check();
+  await expect(box(/Primo ingresso con visto/)).toHaveCount(0);
+  await expect(box(/Rinnovo · reddito/)).toBeVisible();
+  await expect(box(/^Passaporto$/)).toBeChecked();
+  const assistant = page.locator("#assistente");
+  await assistant.getByRole("button", { name: "Quali sono le scadenze?" }).click();
+  await expect(assistant.locator("ol")).toContainText("60 giorni");
+  await expect(assistant.locator("ol")).toContainText("otto giorni lavorativi");
+  await assistant.getByRole("textbox").fill("Quali documenti servono?");
+  await assistant.getByRole("textbox").press("Enter");
+  await expect(assistant.getByText("Controlla la checklist completa")).toBeVisible();
+  await radio("Sì, ho la ricevuta").check();
+  await expect(box(/Fototessere/)).toBeVisible();
+  await expect(box(/Marca da bollo/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

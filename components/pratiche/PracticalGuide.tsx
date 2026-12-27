@@ -8,6 +8,10 @@ export default function PracticalGuide({ guide, checklistEdition, guideSlug }: {
   checklistEdition?: string;
   guideSlug?: string;
 }) {
+  const references = new Map(guide.references?.map(({ href, label }) => [href, label]));
+  for (const { source } of [...guide.documents, ...guide.steps]) {
+    if (source && source.href !== guide.source.href) references.set(source.href, source.label);
+  }
   const officialSource = (
     <a href={guide.source.href} data-guide-print-url={guide.source.href} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">
       {guide.source.label}
@@ -40,6 +44,13 @@ export default function PracticalGuide({ guide, checklistEdition, guideSlug }: {
             </div>
           ))}
         </dl>}
+        {checklistEdition && guide.supportingList && (
+          <aside className="mt-4 rounded-xl border border-line bg-white p-4 text-sm">
+            <h3 className="font-semibold">Promemoria per l’appuntamento</h3>
+            <p className="mt-1 text-muted">È la lista di una sede di assistenza. Conferma gli allegati con il tuo sportello e segui le istruzioni dell’ente competente.</p>
+            <a href={guide.supportingList.href} data-guide-print-url={guide.supportingList.href} className="inline-flex min-h-11 items-center font-semibold text-brand underline">{guide.supportingList.label}</a>
+          </aside>
+        )}
       </section>
 
       {checklistEdition && destination}
@@ -91,9 +102,9 @@ export default function PracticalGuide({ guide, checklistEdition, guideSlug }: {
             </p>
           )}
           {officialSource}
-          {guide.references && (
+          {references.size > 0 && (
             <ul>
-              {guide.references.map(({ href, label }) => (
+              {Array.from(references, ([href, label]) => (
                 <li key={href}>
                   <a href={href} data-guide-print-url={href} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">{label}</a>
                 </li>

@@ -1,13 +1,23 @@
 import { eventGuides } from "./event-guides.ts";
+type GuideRow = { title: string; detail: string; source?: { label: string; href: string } };
+
+const permitCosts = { label: "Portale Immigrazione · Costi ed esenzioni", href: "https://www.portaleimmigrazione.it/ITA/tabelleCosti.html" };
+const permitVisit = { label: "Questura di Rovigo · Esempio locale per kit e convocazione (PDF)", href: "https://questure.poliziadistato.it/statics/23/documenti_per_rilascio_permessi_di_soggiorno_da_richiedere_con_kit_postale.pdf?lang=it#page=1" };
+const permitFamily = { label: "Polizia di Stato · Esempio locale di allegati per famiglia (PDF)", href: "https://questure.poliziadistato.it/statics/41/documenti-ps-famiglia.pdf?lang=it#page=1" };
+const firstEntry = { label: "Prefettura di Como · Esempio di primo ingresso", href: "https://prefettura.interno.gov.it/it/prefetture/como/comunicazioni/primo-ingresso-ricongiungimento-familiare" };
+const permitRenewal = { label: "Integrazione Migranti · Termini del rinnovo", href: "https://integrazionemigranti.gov.it/it-it/Altre-info/e/4/o/5/id/1/Il-permesso-di-soggiorno" };
+const collection = { label: "Questura di Padova · Esempio di ritiro", href: "https://questure.poliziadistato.it/it/Padova/articolo/5730dcee13413170688614" };
+
 export type PracticalGuide = {
   destination: string;
   destinationHeading?: string;
   stepsHeading?: string;
   link: { label: string; href: string };
   alternative: string;
-  documents: { title: string; detail: string }[];
-  steps: { title: string; detail: string }[];
+  documents: GuideRow[];
+  steps: GuideRow[];
   source: { label: string; href: string };
+  supportingList?: { label: string; href: string };
   references?: { label: string; href: string }[];
   example?: {
     title: string;
@@ -20,12 +30,16 @@ export type PracticalGuide = {
 const guides: Readonly<Record<string, PracticalGuide>> = {
   ...Object.fromEntries(eventGuides.map(entry => [entry.versionId, entry.guide])),
   pv_permesso_famiglia_1: {
+    supportingList: {
+      label: "INCA Treviso · Documenti per il rinnovo per famiglia (PDF)",
+      href: "https://www.cgiltreviso.it/uploads/archivio/Pagine/Patronato%20INCA/Migranti-2026/Rinnovo%20titolo%20soggiorno-famiglia_rev.02.2026.pdf#page=1",
+    },
     destination: "Per il primo rilascio dopo il ricongiungimento, contatta lo Sportello Unico che ha rilasciato il nulla osta per il Modulo 1. Presenta il kit in un ufficio postale Sportello Amico. Per il rinnovo, controlla gli allegati e consegna il kit allo Sportello Amico.",
     link: {
       label: "Apri la scheda del permesso per famiglia",
       href: "https://www.portaleimmigrazione.it/ITA/soggFamiglia.html"
     },
-    alternative: "Se il tuo familiare è italiano o cittadino di un altro Paese UE, verifica il percorso con la Questura competente prima di usare questo kit.",
+    alternative: "Questa lista riguarda il codice 13. Per coesione, conversione o aggiornamento verifica prima la procedura specifica. Se il tuo familiare è italiano o cittadino di un altro Paese UE, verifica il percorso con la Questura competente prima di usare questo kit.",
     documents: [
       {
         title: "Passaporto",
@@ -37,17 +51,52 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Permesso attuale e dichiarazione del familiare, per il rinnovo",
-        detail: "Prepara il permesso da rinnovare e la dichiarazione di sostentamento del familiare con cui è avvenuto il ricongiungimento o la coesione familiare."
+        detail: "Prepara una copia del permesso da rinnovare e la dichiarazione firmata di sostentamento del familiare con cui è avvenuto il ricongiungimento o la coesione familiare. Verifica se va usato il modello della Questura e se occorre la copia del documento di chi firma."
+      },
+      {
+        title: "Primo ingresso con visto e nulla osta",
+        detail: "Tieni pronti il nulla osta e le pagine del passaporto con visto e timbro di ingresso, se presente. Se hai cambiato alloggio, chiedi allo Sportello Unico quale prova del nuovo domicilio presentare.",
+        source: firstEntry,
+      },
+      {
+        title: "Marca da bollo e bollettino del kit",
+        detail: "Verifica la marca da bollo da 16 euro, il bollettino per il titolo elettronico e il costo di spedizione. Il contributo dipende da durata ed esenzioni. Controlla gli importi per ciascun minore prima di pagare e conserva le ricevute.",
+        source: permitCosts,
+      },
+      {
+        title: "Rinnovo · reddito e documenti del familiare",
+        detail: "Chiedi se occorrono copia del titolo di soggiorno e del documento del familiare, dichiarazione dei redditi o CU e ultima busta paga. Per lavoro autonomo verifica quali prove aggiornate accetta la sede.",
+        source: permitFamily,
+      },
+      {
+        title: "Residenza o ospitalità, se richieste",
+        detail: "Controlla se la sede chiede stato di famiglia, prova del domicilio o dichiarazione di ospitalità con ricevuta. Verifica anche i codici fiscali dei richiedenti. Le istruzioni locali possono variare.",
+        source: permitVisit,
+      },
+      {
+        title: "Figli minori, se inclusi nella pratica",
+        detail: "Verifica per ciascun figlio passaporto, codice fiscale, eventuale titolo precedente e foto. Per la prima iscrizione chiedi se servono atto di nascita con i genitori, traduzione e legalizzazione o apostille, e assenso dell’altro genitore.",
+        source: { label: "Polizia di Stato · Esempio per minori e rinnovo (PDF)", href: "https://questure.poliziadistato.it/statics/05/schede-immigrazione-v1.1.pdf?lang=it#page=35" },
+      },
+      {
+        title: "Fototessere e originali per la Questura",
+        detail: "Per la convocazione porta ricevuta postale, appuntamento, passaporto e originali degli allegati, incluso il vecchio permesso se lo rinnovi. Diverse sedi chiedono quattro fototessere recenti uguali. Conferma numero, formato e presenza dei minori sulla convocazione.",
+        source: permitVisit,
       }
     ],
     steps: [
       {
         title: "Avvia la richiesta",
-        detail: "Se sei entrato con un visto per ricongiungimento, contatta subito lo Sportello Unico per presentare la richiesta del primo permesso entro otto giorni lavorativi dall’ingresso. Se devi rinnovare, controlla la scadenza e prepara il kit."
+        detail: "Se sei entrato con un visto per ricongiungimento, contatta subito lo Sportello Unico per presentare la richiesta del primo permesso entro otto giorni lavorativi dall’ingresso. Controlla come prenotare presso la tua Prefettura."
+      },
+      {
+        title: "Quando chiedere il rinnovo",
+        detail: "Chiedi il rinnovo almeno 60 giorni prima della scadenza del permesso. Se manca meno tempo o il titolo è scaduto, rivolgiti subito a un patronato o alla Questura per il tuo caso.",
+        source: permitRenewal,
       },
       {
         title: "Consegna il kit",
-        detail: "Porta il passaporto originale per l’identificazione allo Sportello Amico e conserva la ricevuta postale."
+        detail: "Consegna la busta aperta allo Sportello Amico con modulo firmato e copie A4. Mostra il passaporto originale per identificarti. Conserva ricevuta postale, ricevute dei pagamenti e convocazione."
       },
       {
         title: "Segui la convocazione della Questura",
@@ -59,6 +108,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       href: "https://www.portaleimmigrazione.it/ITA/soggFamiglia.html"
     },
     references: [
+      permitCosts, permitRenewal, firstEntry, permitVisit, permitFamily,
       {
         label: "Portale Immigrazione, procedura per presentare il kit",
         href: "https://www.portaleimmigrazione.it/ITA/nuovaProcedura.html"
@@ -70,6 +120,10 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
     ]
   },
   pv_ricongiungimento_1: {
+    supportingList: {
+      label: "ACLI Milano · Documenti per il ricongiungimento (PDF)",
+      href: "https://aclimilano.it/wp-content/uploads/2026/10/SI003_Ricongiungimento-familiare.pdf#page=1",
+    },
     destination: "Accedi al Portale Servizi ALI e presenta la domanda di nulla osta allo Sportello Unico per l’Immigrazione della Prefettura competente per la tua residenza.",
     link: {
       label: "Apri il Portale Servizi ALI",
@@ -83,11 +137,11 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Documenti sul reddito",
-        detail: "Controlla la soglia applicabile e i documenti richiesti dalla Prefettura per il tuo tipo di reddito."
+        detail: "Verifica soglia ed eventuali esenzioni. Per lavoro dipendente prepara CU o dichiarazione dei redditi e buste paga recenti. Se autonomo o se integri il reddito con quello di conviventi, chiedi quali prove e modelli aggiungere."
       },
       {
         title: "Documenti dell’alloggio",
-        detail: "Chiedi alla Prefettura quali atti servono per dimostrare disponibilità e idoneità dell’alloggio nel tuo caso."
+        detail: "Recupera contratto registrato, comodato o rogito. Verifica idoneità alloggiativa, eventuali esenzioni e assenso di proprietario o ospitante. Chiedi alla Prefettura quali modelli locali e copie dei documenti dei firmatari allegare."
       },
       {
         title: "Atti che provano il legame familiare",
@@ -132,6 +186,11 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       {
         title: "Ricevuta della domanda",
         detail: "Usa il numero di pratica di 10 caratteri sulla ricevuta della Questura o il numero dell’assicurata di 12 caratteri sulla ricevuta di Poste Italiane. Te ne basta uno."
+      },
+      {
+        title: "Solo per il ritiro in Questura",
+        detail: "Segui l’avviso della sede. Tieni pronti passaporto e ricevuta originali, convocazione e titolo precedente in caso di rinnovo. Per il solo controllo online basta il codice.",
+        source: collection,
       }
     ],
     steps: [
@@ -153,6 +212,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       href: "https://questure.poliziadistato.it/it/Firenze/articolo/3333685d0c8686064511381967"
     },
     references: [
+      collection,
       {
         label: "Servizio nazionale di controllo",
         href: "https://questure.poliziadistato.it/stranieri/"
@@ -173,11 +233,11 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Atto di nascita e certificato penale",
-        detail: "Verifica quali atti esteri servono, la loro validità e se occorrono traduzione, legalizzazione o apostille. La Prefettura indica gli eventuali documenti sostitutivi."
+        detail: "Ricostruisci i Paesi di cittadinanza e residenza. Verifica per quali occorre il certificato penale, la validità degli atti e se occorrono traduzione, legalizzazione o apostille. La Prefettura indica gli eventuali documenti sostitutivi."
       },
       {
         title: "Redditi e conoscenza dell’italiano",
-        detail: "Prepara i dati sui redditi degli ultimi tre anni. Controlla come dimostrare il livello B1 d’italiano o se rientri in un’esenzione."
+        detail: "Prepara le dichiarazioni dei redditi degli ultimi tre anni. Se integri con redditi familiari, verifica dichiarazione di mantenimento e documento del firmatario. Controlla come dimostrare il livello B1 d’italiano o se rientri in un’esenzione."
       },
       {
         title: "Contributo e bollo",
@@ -237,7 +297,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Codice PDR per il gas condominiale",
-        detail: "Se ti arriva una lettera che chiede il PDR, fatti dare il codice dall’amministratore e comunicalo come indicato nella lettera."
+        detail: "Se ti arriva una lettera che chiede il PDR, fatti dare il codice dall’amministratore e controlla che identifichi il punto di riconsegna del condominio. Segui canale e termine della lettera e conserva la prova dell’invio."
       }
     ],
     steps: [
@@ -271,7 +331,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
     documents: [
       {
         title: "Bolletta completa",
-        detail: "Apri il PDF completo. Ti serve anche la pagina con gli eventuali ricalcoli."
+        detail: "Apri il PDF completo. Recupera lo scontrino dell’energia, il box dell’offerta, le letture iniziali e finali e gli eventuali ricalcoli. Per controllare le singole voci apri gli elementi di dettaglio."
       },
       {
         title: "Bolletta precedente, se vuoi confrontare i consumi",
@@ -343,7 +403,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Dati del contatore e del pagamento, se richiesti",
-        detail: "Tieni disponibili matricola e lettura del contatore. Prepara l’IBAN se scegli la domiciliazione."
+        detail: "Annota matricola, lettura e data di consegna delle chiavi. Se possibile conserva una foto del contatore per confrontarla con la prima fattura. Prepara l’IBAN se scegli la domiciliazione."
       }
     ],
     steps: [
@@ -379,7 +439,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Documenti su lavoro, redditi o trattamenti",
-        detail: "Se hai perso il lavoro, tieni la comunicazione di cessazione. Raccogli anche i documenti su redditi o prestazioni per il periodo che l’INPS chiede nel tuo caso."
+        detail: "Se hai perso il lavoro, tieni la comunicazione di cessazione. Raccogli buste paga, attestazioni dei trattamenti e comunicazioni di sospensione o variazione relative al periodo richiesto. Separa i documenti per componente e mese."
       },
       {
         title: "Patrimonio del nucleo, se è cambiato",
@@ -419,7 +479,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Dati del minore",
-        detail: "Ti servono il codice fiscale del minore e la data di nascita o di ingresso in famiglia. Per adozione e affido preadottivo, controlla nel servizio quali altri dati ti chiede l’INPS."
+        detail: "Ti servono il codice fiscale del minore e la data di nascita o di ingresso in famiglia. Per adozione e affido preadottivo tieni pronti gli estremi del provvedimento e la data di ingresso in famiglia. Controlla nel servizio quali allegati servono."
       },
       {
         title: "ISEE applicabile al minore",
@@ -464,7 +524,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Dati dei figli e informazioni sul pagamento",
-        detail: "Prepara i codici fiscali dei figli da includere, gli eventuali dati richiesti dell’altro genitore e l’IBAN se scegli l’accredito su conto."
+        detail: "Prepara i codici fiscali dei figli da includere, i dati richiesti dell’altro genitore e l’IBAN per l’accredito. Verifica la ripartizione tra genitori e, per un figlio maggiorenne, i dati su studio, lavoro o altra condizione prevista."
       },
       {
         title: "ISEE valido, se disponibile",
@@ -512,7 +572,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       },
       {
         title: "Prova del pagamento tracciabile",
-        detail: "Per ogni mese conserva anche il giustificativo, per esempio la ricevuta del bonifico. Tienilo insieme al documento della retta."
+        detail: "Per ogni mese conserva anche il giustificativo, per esempio la ricevuta del bonifico. Abbinalo al documento della retta. Controlla che si possano ricostruire bambino, mensilità, struttura, importo e soggetto che ha pagato."
       },
       {
         title: "ISEE applicabile alla prestazione",
@@ -555,7 +615,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
       { title: "Se la casa è di tua proprietà", detail: "Prepara gli estremi catastali che trovi nel rogito o nella visura, come foglio, particella e subalterno." },
       { title: "Se sei in affitto o in comodato registrato", detail: "Tieni a portata di mano il contratto e gli estremi di registrazione presso l’Agenzia delle Entrate." },
       { title: "Se sei ospite o hai un altro titolo", detail: "Indica su quale base puoi abitare lì. Verifica con il Comune se per il tuo caso serve una dichiarazione di assenso del proprietario o dell’intestatario del contratto, con copia del documento di chi firma." },
-      { title: "Allegati e altri dati, secondo il caso", detail: "Carica il titolo di soggiorno se richiesto per la tua situazione e i documenti utili a dimostrare il titolo di occupazione. Tieni a portata di mano anche i dati di patente e veicoli se il portale li chiede." },
+      { title: "Allegati e altri dati, secondo il caso", detail: "Verifica i documenti di identità degli altri componenti. Carica il titolo di soggiorno se richiesto per la tua situazione e i documenti utili a dimostrare il titolo di occupazione. Tieni a portata di mano anche i dati di patente e veicoli se il portale li chiede." },
     ],
     steps: [
       { title: "Accedi e avvia la richiesta", detail: "In ANPR apri Servizi → Cambio di residenza e seleziona Richiedi cambio di residenza." },
@@ -578,7 +638,7 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
     alternative: "Per un certificato storico, per una persona fuori dalla tua famiglia anagrafica o se agisci come tutore, chiedi all’Ufficio Anagrafe quale canale usare. Se fai parte di una convivenza anagrafica, questo percorso online riguarda il tuo certificato.",
     documents: [
       { title: "Identità digitale", detail: "Tieni pronto SPID, CIE o CNS. Per un familiare la guida ANPR richiede che risulti registrato un documento d’identità valido del richiedente." },
-      { title: "Nome del certificato, destinatario e uso", detail: "Per esempio, residenza o stato di famiglia. Verifica per chi lo richiedi e a cosa serve, perché l’uso determina l’eventuale esenzione dal bollo." },
+      { title: "Nome del certificato, destinatario e uso", detail: "Per esempio, residenza o stato di famiglia. Verifica per chi lo richiedi e a cosa serve, perché l’uso determina l’eventuale esenzione dal bollo. Se dovuto, prepara un metodo di pagamento per pagoPA e conserva la ricevuta." },
     ],
     steps: [
       { title: "Accedi e scegli per chi fare la richiesta", detail: "Apri il servizio Certificati e seleziona te stesso oppure il familiare tra quelli disponibili." },
@@ -591,6 +651,10 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
     },
   },
   pv_isee_1: {
+    supportingList: {
+      label: "CAF CISL · Promemoria ISEE 2026 (PDF)",
+      href: "https://www.cafcisl.it/documenti/schede/caf_cisl_elenco_documenti_isee_2026.pdf#page=1",
+    },
     references: [{ label: "INPS, la nuova DSU e l’indicatore per le prestazioni familiari", href: "https://www.inps.it/it/it/inps-comunica/notizie/dettaglio-news-page.news.2026.03.dichiarazione-sostitutiva-unica-disponibile-il-nuovo-modello.html" }],
     destination: "Per ottenere l’ISEE devi presentare la Dichiarazione sostitutiva unica (DSU). Puoi usare il Portale unico ISEE dell’INPS con SPID, CIE o CNS.",
     link: {
@@ -600,14 +664,14 @@ const guides: Readonly<Record<string, PracticalGuide>> = {
     alternative: "Se preferisci assistenza, puoi presentare la DSU tramite un CAF. Chiedi al CAF quali documenti portare per la tua situazione e per la prestazione che vuoi richiedere.",
     documents: [
       { title: "Dati delle persone del nucleo", detail: "Prepara i codici fiscali e controlla chi fa parte del nucleo alla data in cui presenti la DSU." },
-      { title: "Redditi, conti e altri beni", detail: "Per l’ISEE ordinario, prepara i dati di due anni prima, per esempio Certificazione Unica o dichiarazione dei redditi, saldo al 31 dicembre e giacenza media dei conti." },
-      { title: "Casa e altre situazioni rilevanti", detail: "Se vivi in affitto, tieni a portata di mano contratto registrato e canone. Prepara i dati degli immobili o gli altri documenti richiesti per il tuo nucleo." },
+      { title: "Redditi, conti e altri beni", detail: "Per l’ISEE ordinario, prepara i dati di due anni prima, per esempio Certificazione Unica o dichiarazione dei redditi, saldo al 31 dicembre e giacenza media dei conti. Includi anche rapporti chiusi durante l’anno, carte prepagate e investimenti, verificando con il CAF i dati necessari." },
+      { title: "Casa e altre situazioni rilevanti", detail: "Se vivi in affitto, tieni a portata di mano contratto registrato e canone. Per gli immobili verifica visure e capitale residuo del mutuo al 31 dicembre dell’anno di riferimento. Se pertinenti recupera targhe dei veicoli e certificazioni di disabilità." },
     ],
     steps: [
       { title: "Verifica quale ISEE ti serve", detail: "Controlla i requisiti della prestazione. Dal 2026 l’INPS usa un indicatore specifico per alcune prestazioni, tra cui Assegno unico e Bonus asilo nido. In alcune situazioni può servire una DSU integrale." },
       { title: "Apri la DSU e indica il nucleo", detail: "Nel portale INPS avvia la dichiarazione. Per la precompilata segui la procedura per le autorizzazioni digitali dei maggiorenni oppure per i dati di riscontro." },
       { title: "Controlla, completa e presenta la DSU", detail: "Verifica i dati proposti, aggiungi quelli richiesti e invia la dichiarazione." },
-      { title: "Scarica l’attestazione", detail: "Torna al Portale unico ISEE per consultare l’attestazione quando è disponibile." },
+      { title: "Scarica l’attestazione", detail: "Torna al Portale unico ISEE per consultare l’attestazione quando è disponibile. La DSU ordinaria è valida fino al 31 dicembre dell’anno di presentazione. Controlla a parte la scadenza della prestazione che vuoi richiedere." },
     ],
     source: {
       label: "Istruzioni INPS per il Portale unico ISEE",

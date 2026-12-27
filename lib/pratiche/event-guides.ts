@@ -3,7 +3,7 @@ import type { GuidePath, GuideOutcome } from "./guide-paths.ts";
 import type { GuideCheck } from "./guide-checks.ts";
 import { practiceSources } from "./event-sources.ts";
 
-type Pair = [title: string, detail: string];
+type Pair = [title: string, detail: string, sourceKey?: keyof typeof practiceSources];
 type Note = [key: keyof typeof practiceSources, ...Pair];
 type Scenario = [choice: string, check: 0 | 1, situation: string, action: string, mistake: string, preparation: string, wrongAnswer: string];
 type Entry = {
@@ -23,7 +23,9 @@ function build(entry: Entry) {
     return { label: authority + " · " + title, href, title, detail };
   }
   const checks: [GuideCheck, GuideCheck] = [note(entry.notes[0]), note(entry.notes[1])];
-  const row = ([title, detail]: Pair) => ({ title, detail });
+  const row = ([title, detail, sourceKey]: Pair) => ({
+    title, detail, ...(sourceKey && { source: { label: practiceSources[sourceKey][0], href: practiceSources[sourceKey][1] } }),
+  });
   const guide: PracticalGuide = {
     destination, alternative, source: { label: checks[0].label, href: checks[0].href },
     link: slug === "siisl-pad" ? { label: "Apri SIISL", href: "https://siisl.lavoro.gov.it/" }
@@ -62,7 +64,7 @@ export const eventGuides = [
     alternative: "Se il portale non riconosce l’immobile, contatta l’ufficio tributi e chiedi il canale alternativo. Per permanenze brevi o casa condivisa verifica prima chi è tenuto a dichiarare.",
     documents: [
       ["Dati dell’intestatario", "Codice fiscale, recapiti, documento se richiesto e dati degli occupanti secondo il modulo locale."],
-      ["Immobile e superfici", "Indirizzo, interno, riferimenti catastali e superficie richiesta. Controlla separatamente box e pertinenze."],
+      ["Immobile e superfici", "Indirizzo, interno, riferimenti catastali e superficie richiesta. Controlla separatamente box e pertinenze. Per la vecchia casa verifica se il Comune chiede un verbale di riconsegna o altra prova della cessazione."],
       ["Date e titolo di disponibilità", "Ricava le date da contratto, rogito o verbale di riconsegna. Recupera il codice utenza dal vecchio avviso, se presente."],
     ],
     steps: [
@@ -90,7 +92,7 @@ export const eventGuides = [
     documents: [
       ["Dati dell’assistito", "Documento di identità, tessera sanitaria e codice fiscale."],
       ["Indirizzo e recapiti", "Distingui residenza da domicilio effettivo e annota da quando risiedi o soggiorni nel nuovo territorio."],
-      ["Situazione attuale", "Nome del medico e ASL di provenienza. Se agisci per altri chiedi quali deleghe e documenti portare."],
+      ["Situazione attuale", "Nome del medico e ASL di provenienza. Se agisci per altri verifica il modulo di delega e le copie dei documenti di delegante e delegato. Per un domicilio temporaneo chiedi come provare il motivo del soggiorno e la revoca del medico precedente."],
     ],
     steps: [
       ["Controlla l’ambito", "Chiedi all’ASL se il medico attuale può continuare a seguirti. Per un trasferimento breve specifica motivo e durata."],
@@ -115,7 +117,7 @@ export const eventGuides = [
     destination: "Contatta la direzione sanitaria oppure lo stato civile del Comune di nascita o di residenza competente. Con residenze diverse chiedi in anticipo quale Comune può ricevere la dichiarazione.",
     alternative: "Per parto a domicilio, riconoscimento da parte di un solo genitore, genitori minorenni o documenti esteri chiedi indicazioni dirette allo stato civile. Restano previste tutele per la madre che non vuole essere nominata.",
     documents: [
-      ["Attestazione di nascita", "Verifica con chi ha assistito al parto come viene trasmessa o consegnata."],
+      ["Attestazione di nascita", "Chiedi al punto nascita come viene trasmessa o consegnata l’attestazione di avvenuta nascita. Se dichiari in Comune verifica se devi portare l’originale."],
       ["Identità dei dichiaranti", "Prepara documenti validi e, se presente, il riferimento dell’atto di prericonoscimento."],
       ["Dati da riportare", "Concorda il nome e verifica cognome, grafia, luogo, data e dati dei genitori con l’ufficiale prima di firmare."],
     ],
@@ -143,7 +145,7 @@ export const eventGuides = [
     alternative: "Se il bambino non compare nel fascicolo o mancano posti, contatta lo sportello prima di ripetere la procedura. Per i casi transfrontalieri chiedi quali prove di copertura servono.",
     documents: [
       ["Dati del genitore", "Prepara documento, codice fiscale e recapiti. Per rappresentanti o delegati verifica i poteri richiesti."],
-      ["Dati del neonato", "Controlla nome, cognome, data e Comune di nascita e l’eventuale codice già attribuito."],
+      ["Dati del neonato", "Controlla nome, cognome, data e Comune di nascita. Per la scelta del pediatra verifica con la ASL se è sufficiente il certificato di attribuzione del codice fiscale in attesa della tessera sanitaria."],
       ["Dichiarazione o certificato per la richiesta urgente", "Se usi il servizio online prepara copia digitale della dichiarazione resa in ospedale oppure del certificato rilasciato dal Comune."],
     ],
     steps: [
@@ -178,7 +180,8 @@ export const eventGuides = [
       ["Verifica la causa", "Scadenza e licenziamento possono consentire l’accesso. Dimissioni ordinarie in genere lo escludono. Per giusta causa, maternità tutelata o accordi porta gli atti al patronato."],
       ["Calcola il termine con l’INPS", "Nel caso ordinario, se presenti entro l’ottavo giorno la prestazione decorre dall’ottavo giorno dopo la cessazione, altrimenti dal giorno successivo alla domanda. Controlla preavviso indennizzato, maternità, malattia e licenziamento per giusta causa."],
       ["Presenta e segui l’esito", "Verifica il protocollo nella consultazione domande. La durata ordinaria è metà delle settimane utili negli ultimi quattro anni, esclusi i periodi già utilizzati. Controlla importo e durata nel prospetto INPS."],
-      ["Segui gli obblighi successivi", "Verifica le comunicazioni del Centro per l’impiego e l’accesso a SIISL. Per nuovo lavoro, redditi o variazioni consulta tempestivamente il servizio NASpI-Com."],
+      ["Segui gli obblighi successivi", "Entro 15 giorni dall’inizio della fruizione della NASpI accedi a SIISL e sottoscrivi il Patto di attivazione digitale (PAD). Controlla anche le convocazioni del Centro per l’impiego.", "lavoro"],
+      ["Comunica le variazioni", "Per nuovo lavoro, redditi o variazioni consulta tempestivamente il servizio NASpI-Com."],
     ],
     questions: ["Hai lasciato un indeterminato nei 12 mesi prima dell’ultima cessazione involontaria?", "No o non so", "Come è terminato l’ultimo lavoro?"],
     scenarios: [
@@ -193,13 +196,13 @@ export const eventGuides = [
     description: "Verifica Gestione Separata, mesi di contribuzione e termine per la domanda DIS-COLL. Segui l’esito e gli obblighi successivi.",
     notes: [
       ["discoll", "Contributi da controllare", "Verifica iscrizione esclusiva alla Gestione Separata, assenza di pensione e partita IVA, stato di disoccupazione e almeno un mese di contribuzione dal 1° gennaio dell’anno precedente alla cessazione fino alla cessazione stessa."],
-      ["lavoro", "Dopo l’accoglimento", "Se inizi a fruire della DIS-COLL, entra in SIISL e sottoscrivi il Patto di attivazione digitale entro 15 giorni dall’inizio della fruizione."],
+      ["lavoro", "Dopo l’accoglimento", "Se inizi a fruire della DIS-COLL, entra in SIISL e sottoscrivi il Patto di attivazione digitale (PAD) entro 15 giorni dall’inizio della fruizione."],
     ],
     destination: "Apri la scheda DIS-COLL sul sito INPS, entra nel servizio con identità digitale e seleziona la prestazione per collaboratori. Controlla contratto e modalità di pagamento prima dell’invio.",
     alternative: "In alternativa contatta un patronato o il Contact Center INPS. In caso di lavori sovrapposti porta tutte le date per verificare l’iscrizione esclusiva.",
     documents: [
       ["Identità e recapiti", "Documento, codice fiscale e recapiti aggiornati. Per la procedura online prepara l’identità digitale."],
-      ["Rapporto cessato", "Contratto di collaborazione, assegno o borsa, eventuali proroghe e comunicazione della data e del motivo di cessazione."],
+      ["Rapporto cessato", "Contratto di collaborazione, assegno o borsa, eventuali proroghe e comunicazione della data e del motivo di cessazione. Con più incarichi annota anche quelli ancora attivi e le date di sovrapposizione."],
       ["Contributi e posizioni aperte", "Verifica l’estratto della Gestione Separata, gli altri rapporti e l’eventuale partita IVA. Conserva prospetti dei compensi per chiarire anomalie."],
       ["Dati di pagamento", "Verifica i dati dell’intestatario e la modalità di accredito richiesta dal servizio."],
     ],
@@ -229,7 +232,7 @@ export const eventGuides = [
     documents: [
       ["Comunicazione INPS", "Recupera il tipo di prestazione, la decorrenza e i recapiti usati per la domanda."],
       ["Curriculum aggiornato", "Prepara periodi di lavoro, mansioni, formazione, competenze digitali e linguistiche, abilitazioni e preferenze professionali."],
-      ["Recapiti e disponibilità", "Verifica email, telefono e dati della dichiarazione di immediata disponibilità al lavoro (DID). Tieni le eventuali comunicazioni del Centro per l’impiego."],
+      ["Recapiti e disponibilità", "Verifica email, telefono e dati della dichiarazione di immediata disponibilità al lavoro (DID). Tieni le eventuali comunicazioni del Centro per l’impiego. Se il portale si blocca, annota data, ora e messaggio di errore per la richiesta di assistenza."],
     ],
     steps: [
       ["Controlla la posizione", "Accedi e verifica la prestazione associata. Se la data non coincide con quella INPS chiedi un controllo prima di calcolare il termine."],

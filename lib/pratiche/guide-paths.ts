@@ -396,7 +396,7 @@ const paths: Record<string, GuidePath> = {
         [["Consegna", "Sportello Amico"], ["Ricevuta originale", "Conservata"], ["Prossimo controllo", "Data e sede in Questura"]], {
           title: "Ricevuta postale e convocazione",
           detail: "Conserva l’originale e controlla data, sede e documenti da portare alla convocazione, se già fissata.",
-          other: ["Modulo 1 del kit", "Permesso attuale e dichiarazione del familiare, per il rinnovo"],
+          other: ["Modulo 1 del kit", "Permesso attuale e dichiarazione del familiare, per il rinnovo", "Primo ingresso con visto e nulla osta", "Marca da bollo e bollettino del kit", "Rinnovo · reddito e documenti del familiare"],
         }),
       {
         choice: "No, preparo i documenti",
@@ -409,7 +409,7 @@ const paths: Record<string, GuidePath> = {
               title: "Riferimenti dello Sportello Unico",
               detail: "Recupera il nulla osta e individua lo Sportello Unico che lo ha rilasciato per la compilazione del Modulo 1.",
               first: "Modulo 1 del kit",
-              other: ["Permesso attuale e dichiarazione del familiare, per il rinnovo"],
+              other: ["Permesso attuale e dichiarazione del familiare, per il rinnovo", "Rinnovo · reddito e documenti del familiare"],
             }),
           result("Rinnovo", 0, "Chiedi la dichiarazione al familiare",
             "Per il rinnovo del titolo per famiglia verifica la dichiarazione di sostentamento del familiare che ha richiesto il ricongiungimento o con cui hai fatto la coesione.",
@@ -418,6 +418,7 @@ const paths: Record<string, GuidePath> = {
               title: "Dati del familiare che dichiara il sostentamento",
               detail: "Verifica chi deve firmare la dichiarazione e controlla i dati sul permesso da rinnovare.",
               first: "Permesso attuale e dichiarazione del familiare, per il rinnovo",
+              other: ["Primo ingresso con visto e nulla osta"],
             }),
         ],
       },
@@ -465,6 +466,7 @@ const paths: Record<string, GuidePath> = {
         "Interpretare una ricerca senza risultati come un rigetto della domanda.",
         [["Canale", "Kit postale"], ["Esito della ricerca", "Non disponibile"], ["Alternativa", "Patronato abilitato"]], {
           title: "Riferimenti per l’assistenza",
+          other: ["Solo per il ritiro in Questura"],
           detail: "Tieni a portata la ricevuta originale. Se il codice non si legge, individua uno sportello abilitato.",
         }),
       {
@@ -476,6 +478,7 @@ const paths: Record<string, GuidePath> = {
             "Aggiungere caratteri per raggiungere la lunghezza del numero di assicurata.",
             [["Tipo di numero", "Pratica"], ["Formato mascherato", "••••••••••"], ["Lunghezza", "10 caratteri"]], {
               title: "Numero di pratica di 10 caratteri",
+              other: ["Solo per il ritiro in Questura"],
               detail: "Individua il numero completo sulla ricevuta e usalo soltanto sul sito ufficiale della Polizia di Stato.",
             }),
           result("Assicurata di 12 caratteri", 0, "Usa il numero di assicurata",
@@ -483,6 +486,7 @@ const paths: Record<string, GuidePath> = {
             "Usare la password di accesso al Portale Immigrazione al posto del numero.",
             [["Tipo di numero", "Assicurata postale"], ["Formato mascherato", "••••••••••••"], ["Lunghezza", "12 caratteri"]], {
               title: "Numero di assicurata di 12 caratteri",
+              other: ["Solo per il ritiro in Questura"],
               detail: "Controlla il numero dell’assicurata sulla ricevuta postale. Tienilo distinto dalla password.",
             }),
         ],

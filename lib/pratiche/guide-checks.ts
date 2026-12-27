@@ -1,6 +1,6 @@
 import { eventGuides } from "./event-guides.ts";
 // Version keys prevent these notes from appearing on a different published workflow.
-export const guideUpdate = "2026-12-23";
+export const guideUpdate = "2026-12-27";
 
 export type GuideCheck = {
   title: string;

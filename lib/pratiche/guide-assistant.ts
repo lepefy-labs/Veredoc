@@ -19,17 +19,34 @@ export function relevantInstructions(guide: PracticalGuide, topic: AssistantTopi
   return [{ title: guide.link.label, detail: guide.destination }];
 }
 
-export function applyInstructionSelection(instructions: readonly AssistantInstruction[], raw: string) {
+// Pin verified deadlines and direct title matches before the optional ranking.
+export function mergeSelection<T>(candidates: readonly T[], required: readonly T[], selection: readonly T[] | null) {
+  const allowed = new Set(candidates);
+  return [...new Set([...required, ...(selection ?? candidates)])].filter(row => allowed.has(row)).slice(0, 3);
+}
+
+export function validateSelection<T>(instructions: readonly T[], raw: string) {
+  function reject(reason: "format" | "count" | "index" | "duplicate") {
+    return { selection: null, reason };
+  }
   try {
-    const selection: unknown = JSON.parse(raw);
-    if (!Array.isArray(selection) || selection.length === 0 || selection.length > 3) return null;
+    const text = raw.trim();
+    const fenced = /^\x60{3}(?:json)?\s*(\[[^\]]+\])\s*\x60{3}$/i.exec(text);
+    const selection: unknown = JSON.parse(fenced?.[1] ?? text);
+    if (!Array.isArray(selection)) return reject("format");
+    if (selection.length === 0 || selection.length > 3) return reject("count");
     const indices = new Set<number>();
     for (const index of selection) {
-      if (!Number.isSafeInteger(index) || index < 0 || index >= instructions.length || indices.has(index)) return null;
+      if (!Number.isSafeInteger(index) || index < 0 || index >= instructions.length) return reject("index");
+      if (indices.has(index)) return reject("duplicate");
       indices.add(index);
     }
-    return [...indices].map((index) => instructions[index]);
+    return { selection: [...indices].map(index => instructions[index]), reason: undefined };
   } catch {
-    return null;
+    return reject("format");
   }
+}
+
+export function applyInstructionSelection<T>(instructions: readonly T[], raw: string) {
+  return validateSelection(instructions, raw).selection;
 }

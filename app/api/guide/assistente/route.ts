@@ -1,11 +1,11 @@
-import { guideEvidence, resolveLookup } from "@/lib/pratiche/assistant-evidence";
+import { guideEvidence, lookupRevision, resolveLookup } from "@/lib/pratiche/assistant-evidence";
 import { guideChecks } from "@/lib/pratiche/guide-checks";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { rankPublishedInstructions } from "@/lib/ai/providers/anthropic";
 import { logOperationalEvent } from "@/lib/observability/operations";
 import { apiError, smallJson } from "@/lib/pratiche/api";
-import { assistantTopics, applyInstructionSelection, isAssistantTopic, relevantInstructions } from "@/lib/pratiche/guide-assistant";
+import { assistantTopics, validateSelection, mergeSelection, isAssistantTopic, relevantInstructions } from "@/lib/pratiche/guide-assistant";
 import { focusedInstructions } from "@/lib/pratiche/case-assistant";
 import { publicGuide, publishedFocus } from "@/lib/pratiche/public-guides";
 import { enforceRateLimits } from "@/lib/security/rate-limit-server";
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const body = await smallJson(request);
     const { slug, topic, edition, focus, lookup } = body;
     const search = topic === "ricerca";
-    const allowed = search ? ["slug", "topic", "edition", "lookup"] : ["slug", "topic", "edition", "focus"];
+    const allowed = search ? ["slug", "topic", "edition", "lookup", "revision"] : ["slug", "topic", "edition", "focus"];
     if (typeof slug !== "string" || !/^[a-z0-9-]{1,100}$/.test(slug) || (!search && !isAssistantTopic(topic)) || Object.keys(body).some(k => !allowed.includes(k))) {
       return NextResponse.json({ error: "Domanda non disponibile." }, { status: 400, headers: noStore });
     }
@@ -38,12 +38,16 @@ export async function POST(request: Request) {
 
     let question: string;
     let candidates: ReturnType<typeof relevantInstructions>;
+    let required: typeof candidates = [];
     if (search) {
-      if (edition !== item.versionId) return NextResponse.json({ error: "Ricarica la guida aggiornata." }, { status: 409, headers: noStore });
+      if (edition !== item.versionId || body.revision !== lookupRevision) {
+        return NextResponse.json({ error: "Ricarica la guida aggiornata." }, { status: 409, headers: noStore });
+      }
       const match = resolveLookup(lookup, guideEvidence(item.guide, guideChecks(item.versionId)));
       if (!match) return NextResponse.json({ error: "Ricerca non valida." }, { status: 400, headers: noStore });
       question = item.title + " · " + match.question;
       candidates = match.candidates;
+      required = match.required;
     } else {
       question = assistantTopics[topic];
       candidates = relevantInstructions(item.guide, topic);
@@ -58,9 +62,10 @@ export async function POST(request: Request) {
       candidates = focusedInstructions(title, candidates);
     }
     candidates = candidates.slice(0, 12);
-    let instructions = candidates.slice(0, 3);
+    let instructions = mergeSelection(candidates, required, null);
     let assisted = false;
-    if (candidates.length > (search ? 1 : 3) && process.env.GUIDE_ASSISTANT_AI_ENABLED === "true" && process.env.ANTHROPIC_API_KEY) {
+    const canRank = required.length < Math.min(3, candidates.length) && candidates.length > (search ? 1 : 3);
+    if (canRank && process.env.GUIDE_ASSISTANT_AI_ENABLED === "true" && process.env.ANTHROPIC_API_KEY) {
       const session = await auth();
       if (session?.user?.id) {
         const scopedLimit = { name: "guide-assistant:user", limit: dailyLimit(process.env.GUIDE_ASSISTANT_USER_LIMIT, 8), windowSeconds: 86400 };
@@ -71,14 +76,14 @@ export async function POST(request: Request) {
           if (overall.enforced && overall.allowed) {
             try {
               const ranked = await rankPublishedInstructions(question, candidates.map(({ title, detail }) => ({ title, detail })));
-              const selection = applyInstructionSelection(candidates, ranked.output);
+              const { selection, reason } = validateSelection(candidates, ranked.output);
               logOperationalEvent("pratiche.guide_assistant_used", {
                 model: ranked.model, inputTokens: ranked.inputTokens, outputTokens: ranked.outputTokens,
-                estimatedCostUsd: unitCost(ranked.inputTokens, ranked.outputTokens), selectionAccepted: Boolean(selection),
+                estimatedCostUsd: unitCost(ranked.inputTokens, ranked.outputTokens), selectionAccepted: Boolean(selection), rejectionReason: reason,
               });
               if (selection) {
-                instructions = selection;
-                assisted = true;
+                instructions = mergeSelection(candidates, required, selection);
+                assisted = instructions.some(row => !required.includes(row));
               }
             } catch {
               logOperationalEvent("pratiche.guide_assistant_fallback", {}, "warn");
@@ -88,8 +93,10 @@ export async function POST(request: Request) {
       }
     }
 
+    const moreDocuments = !focus && candidates.some(row => !instructions.includes(row) &&
+      (topic === "documenti" || ("section" in row && row.section === "documenti")));
     return NextResponse.json({
-      instructions, assisted, source: item.guide.source, reviewedOn: item.reviewedOn,
+      instructions, assisted, moreDocuments, source: item.guide.source, reviewedOn: item.reviewedOn,
       portal: topic === "presentazione" || (search && instructions.some(row => "section" in row && row.section === "dove")) ? item.guide.link : undefined,
     }, { headers: noStore });
   } catch (error) {
