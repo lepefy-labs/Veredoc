@@ -1,3 +1,4 @@
+import { plans } from "@/lib/pratiche/life-plans";
 import type { MetadataRoute } from "next";
 import { praticheEnabled } from "@/lib/pratiche/feature";
 import { immigrationTopicPath } from "@/lib/pratiche/guide-navigation";
@@ -15,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   if (praticheEnabled()) {
     const guides = await publicGuides();
-    for (const pathname of ["/guide", immigrationTopicPath]) {
+    for (const pathname of ["/guide", immigrationTopicPath, ...plans.map(plan => "/guide/" + plan.slug)]) {
       entries.push({ url: new URL(pathname, origin).href });
     }
     if (familyPaths.some(({ slug }) => guides.some((guide) => guide.slug === slug))) {

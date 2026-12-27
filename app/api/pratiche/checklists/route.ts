@@ -1,3 +1,4 @@
+import { savedPlan, parsePlan } from "@/lib/pratiche/life-plans";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -38,9 +39,10 @@ async function change(request: Request) {
       const removed = await prisma.savedChecklist.deleteMany({ where: { ...owner, revision } });
       return removed.count ? new NextResponse(null, { status: 204 }) : conflict();
     }
-    const guide = await publicGuide(slug);
+    const plan = savedPlan(key);
+    const guide = plan ? null : await publicGuide(slug);
     const path = guidePath(edition);
-    if (!guide || guide.versionId !== edition || !path) return failure("Guida non disponibile.", 404);
+    if (!plan && (!guide || guide.versionId !== edition || !path)) return failure("Guida non disponibile.", 404);
     const datesOnly = request.method === "PATCH";
     if (datesOnly && (!revision || state !== undefined)) return failure("Seleziona una lista salvata.", 400);
     // Both writers guard the final update with the same revision. Neither can
@@ -52,7 +54,8 @@ async function change(request: Request) {
     const previous = splitSavedChecklist(existing?.state);
     const schedule = datesOnly ? parseSchedule(body.schedule) : previous.schedule;
     if (schedule === undefined) return failure("Controlla le date e il tipo di promemoria.", 400);
-    const clean = parseChecklist(datesOnly ? previous.state : state, key, path, guide.guide.documents.map(({ title }) => title));
+    const input = datesOnly ? previous.state : state;
+    const clean = plan ? parsePlan(input, plan) : guide && path && parseChecklist(input, key, path, guide.guide.documents.map(({ title }) => title));
     if (!clean) return failure("Controlla le scelte della lista e riprova.", 400);
     const saved = { revision: randomUUID(), updatedAt: new Date() };
     const data = { state: schedule ? { ...clean, schedule } : clean, ...saved };

@@ -1,5 +1,7 @@
 # CONTEXT.md — Veredoc
 
+> I percorsi per cambio casa, nascita e perdita del lavoro sono guide pubbliche con slug riservati in `lib/pratiche/life-plans.ts`. Il piano usa SavedChecklist in modalità guide con edizione dedicata, salvataggio esplicito, date e promemoria della dashboard. Le risposte sono indici e le spunte identificano attività e voci di preparazione. Cambiare l’ordine delle risposte o gli identificativi richiede una nuova edizione o una conversione. Le guide collegate vengono mostrate solo se pubblicate.
+
 > Fase 27. Home, guide e dashboard condividono gli stili in `app/globals.css`. Su mobile l’indice delle guide scorre in orizzontale e la navigazione dell’account resta in basso. Nella dashboard i filtri dello scadenzario compaiono solo in presenza di date salvate. Il test di layout in `e2e/pratiche.spec.ts` copre da 320 a 1280 px.
 
 ---

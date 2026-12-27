@@ -1,5 +1,6 @@
 "use client";
 
+import { savedPlan, parsePlan } from "@/lib/pratiche/life-plans";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,7 +13,7 @@ import { checklistUrl, emptyChecklist, parseChecklist, type ChecklistAccount, ty
 type Options = {
   identity: ChecklistKey;
   account: ChecklistAccount;
-  path: GuidePath;
+  path: GuidePath | null;
   titles: string[];
   transfer: boolean;
 };
@@ -41,7 +42,8 @@ export function ChecklistSession({ identity, account, path, titles, transfer, ch
       sessionStorage.removeItem(storage);
       const data = JSON.parse(raw);
       if (data.expires > Date.now()) {
-        const incoming = parseChecklist(data.state, identity, path, titles);
+        const plan = savedPlan(identity);
+        const incoming = plan ? parsePlan(data.state, plan) : path && parseChecklist(data.state, identity, path, titles);
         if (incoming) queueMicrotask(() => setDraft(incoming));
       }
     } catch { /* The account copy remains usable if storage is blocked. */ }

@@ -1,3 +1,5 @@
+import PlanCards from "@/components/pratiche/PlanCards";
+import { matchingPlans } from "@/lib/pratiche/life-plans";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,6 +37,7 @@ export default async function GuidesPage({ searchParams }: Props) {
   if (!praticheEnabled()) notFound();
   const [guides, { q }] = await Promise.all([publicGuides(), searchParams]);
   const query = searchQuery(q);
+  const matches = matchingPlans(query);
   const { results, prompt, hint, permitStatus } = guideSearch(guides, query);
 
   return (
@@ -53,8 +56,9 @@ export default async function GuidesPage({ searchParams }: Props) {
 
       {query ? (
         <section aria-labelledby="search-results" className="mt-8">
-          <GuideSearchMeasurement key={query} hasResults={results.length > 0} />
+          <GuideSearchMeasurement key={query} hasResults={results.length + matches.length > 0} />
           <h2 id="search-results" className="text-xl font-bold wrap-anywhere text-ink">Risultati per «{query}»</h2>
+          {matches.length > 0 && <PlanCards entries={matches} />}
           {prompt && results.length > 0 && <p className="mt-4 text-lg font-semibold">{prompt}</p>}
           {hint && results.length > 0 && <p className="mt-1 max-w-2xl leading-6">{hint}</p>}
           {permitStatus && <div className="mt-3">
@@ -81,7 +85,7 @@ export default async function GuidesPage({ searchParams }: Props) {
                 </li>
               ))}
             </ul>
-          ) : (
+          ) : matches.length ? null : (
             <div className="mt-4 max-w-2xl rounded-xl border border-line bg-white p-5">
               <p className="font-semibold">Non abbiamo trovato un percorso per questa richiesta.</p>
               <p className="mt-1">Prova con poche parole o scegli un esempio da cui ripartire.</p>
@@ -95,6 +99,7 @@ export default async function GuidesPage({ searchParams }: Props) {
         </section>
       ) : null}
 
+      {!query && <PlanCards />}
       <nav aria-label="Argomenti delle guide" className="mt-9">
         <h2 className="text-xl font-bold text-ink">Esplora per argomento</h2>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

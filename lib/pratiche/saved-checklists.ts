@@ -1,4 +1,5 @@
 import "server-only";
+import { savedPlan, parsePlan, planProgress } from "./life-plans";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -22,8 +23,10 @@ export async function checklistAccount(key: ChecklistKey): Promise<ChecklistAcco
     if (!row) return { userId, saved: null };
     const path = guidePath(key.edition);
     const guide = practicalGuide(key.edition);
-    const state = path && guide && row.slug === key.slug &&
-      parseChecklist(splitSavedChecklist(row.state).state, key, path, guide.documents.map(({ title }) => title));
+    const plan = savedPlan(key);
+    const input = splitSavedChecklist(row.state).state;
+    const state = row.slug === key.slug && (plan ? parsePlan(input, plan) : path && guide &&
+      parseChecklist(input, key, path, guide.documents.map(({ title }) => title)));
     if (!state) return "unavailable";
     return { userId, saved: { state, revision: row.revision, updatedAt: row.updatedAt.toISOString() } };
   } catch (error) {
@@ -45,6 +48,12 @@ export async function dashboardChecklists(userId: string) {
       const key: ChecklistKey = { edition: row.edition, slug: row.slug, mode: mode === "caf" ? "caf" : "guide" };
       const path = guidePath(row.edition);
       const saved = splitSavedChecklist(row.state);
+      const plan = savedPlan(key);
+      if (plan) {
+        const state = parsePlan(saved.state, plan);
+        return { key, revision: row.revision, updatedAt: updatedAt.toISOString(), schedule: saved.schedule,
+          title: plan.title, progress: state ? planProgress(plan, state) : null };
+      }
       const state = current && path && parseChecklist(saved.state, key, path, current.guide.documents.map(({ title }) => title));
       return {
         key, revision: row.revision, updatedAt: updatedAt.toISOString(),

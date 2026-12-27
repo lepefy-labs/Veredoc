@@ -1,3 +1,6 @@
+import { plans, planKey } from "@/lib/pratiche/life-plans";
+import { praticheEnabled } from "@/lib/pratiche/feature";
+import PlanBuilder from "@/components/pratiche/PlanBuilder";
 import ChecklistArt from "@/components/ui/ChecklistArt";
 import GuideTopicIcon from "@/components/pratiche/GuideTopicIcon";
 import type { Metadata } from "next";
@@ -48,6 +51,8 @@ type Props = {
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { slug } = await params;
+  const plan = praticheEnabled() && plans.find(p => p.slug === slug);
+  if (plan) return { title: plan.title + " · Piano personale | Veredoc", description: plan.summary, alternates: { canonical: "/guide/" + slug } };
   const item = await publicGuide(slug);
   if (!item) return { robots: { index: false, follow: false } };
   const url = `/guide/${item.slug}`;
@@ -68,6 +73,17 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 
 export default async function PublicGuidePage({ params, searchParams }: Props) {
   const [{ slug }, { da, modalita, bozza }] = await Promise.all([params, searchParams]);
+  const plan = praticheEnabled() && plans.find(p => p.slug === slug);
+  if (plan) {
+    const identity = planKey(plan);
+    const [account, guides] = await Promise.all([checklistAccount(identity), publicGuides()]);
+    return <main className="public-guide-print mx-auto w-full max-w-4xl flex-1 px-4 pt-4 pb-24 sm:px-6 print:p-0">
+      <Link href="/guide" className="inline-flex min-h-11 items-center font-semibold text-brand print:hidden">← Tutte le guide</Link>
+      <ChecklistSession key={slug} identity={identity} account={account} path={null} titles={[]} transfer={bozza === "1"}>
+        <PlanBuilder guides={guides.map(g => g.slug)} />
+      </ChecklistSession>
+    </main>;
+  }
   const item = await publicGuide(slug);
   if (!item) notFound();
   const path = guidePath(item.versionId);

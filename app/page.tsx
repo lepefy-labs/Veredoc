@@ -1,3 +1,4 @@
+import PlanCards from "@/components/pratiche/PlanCards";
 import ChecklistArt from "@/components/ui/ChecklistArt";
 import GuideTopicIcon from "@/components/pratiche/GuideTopicIcon";
 import Link from "next/link";
@@ -57,6 +58,7 @@ export default async function Home() {
         </div>
       </section>
       <div className="mx-auto max-w-6xl space-y-9 px-4 py-7 sm:px-6 sm:py-10">
+        <PlanCards />
         <section aria-labelledby="home-topics">
           <h2 id="home-topics" className="text-2xl font-bold tracking-tight text-ink">Esplora per argomento</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
