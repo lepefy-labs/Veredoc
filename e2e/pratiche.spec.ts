@@ -1075,3 +1075,39 @@ test("le simulazioni delle 14 guide mostrano 42 schede complete con la fonte", a
     }
   }
 });
+
+test("@mobile assistente pratica segue risposte e documenti e invia solo riferimenti pubblici", async ({ page }) => {
+  const edition = "pv_bonus_nido_1";
+  const slug = await createPublishedFixture(edition, "bonus-asilo-nido");
+  const endpoint = "/api/guide/assistente";
+  const data = { slug, topic: "documenti", edition, focus: "extra" };
+  expect((await page.request.post(endpoint, { data })).status()).toBe(401);
+  const email = uniqueEmail("assistant");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect((await page.request.post(endpoint, { data: { ...data, edition: "old" } })).status()).toBe(400);
+  expect((await page.request.post(endpoint, { data: { ...data, focus: "unknown" } })).status()).toBe(404);
+  await page.goto("/pratiche/" + slug);
+  await page.getByRole("button", { name: "Avvia la checklist" }).click();
+  await expect(page).toHaveURL(/\/pratiche\/caso\//);
+  const panel = page.getByRole("complementary", { name: "Assistente pratica" });
+  const toggle = panel.getByRole("button", { name: /Cosa mi manca/ });
+  await toggle.click();
+  await expect(panel).toContainText("Rispondi e premi Avanti");
+  await page.getByLabel("Sì", { exact: true }).check();
+  await expect(panel).toContainText("Hai una risposta da salvare");
+  await page.getByRole("button", { name: "Avanti" }).click();
+  await expect(panel).toContainText("Documenti da controllare (1)");
+  await panel.getByRole("button", { name: "Prepara il documento aggiuntivo" }).click();
+  const step = page.locator("#case-current-step");
+  await expect(step).toBeFocused();
+  await expect(step).toContainText("Prepara il documento aggiuntivo");
+  await toggle.click();
+  const request = page.waitForRequest(req => req.url().endsWith(endpoint));
+  await panel.getByText("Consulta la guida per questo passaggio").click();
+  expect((await request).postDataJSON()).toEqual(data);
+  await expect(panel).toContainText("Istruzioni dalla guida pubblicata.");
+  await expect(step.getByRole("checkbox")).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

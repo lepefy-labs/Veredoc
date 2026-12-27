@@ -4,7 +4,8 @@ import { rankPublishedInstructions } from "@/lib/ai/providers/anthropic";
 import { logOperationalEvent } from "@/lib/observability/operations";
 import { apiError, smallJson } from "@/lib/pratiche/api";
 import { assistantTopics, applyInstructionSelection, isAssistantTopic, relevantInstructions } from "@/lib/pratiche/guide-assistant";
-import { publicGuide } from "@/lib/pratiche/public-guides";
+import { focusedInstructions } from "@/lib/pratiche/case-assistant";
+import { publicGuide, publishedFocus } from "@/lib/pratiche/public-guides";
 import { enforceRateLimits } from "@/lib/security/rate-limit-server";
 
 const noStore = { "Cache-Control": "no-store" };
@@ -23,14 +24,25 @@ function unitCost(inputTokens: number, outputTokens: number) {
 
 export async function POST(request: Request) {
   try {
-    const { slug, topic } = await smallJson(request);
+    const { slug, topic, edition, focus } = await smallJson(request);
     if (typeof slug !== "string" || !/^[a-z0-9-]{1,100}$/.test(slug) || !isAssistantTopic(topic)) {
       return NextResponse.json({ error: "Domanda non disponibile." }, { status: 400, headers: noStore });
     }
     const item = await publicGuide(slug);
     if (!item) return NextResponse.json({ error: "Guida non disponibile." }, { status: 404, headers: noStore });
 
-    const candidates = relevantInstructions(item.guide, topic).slice(0, 12);
+    let question: string = assistantTopics[topic];
+    let candidates = relevantInstructions(item.guide, topic);
+    if (edition !== undefined || focus !== undefined) {
+      if (!(await auth())?.user?.id) return NextResponse.json({ error: "Accedi per continuare." }, { status: 401, headers: noStore });
+      if (edition !== item.versionId || typeof focus !== "string" || !/^[a-z][a-z0-9_]{1,63}$/.test(focus))
+        return NextResponse.json({ error: "Versione o passaggio non disponibile." }, { status: 400, headers: noStore });
+      const title = await publishedFocus(slug, item.versionId, focus);
+      if (!title) return NextResponse.json({ error: "Passaggio non disponibile." }, { status: 404, headers: noStore });
+      question += " " + title;
+      candidates = focusedInstructions(title, candidates);
+    }
+    candidates = candidates.slice(0, 12);
     let instructions = candidates.slice(0, 3);
     let assisted = false;
     if (candidates.length > 3 && process.env.GUIDE_ASSISTANT_AI_ENABLED === "true" && process.env.ANTHROPIC_API_KEY) {
@@ -43,7 +55,7 @@ export async function POST(request: Request) {
           const overall = await enforceRateLimits("guide-assistant", [{ rule: overallLimit, subject: "global" }]);
           if (overall.enforced && overall.allowed) {
             try {
-              const ranked = await rankPublishedInstructions(assistantTopics[topic], candidates);
+              const ranked = await rankPublishedInstructions(question, candidates);
               const selection = applyInstructionSelection(candidates, ranked.output);
               logOperationalEvent("pratiche.guide_assistant_used", {
                 model: ranked.model, inputTokens: ranked.inputTokens, outputTokens: ranked.outputTokens,

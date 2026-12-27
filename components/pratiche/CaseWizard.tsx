@@ -6,6 +6,7 @@ import Link from "next/link";
 import { applies, type Answer, type Workflow } from "@/lib/pratiche/engine";
 import type { Preparation } from "@/lib/pratiche/plain-language";
 import { dsuPreparation, DSU_PROCEDURE_SLUG } from "@/lib/pratiche/dsu-preparation";
+import CaseAssistant from "./CaseAssistant";
 import CaseEvidence from "./CaseEvidence";
 import DsuPreparation from "./DsuPreparation";
 import PreparationList from "./PreparationList";
@@ -56,7 +57,7 @@ const eventLabels: Record<string, string> = {
   CANCELLED: "Pratica annullata",
 };
 
-export default function CaseWizard({ initial, resumeVisit, evidenceEnabled }: { initial: CaseView; resumeVisit?: string; evidenceEnabled?: boolean }) {
+export default function CaseWizard({ initial, resumeVisit, evidenceEnabled, edition }: { initial: CaseView; edition?: string; resumeVisit?: string; evidenceEnabled?: boolean }) {
   const router = useRouter();
   const [current, setCurrent] = useState(initial);
   const [position, setPosition] = useState(() => initial.revision === 0 ? 0 : resumePosition(initial));
@@ -176,6 +177,21 @@ export default function CaseWizard({ initial, resumeVisit, evidenceEnabled }: { 
       />
     )}
     <div className="mt-3 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Avanzamento"><div className="h-full bg-brand" style={{ width: `${percent}%` }} /></div>
+    <CaseAssistant current={current} busy={busy} conflict={conflict} unsaved={draft !== undefined}
+      context={edition && active && !readOnly && !current.progress.blocked &&
+        !(active.kind === "step" && active.item.kind === "portal" && !current.progress.ready) ? {
+          edition, focus: active.item.id, title: active.item.title,
+          topic: active.kind === "question" ? "passaggi" : active.item.kind === "document" ? "documenti"
+            : active.item.kind === "portal" ? "presentazione" : "passaggi",
+        } : undefined}
+      onJump={id => {
+        const to = items.findIndex(entry => entry.item.id === id);
+        if (to < 0 || busy || conflict || draft !== undefined) return;
+        setPosition(to);
+        setError("");
+        setHelpFor(null);
+        requestAnimationFrame(() => document.getElementById("case-current-step")?.focus());
+      }} />
     {current.preparation && <details className="mt-5 rounded-xl border border-line bg-white p-4"><summary className="cursor-pointer text-sm font-semibold text-brand">Rivedi dati e documenti</summary><div className="mt-4"><PreparationList preparation={current.preparation} embedded /></div></details>}
     {current.progress.blocked && <div className="mt-5 rounded-xl border border-line bg-white p-5" role="status"><p className="font-semibold">{current.procedure.slug === "cambio-residenza" ? "Per questo caso, chiedi al Comune" : "Questa risposta blocca il percorso"}</p><p className="mt-2 text-sm text-muted">Controlla la risposta e consulta le istruzioni ufficiali per il tuo caso.</p></div>}
     {active && <section id="case-current-step" tabIndex={-1} className="scroll-mt-24 mt-8 rounded-2xl border border-line bg-white p-5 sm:p-7">

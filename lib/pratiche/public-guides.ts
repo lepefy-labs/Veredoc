@@ -144,10 +144,17 @@ const PUBLIC_EDITIONS: readonly PublicEdition[] = [
   },
 ];
 
+const publishedCatalog = cache(() => catalog(PUBLIC_EDITIONS.map(({ slug }) => slug)));
+
+export async function publishedFocus(slug: string, versionId: string, id: string) {
+  const workflow = (await publishedCatalog()).find(entry => entry.slug === slug && entry.versionId === versionId)?.workflow;
+  return workflow && [...workflow.questions, ...workflow.steps].find(item => item.id === id)?.title;
+}
+
 export const publicGuides = cache(async () => {
   if (!praticheEnabled() || !await praticheSchemaReady()) return [];
 
-  const entries = await catalog(PUBLIC_EDITIONS.map(({ slug }) => slug));
+  const entries = await publishedCatalog();
   const legacy = PUBLIC_EDITIONS.flatMap(({ slug, versionId, editorial }) => {
     const item = entries.find((entry) => entry.slug === slug);
     const guide = practicalGuide(versionId);
