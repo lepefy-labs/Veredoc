@@ -1,3 +1,4 @@
+import { guideEvidence } from "@/lib/pratiche/assistant-evidence";
 import { plans, planKey } from "@/lib/pratiche/life-plans";
 import { praticheEnabled } from "@/lib/pratiche/feature";
 import PlanBuilder from "@/components/pratiche/PlanBuilder";
@@ -99,7 +100,11 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
   const identity: ChecklistKey = { slug, edition: item.versionId, mode: caf ? "caf" : "guide" };
   const account = path && checks ? await checklistAccount(identity) : null;
   const withDecision = (checklist: ReactNode) => {
-    const body = <><GuideChecks edition={item.versionId} />{checklist}</>;
+    const body = <>
+      <GuideChecks edition={item.versionId} />
+      {checklist}
+      <GuideAssistant slug={item.slug} scope={{ edition: item.versionId, title: item.title, rows: guideEvidence(item.guide, checks), path }} />
+    </>;
     if (!path || !checks) return body;
     const sources = { 0: checks[0], 1: checks[1], guide: item.guide.source };
     const cases = guideExercises(item.versionId, path).map(exercise => ({
@@ -194,6 +199,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
             Vai ai documenti e alla checklist
           </a>
         )}
+        <a href="#assistente" className="mt-2 inline-flex min-h-11 items-center px-3 text-sm font-semibold text-brand underline underline-offset-4 print:hidden">Fai una domanda ↓</a>
         {item.lastModified && (
           <p className="mt-3 text-sm text-muted">
             Guida aggiornata il <time dateTime={item.lastModified}>{reviewDateFormat.format(new Date(item.lastModified))}</time>
@@ -218,6 +224,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
             <li><a href="#dove" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">{item.guide.destinationHeading ?? "Dove fare domanda"}</a></li>
             <li><a href="#passaggi" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Passaggi da seguire</a></li>
             {item.guide.example && <li><a href="#esempio" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Esempio</a></li>}
+            <li><a href="#assistente" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">Chiedi alla guida</a></li>
             <li><a href="#fonti" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">Fonti ufficiali</a></li>
           </ul>
         </nav>
@@ -236,7 +243,6 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
               {isBillGuide ? "Vai all’analisi della bolletta" : "Continua con la checklist"}
             </Link>
           </section>
-          {!isBillGuide && <GuideAssistant slug={item.slug} />}
           {related.length > 0 && <section aria-labelledby="related-guides" className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
             <h2 id="related-guides" className="text-lg font-semibold text-ink">Guide collegate</h2>
             <ul className="mt-2">

@@ -1172,3 +1172,33 @@ test("@mobile dalle nuove guide alla checklist personalizzata", async ({ page })
   await page.locator('a[href="/guide/dis-coll"]').first().click();
   await expect(page.getByRole("heading", { name: "DIS-COLL per collaboratori" })).toBeVisible();
 });
+
+test("@mobile assistente contestuale usa l’edizione pubblicata senza inviare il testo né le spunte", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  const api = "/api/guide/assistente";
+  await page.goto("/guide/" + slug);
+  await page.getByRole("radio", { name: "Conti e risparmi" }).check();
+  await page.getByRole("radio", { name: "Mi manca un dato" }).check();
+  const assistant = page.locator("#assistente");
+  await expect(assistant).toContainText("Richiedi l’attestazione alla banca");
+  await page.getByRole("checkbox", { name: "Dato da richiedere alla banca" }).check();
+  await expect(assistant).toContainText("1 di 4");
+  await page.getByText("Fai una domanda ↓").click();
+  const query = assistant.getByRole("textbox");
+  await query.fill("Di quale anno serve la giacenza media? ProvaPrivata 987654");
+  const incoming = page.waitForRequest(req => req.url().endsWith(api));
+  await assistant.getByRole("button", { name: "Chiedi", exact: true }).click();
+  const body = (await incoming).postDataJSON();
+  expect(body).toEqual({ slug, topic: "ricerca", edition: "pv_isee_1", lookup: { intent: "termini", terms: [expect.any(Number), expect.any(Number)] } });
+  await expect(assistant.locator("ol")).toContainText("2024");
+  await expect(assistant.locator('ol a[href^="https://www.lavoro.gov.it/"]')).toHaveCount(1);
+  await expect(assistant).toContainText("Istruzioni dalla guida pubblicata.");
+  await query.fill("Quando scade il passaporto?");
+  await query.press("Enter");
+  await expect(assistant).toContainText("Non ho trovato un riscontro");
+  await expect(assistant.locator("ol")).toHaveCount(0);
+  expect((await page.request.post(api, { data: { ...body, edition: "old" } })).status()).toBe(409);
+  expect((await page.request.post(api, { data: { ...body, text: "non ammesso" } })).status()).toBe(400);
+  expect((await page.request.post(api, { data: { ...body, lookup: { intent: "termini", terms: [99999] } } })).status()).toBe(400);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

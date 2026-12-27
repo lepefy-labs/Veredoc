@@ -98,7 +98,10 @@ export default function PlanBuilder({ guides }: { guides: string[] }) {
             </label>
             <p className="text-sm leading-6 sm:text-base">{task.detail}</p>
             <div className="mt-2 flex flex-wrap gap-x-5">
-              {task.guide && guides.includes(task.guide) && <a className={link + " print:hidden"} href={"/guide/" + task.guide} target="_blank" rel="noopener noreferrer">Apri la guida ↗</a>}
+              {task.guide && guides.includes(task.guide) && <>
+                <a className={link + " print:hidden"} href={"/guide/" + task.guide} target="_blank" rel="noopener noreferrer">Apri la guida ↗</a>
+                <a className={link + " print:hidden"} href={"/guide/" + task.guide + "#assistente"} target="_blank" rel="noopener noreferrer">Chiedi alla guida<span className="sr-only"> per {task.title}</span> ↗</a>
+              </>}
               <a className={link} href={sources[task.source].url} target="_blank" rel="noopener noreferrer">{sources[task.source].label} ↗</a>
             </div>
           </li>)}

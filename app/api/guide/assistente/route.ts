@@ -1,3 +1,5 @@
+import { guideEvidence, resolveLookup } from "@/lib/pratiche/assistant-evidence";
+import { guideChecks } from "@/lib/pratiche/guide-checks";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { rankPublishedInstructions } from "@/lib/ai/providers/anthropic";
@@ -24,16 +26,29 @@ function unitCost(inputTokens: number, outputTokens: number) {
 
 export async function POST(request: Request) {
   try {
-    const { slug, topic, edition, focus } = await smallJson(request);
-    if (typeof slug !== "string" || !/^[a-z0-9-]{1,100}$/.test(slug) || !isAssistantTopic(topic)) {
+    const body = await smallJson(request);
+    const { slug, topic, edition, focus, lookup } = body;
+    const search = topic === "ricerca";
+    const allowed = search ? ["slug", "topic", "edition", "lookup"] : ["slug", "topic", "edition", "focus"];
+    if (typeof slug !== "string" || !/^[a-z0-9-]{1,100}$/.test(slug) || (!search && !isAssistantTopic(topic)) || Object.keys(body).some(k => !allowed.includes(k))) {
       return NextResponse.json({ error: "Domanda non disponibile." }, { status: 400, headers: noStore });
     }
     const item = await publicGuide(slug);
     if (!item) return NextResponse.json({ error: "Guida non disponibile." }, { status: 404, headers: noStore });
 
-    let question: string = assistantTopics[topic];
-    let candidates = relevantInstructions(item.guide, topic);
-    if (edition !== undefined || focus !== undefined) {
+    let question: string;
+    let candidates: ReturnType<typeof relevantInstructions>;
+    if (search) {
+      if (edition !== item.versionId) return NextResponse.json({ error: "Ricarica la guida aggiornata." }, { status: 409, headers: noStore });
+      const match = resolveLookup(lookup, guideEvidence(item.guide, guideChecks(item.versionId)));
+      if (!match) return NextResponse.json({ error: "Ricerca non valida." }, { status: 400, headers: noStore });
+      question = item.title + " · " + match.question;
+      candidates = match.candidates;
+    } else {
+      question = assistantTopics[topic];
+      candidates = relevantInstructions(item.guide, topic);
+    }
+    if (!search && (edition !== undefined || focus !== undefined)) {
       if (!(await auth())?.user?.id) return NextResponse.json({ error: "Accedi per continuare." }, { status: 401, headers: noStore });
       if (edition !== item.versionId || typeof focus !== "string" || !/^[a-z][a-z0-9_]{1,63}$/.test(focus))
         return NextResponse.json({ error: "Versione o passaggio non disponibile." }, { status: 400, headers: noStore });
@@ -45,7 +60,7 @@ export async function POST(request: Request) {
     candidates = candidates.slice(0, 12);
     let instructions = candidates.slice(0, 3);
     let assisted = false;
-    if (candidates.length > 3 && process.env.GUIDE_ASSISTANT_AI_ENABLED === "true" && process.env.ANTHROPIC_API_KEY) {
+    if (candidates.length > (search ? 1 : 3) && process.env.GUIDE_ASSISTANT_AI_ENABLED === "true" && process.env.ANTHROPIC_API_KEY) {
       const session = await auth();
       if (session?.user?.id) {
         const scopedLimit = { name: "guide-assistant:user", limit: dailyLimit(process.env.GUIDE_ASSISTANT_USER_LIMIT, 8), windowSeconds: 86400 };
@@ -55,7 +70,7 @@ export async function POST(request: Request) {
           const overall = await enforceRateLimits("guide-assistant", [{ rule: overallLimit, subject: "global" }]);
           if (overall.enforced && overall.allowed) {
             try {
-              const ranked = await rankPublishedInstructions(question, candidates);
+              const ranked = await rankPublishedInstructions(question, candidates.map(({ title, detail }) => ({ title, detail })));
               const selection = applyInstructionSelection(candidates, ranked.output);
               logOperationalEvent("pratiche.guide_assistant_used", {
                 model: ranked.model, inputTokens: ranked.inputTokens, outputTokens: ranked.outputTokens,
@@ -75,7 +90,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       instructions, assisted, source: item.guide.source, reviewedOn: item.reviewedOn,
-      portal: topic === "presentazione" ? item.guide.link : undefined,
+      portal: topic === "presentazione" || (search && instructions.some(row => "section" in row && row.section === "dove")) ? item.guide.link : undefined,
     }, { headers: noStore });
   } catch (error) {
     return apiError(error);
