@@ -418,6 +418,7 @@ model EditorialEntry {
   current      EditorialPublication? @relation("Live", fields: [module,slug, live], references: [module,slug, revision], onDelete: NoAction, onUpdate: NoAction)
 
   audit EditorialAudit[]
+  sources EditorialReference[]
 
   @@id([module,slug])
   @@unique([module,edition])
@@ -447,4 +448,36 @@ model EditorialAudit {
   entry     EditorialEntry @relation(fields: [module,slug], references: [module,slug], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([module,slug,revision])
+}
+
+model EditorialSource {
+  id          String @id
+  url         String
+  digest      String?
+  firstDigest String?
+  format      String?
+  checkedAt   DateTime? @db.Timestamptz(6)
+  successAt   DateTime? @db.Timestamptz(6)
+  changedAt   DateTime? @db.Timestamptz(6)
+  nextCheck   DateTime @default(now()) @db.Timestamptz(6)
+  lease       String?
+  failures    Int @default(0)
+  error       String?
+  status      Int?
+  references  EditorialReference[]
+
+  @@index([nextCheck,id], map: "EditorialSource_due")
+}
+
+model EditorialReference {
+  module   String
+  slug     String
+  source   String
+  label    String
+  baseline String?
+  target   EditorialSource @relation(fields:[source],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  entry    EditorialEntry @relation(fields:[module,slug],references:[module,slug],onDelete:Cascade,onUpdate:NoAction)
+
+  @@id([module,slug,source])
+  @@index([source], map:"EditorialReference_source")
 }

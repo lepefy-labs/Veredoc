@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { monitorSources } from "@/lib/cms/monitor/worker";
+import { after, NextRequest, NextResponse } from "next/server";
 import { AnalysisStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
@@ -130,6 +131,14 @@ export async function POST(req: NextRequest) {
     summary,
     summary.unconfirmed > 0 ? "error" : summary.failed + summary.exhausted > 0 ? "warn" : "info"
   );
+
+  // Reuse the authenticated n8n heartbeat without delaying document recovery.
+  if (durationMs < 230_000 && process.env.CMS_MONITOR_ENABLED !== "false") {
+    after(async () => {
+      try { await monitorSources(); }
+      catch { logOperationalEvent("cms.sources.failed", {}, "error"); }
+    });
+  }
 
   return NextResponse.json({ success: true, ...summary, notifications, checklistEmails });
 }

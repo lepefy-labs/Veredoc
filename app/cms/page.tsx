@@ -17,6 +17,10 @@ export default async function EditorialHome() {
       <h1 className="mt-2 text-3xl font-bold">Centro editoriale</h1>
       <p className="mt-2 text-muted">Scegli quali contenuti gestire.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <Link href="/cms/qualita" className="rounded-2xl border border-teal-200 bg-teal-50 p-6 hover:border-brand">
+          <h2 className="text-xl font-bold text-brand">Qualità editoriale →</h2>
+          <p className="mt-2 text-muted">Individua fonti cambiate, collegamenti interrotti e revisioni in scadenza.</p>
+        </Link>
         {available.map((id) => (
           <Link
             key={id}

@@ -17,6 +17,8 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   try {
     if (!(await pool.query(`SELECT to_regclass('"EditorialEntry"') AS t`)).rows[0].t)
       await pool.query(await readFile("supabase/migrations/011_editorial.sql", "utf8"));
+    if (!(await pool.query("SELECT 1 FROM pg_trigger WHERE tgname='editorial_refresh_links'")).rowCount)
+      await pool.query(await readFile("supabase/migrations/012_editorial_quality.sql", "utf8"));
   } finally {
     await pool.end();
   }
@@ -29,6 +31,7 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
     update: { email, password },
   });
   expect((await request.get(api)).status()).toBe(401);
+  expect((await request.post("/api/jobs/editorial-sources")).status()).toBe(401);
   await page.goto("/login");
   await login(page, email);
   await expect(page).toHaveURL(/dashboard/);
@@ -42,7 +45,7 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   expect((await post(save)).status()).toBe(200);
   expect((await post(save)).status()).toBe(409);
   expect((await request.get("/guide/" + slug)).status()).toBe(404);
-  await page.getByRole("link",{name:/Centro editoriale/}).click();
+  await page.getByRole("link", { name: /Centro editoriale/ }).click();
   await expect(page).toHaveURL(/\/cms$/);
   await page.getByRole("link", { name: /Guide e checklist/ }).click();
   await page.getByRole("button", { name: new RegExp(slug) }).click();
@@ -54,6 +57,30 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
     await expect(page.getByText("Pubblicazione completata.")).toBeVisible();
   };
   await publish();
+  await page.goto("/cms");
+  await page.getByRole("link", { name: /Qualità editoriale/ }).click();
+  await page.getByRole("searchbox", { name: "Titolo o indirizzo" }).fill(slug);
+  await page.getByRole("button", { name: "Cerca", exact: true }).click();
+  const quality = page.getByRole("article").filter({ hasText: content.title });
+  await expect(quality).toBeVisible();
+  await quality.getByText(/Fonti e controlli/).click();
+  await expect(quality.getByText("In attesa del primo controllo", { exact: false }).first()).toBeVisible();
+  // Exercise the real protected worker only on a blocked origin, without contacting external services.
+  if (process.env.JOBS_SECRET === "ci-jobs-secret") {
+    await prisma.$executeRaw`UPDATE "EditorialSource" SET "nextCheck"=now()+interval '24 hours'`;
+    await prisma.$executeRaw`INSERT INTO "EditorialSource"(id,url) VALUES(${slug},'https://example.invalid/test')`;
+    await prisma.$executeRaw`INSERT INTO "EditorialReference"(module,slug,source,label)
+      VALUES('guide',${slug},${slug},'Origine di prova')`;
+    const tick = await request.post("/api/jobs/editorial-sources", {
+      headers: { authorization: "Bearer " + process.env.JOBS_SECRET },
+    });
+    expect(await tick.json()).toMatchObject({ claimed: 1, errors: 1, lost: 0 });
+    await page.reload();
+    await quality.getByText(/Fonti e controlli/).click();
+    await expect(quality.getByText(/Indirizzo da autorizzare/)).toBeVisible();
+  }
+  await quality.getByRole("link", { name: /Apri editor/ }).click();
+  await expect(page.getByLabel("Titolo", { exact: true })).toHaveValue(content.title);
   if (process.env.PRATICHE_ENABLED !== "true") {
     expect((await request.get("/guide/" + slug)).status()).toBe(404);
     const record = await page.request.get(api + "?slug=" + slug);
@@ -62,7 +89,10 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   }
   expect(await (await request.get("/sitemap.xml")).text()).toContain("/guide/" + slug);
   await page.goto("/guide?q=" + encodeURIComponent(content.title));
-  await page.locator('a[href="/guide/' + slug + '"]').first().click();
+  await page
+    .locator('a[href="/guide/' + slug + '"]')
+    .first()
+    .click();
   await page.getByRole("radio", { name: "In proprio" }).check();
   const box = page.getByRole("checkbox", { name: "Passaporto e codice fiscale", exact: true });
   await box.check();
@@ -73,9 +103,12 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   await page.getByLabel("Titolo", { exact: true }).fill("Aggiornamento " + slug);
   await page.getByText("Checklist dei documenti", { exact: false }).first().click();
   await expect(page.getByLabel("Voce 1", { exact: true }).first()).toBeDisabled();
-  await page.getByRole("textbox", { name: "Istruzioni", exact: true }).first().fill("Documento modificato dal pannello.");
-  await page.locator("summary").filter({hasText:"Percorso e simulazioni"}).click();
-  await page.locator("summary").filter({hasText:"In proprio"}).click();
+  await page
+    .getByRole("textbox", { name: "Istruzioni", exact: true })
+    .first()
+    .fill("Documento modificato dal pannello.");
+  await page.locator("summary").filter({ hasText: "Percorso e simulazioni" }).click();
+  await page.locator("summary").filter({ hasText: "In proprio" }).click();
   await page.getByRole("textbox", { name: "Nome della simulazione" }).first().fill("Nuovo esempio di lavoro");
   await page.getByRole("button", { name: "Salva bozza" }).click();
   await expect(page.getByText("Bozza salvata.")).toBeVisible();

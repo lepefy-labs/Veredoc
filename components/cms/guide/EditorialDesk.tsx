@@ -34,7 +34,27 @@ async function request<T>(query: string, body?: object): Promise<T> {
   return data;
 }
 
-export default function EditorialDesk() {
+export default function EditorialDesk({ initialSlug }: { initialSlug?: string }) {
+  const [loadingSlug, setLoadingSlug] = useState(initialSlug);
+  useEffect(() => {
+    if (!loadingSlug) return;
+    let active = true;
+    void request<RecordData>("?slug=" + encodeURIComponent(loadingSlug))
+      .then((row) => {
+        if (!active) return;
+        setEntry(row);
+        setContent(row.draft ?? row.published);
+      })
+      .catch(() => {
+        if (active) setMessage("Contenuto non disponibile.");
+      })
+      .finally(() => {
+        if (active) setLoadingSlug(undefined);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadingSlug]);
   const [list, setList] = useState<Listed[]>([]);
   const [term, setTerm] = useState("");
   const [entry, setEntry] = useState<RecordData>();
@@ -51,7 +71,7 @@ export default function EditorialDesk() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   useEffect(() => {
-    if (entry) return;
+    if (entry || loadingSlug) return;
     const controller = new AbortController();
     const timer = setTimeout(
       () =>
@@ -68,7 +88,7 @@ export default function EditorialDesk() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [term, entry]);
+  }, [term, entry, loadingSlug]);
   async function run(task: () => Promise<void>) {
     setBusy(true);
     setMessage("");
@@ -93,6 +113,7 @@ export default function EditorialDesk() {
       {busy ? "Operazione in corso…" : message}
     </p>
   );
+  if (loadingSlug) return <p role="status">Apertura della guida…</p>;
   if (!entry || !content)
     return (
       <>
