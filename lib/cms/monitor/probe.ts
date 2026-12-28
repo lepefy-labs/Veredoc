@@ -45,7 +45,13 @@ const hosts = new Set([
 ]);
 const limit = 6 * 1024 * 1024;
 type Format = "pdf" | "html";
-export type Probe = { status: number | null; digest: string | null; format: Format | null; error: string | null };
+export type Probe = {
+  excerpt?: string;
+  status: number | null;
+  digest: string | null;
+  format: Format | null;
+  error: string | null;
+};
 export function approved(link: string) {
   try {
     const u = new URL(link);
@@ -93,7 +99,9 @@ export function fingerprint(body: Buffer, type: string): Probe {
     normalized = body;
   } else if (/^text\/html\b|^application\/xhtml\+xml\b/i.test(type)) {
     const $ = load(body.toString("utf8"));
-    $("script,style,noscript,svg,nav,footer,aside,form,iframe,body > header,[hidden],[aria-hidden=true]").remove();
+    $(
+      "script,style,noscript,svg,nav,footer,aside,form,iframe,body > header,[hidden],[aria-hidden=true]",
+    ).remove();
     const main = $("main, [role=main]").first();
     const root = main.length ? main : $("body");
     const text = root.text().normalize("NFC").replace(/\s+/gu, " ").trim();
@@ -110,7 +118,47 @@ export function fingerprint(body: Buffer, type: string): Probe {
     normalized = [text, ...files].join("\n");
     format = "html";
   } else return fail("format", 200);
-  return { digest: createHash("sha256").update(normalized).digest("hex"), format, error: null, status: 200 };
+  return {
+    excerpt: typeof normalized === "string" ? excerpt(normalized) : undefined,
+    digest: createHash("sha256").update(normalized).digest("hex"),
+    format,
+    error: null,
+    status: 200,
+  };
+}
+function excerpt(text: string) {
+  return Array.from(text.replaceAll("\0", "")).slice(0, 48000).join("");
+}
+
+// Only extract text. Never follow PDF links, render images or retain binary files.
+async function pdfExcerpt(body: Buffer, signal: AbortSignal) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  signal.throwIfAborted();
+  const task = getDocument({
+    data: new Uint8Array(body),
+    isEvalSupported: false,
+    useSystemFonts: false,
+    disableFontFace: true,
+    verbosity: 0,
+  });
+  const stop = () => void task.destroy().catch(() => {});
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    const doc = await task.promise;
+    let text = "";
+    for (let i = 1; i <= Math.min(doc.numPages, 20) && text.length < 48000; i++) {
+      signal.throwIfAborted();
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      text += " " + content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
+      page.cleanup();
+    }
+    text = text.normalize("NFC").replace(/\s+/gu, " ").trim();
+    return text.length >= 80 ? excerpt(text) : undefined;
+  } finally {
+    signal.removeEventListener("abort", stop);
+    stop();
+  }
 }
 type Response = { status: number; location?: string; body?: Buffer; type?: string };
 async function download(url: URL, signal: AbortSignal): Promise<Response> {
@@ -151,7 +199,9 @@ async function download(url: URL, signal: AbortSignal): Promise<Response> {
           }
           chunks.push(chunk);
         });
-        res.on("end", () => resolve({ status, type: res.headers["content-type"], body: Buffer.concat(chunks) }));
+        res.on("end", () =>
+          resolve({ status, type: res.headers["content-type"], body: Buffer.concat(chunks) }),
+        );
       },
     );
     req.on("error", reject);
@@ -177,11 +227,17 @@ export async function inspectSource(link: string, read = download): Promise<Prob
       if (r.status !== 200 || !r.body) return fail("http", r.status);
       const result = fingerprint(r.body, r.type ?? "");
       if (result.format === "html" && /\.pdf(?:[?#]|$)/i.test(url.href)) return fail("format", 200);
+      if (result.format === "pdf")
+        result.excerpt = await Promise.race([pdfExcerpt(r.body, controller.signal), timedOut]).catch(
+          () => undefined,
+        );
       return result;
     }
     return fail("redirect");
   } catch (e) {
-    return fail(e instanceof Error && ["address", "timeout", "size"].includes(e.message) ? e.message : "network");
+    return fail(
+      e instanceof Error && ["address", "timeout", "size"].includes(e.message) ? e.message : "network",
+    );
   } finally {
     clearTimeout(timer);
   }

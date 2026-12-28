@@ -7,7 +7,8 @@ import { approved, publicAddress, inspectSource, fingerprint } from "../lib/cms/
 
 const sql = (name: string) => readFile(new URL("../supabase/" + name + ".sql", import.meta.url), "utf8");
 const url = "https://www.inps.it/documento";
-const text = "Le istruzioni per la richiesta del servizio sono state verificate allo sportello con la famiglia.";
+const text =
+  "Le istruzioni per la richiesta del servizio sono state verificate allo sportello con la famiglia.";
 const html = (extra: string, body = text) =>
   Buffer.from("<nav>" + extra + "</nav><main>" + body + "<script>" + extra + "</script></main>");
 
@@ -23,13 +24,17 @@ test("monitor · HTML normalizzato, PDF, risposte ambigue e redirect", async () 
   assert.notEqual(pdf.digest, fingerprint(Buffer.from("%PDF-1.6\nB\n%%EOF"), "application/pdf").digest);
   assert.equal(fingerprint(Buffer.from("%PDF-1.6"), "application/pdf").error, "incomplete");
   assert.equal((await inspectSource(url, async () => ({ status: 404 }))).status, 404);
-  assert.equal((await inspectSource(url, async () => ({ status: 302, location: "/other" }))).error, "redirect");
+  assert.equal(
+    (await inspectSource(url, async () => ({ status: 302, location: "/other" }))).error,
+    "redirect",
+  );
   assert.equal(
     (await inspectSource(url, async () => ({ status: 301, location: "https://example.org/a" }))).error,
     "blocked",
   );
   assert.equal(
-    (await inspectSource(url + ".pdf", async () => ({ status: 200, type: "text/html", body: html("") }))).error,
+    (await inspectSource(url + ".pdf", async () => ({ status: 200, type: "text/html", body: html("") })))
+      .error,
     "format",
   );
   for (const ip of [
@@ -77,10 +82,11 @@ test("monitor · importazione dei riferimenti di tutte le guide e isolamento dei
     );
     await db.exec(`UPDATE "EditorialEntry" SET live=1,summary='{}'`);
     await db.exec(await sql("migrations/012_editorial_quality"));
+    await db.exec(await sql("migrations/013_editorial_review"));
     const refs = await db.query<{ url: string }>('SELECT url FROM "EditorialSource"');
     assert.deepEqual(new Set(refs.rows.map((r) => r.url)), links);
-    assert.equal((await db.query(dashboardSql, [["guide"], 0, "", 0])).rows[0].matches, 26);
-    assert.equal((await db.query(dashboardSql, [["other"], 0, "", 0])).rows[0].matches, 0);
+    assert.equal((await db.query<{ matches: number }>(dashboardSql, [["guide"], 0, "", 0])).rows[0].matches, 26);
+    assert.equal((await db.query<{ matches: number }>(dashboardSql, [["other"], 0, "", 0])).rows[0].matches, 0);
     const one = await db.query<{ id: string }>(claimSources, ["a"]);
     const two = await db.query<{ id: string }>(claimSources, ["b"]);
     assert.equal(new Set([...one.rows, ...two.rows].map((r) => r.id)).size, 16);
@@ -94,6 +100,7 @@ test("monitor · cambio persistente, ritiro, revisione indipendente, retry e lea
   try {
     await db.exec(await sql("migrations/011_editorial"));
     await db.exec(await sql("migrations/012_editorial_quality"));
+    await db.exec(await sql("migrations/013_editorial_review"));
     const body = JSON.stringify([
       { label: "pagina 1", href: url + "#1" },
       { label: "pagina 2", href: url + "#2" },
@@ -113,8 +120,8 @@ test("monitor · cambio persistente, ritiro, revisione indipendente, retry e lea
       `UPDATE "EditorialEntry" SET live=1, summary=jsonb_build_object('reviewedOn',CURRENT_DATE,'title','Articolo')`,
     );
     const grade = async (m = "guide") =>
-      (await db.query<{ items: { severity: number; total: number }[] }>(dashboardSql, [[m], 0, "", 0])).rows[0]
-        .items[0]?.severity;
+      (await db.query<{ items: { severity: number; total: number }[] }>(dashboardSql, [[m], 0, "", 0]))
+        .rows[0].items[0]?.severity;
     assert.equal(await grade(), 4);
     const first = await db.query<{ id: string }>(claimSources, ["old"]);
     assert.equal(first.rows.length, 1);
@@ -124,8 +131,17 @@ test("monitor · cambio persistente, ritiro, revisione indipendente, retry e lea
       await db.query(claimSources, ["new"]);
     };
     const finish = async (hash: string | null, status = 200, token = "new") =>
-      (await db.query(completeSource, [id, token, status, hash ? null : "http", hash, hash ? "html" : null]))
-        .affectedRows;
+      (
+        await db.query(completeSource, [
+          id,
+          token,
+          status,
+          hash ? null : "http",
+          hash,
+          hash ? "html" : null,
+          hash,
+        ])
+      ).affectedRows;
     await again();
     assert.equal(await finish("wrong", 200, "old"), 0);
     assert.equal(await finish("first"), 1);
@@ -138,6 +154,13 @@ test("monitor · cambio persistente, ritiro, revisione indipendente, retry e lea
     await db.exec(`UPDATE "EditorialEntry" SET live=2 WHERE module='guide'`);
     assert.equal(await grade(), 5);
     assert.equal(await grade("other"), 2);
+    assert.deepEqual(
+      (await db.query('SELECT module,original FROM "EditorialReference" ORDER BY module')).rows,
+      [
+        { module: "guide", original: "different" },
+        { module: "other", original: "first" },
+      ],
+    );
     for (let i = 1; i <= 3; i++) {
       await again();
       await finish(null, 503);

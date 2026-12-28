@@ -22,6 +22,7 @@ export async function monitorSources() {
           r.error,
           r.digest,
           r.format,
+          r.excerpt ?? null,
         );
         if (!n) stats.lost++;
         else if (r.error) stats.errors++;

@@ -79,7 +79,12 @@ function SourceRow({ source: s }: { source: Source }) {
   return (
     <li className="space-y-1 py-3 text-sm [overflow-wrap:anywhere]">
       {safe ? (
-        <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline">
+        <a
+          href={s.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-brand underline"
+        >
           {s.label} ↗
         </a>
       ) : (
@@ -189,11 +194,16 @@ export default async function Quality({ searchParams }: Props) {
       <section className="space-y-3" aria-label="Contenuti pubblicati">
         <h2 className="font-bold">{result.matches} risultati</h2>
         {result.items.map((item) => (
-          <article key={item.module + "/" + item.slug} className="rounded-2xl border border-line bg-white p-5">
+          <article
+            key={item.module + "/" + item.slug}
+            className="rounded-2xl border border-line bg-white p-5"
+          >
             <div className="flex flex-wrap items-start gap-4">
               <div className="min-w-0 flex-1 space-y-2">
                 <span
-                  className={"inline-block rounded-full px-3 py-1 text-xs font-bold " + states[item.severity][1]}
+                  className={
+                    "inline-block rounded-full px-3 py-1 text-xs font-bold " + states[item.severity][1]
+                  }
                 >
                   {states[item.severity][0]}
                 </span>
@@ -209,7 +219,7 @@ export default async function Quality({ searchParams }: Props) {
                 prefetch={false}
                 className={control + " inline-flex items-center font-bold text-brand"}
               >
-                Apri editor →
+                {item.module === "guide" && item.changes ? "Apri editor e confronta →" : "Apri editor →"}
               </Link>
             </div>
             <details className="mt-3 border-t border-line pt-3">
@@ -254,12 +264,13 @@ export default async function Quality({ searchParams }: Props) {
         <summary className="cursor-pointer font-bold">Come vengono assegnati gli stati?</summary>
         <p>
           Un errore 404 o 410, oppure tre errori consecutivi, richiedono attenzione prioritaria. Le modifiche
-          indicano differenze nel testo HTML o nel file PDF rispetto alla revisione, anche solo grafiche per i PDF.
+          indicano differenze nel testo HTML o nel file PDF rispetto alla revisione, anche solo grafiche per i
+          PDF.
         </p>
         <p>
-          Una revisione più vecchia di 90 giorni, una fonte mancante o un controllo fallito o arretrato richiedono
-          una verifica. Il primo controllo stabilisce il riferimento. Il monitoraggio non certifica la correttezza
-          dei contenuti.
+          Una revisione più vecchia di 90 giorni, una fonte mancante o un controllo fallito o arretrato
+          richiedono una verifica. Il primo controllo stabilisce il riferimento. Il monitoraggio non certifica
+          la correttezza dei contenuti.
         </p>
       </details>
     </main>

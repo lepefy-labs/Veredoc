@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { newContent, validatePublication, type Content } from "@/lib/pratiche/cms-schema";
+import SourceReview from "./SourceReview";
 import ContentEditor from "./ContentEditor";
 
 type Listed = { slug: string; title: string; pending: boolean; live: number | null };
@@ -80,7 +81,8 @@ export default function EditorialDesk({ initialSlug }: { initialSlug?: string })
             if (!controller.signal.aborted) setList(items);
           })
           .catch(() => {
-            if (!controller.signal.aborted) setMessage("Catalogo non disponibile. Controlla la migrazione 011.");
+            if (!controller.signal.aborted)
+              setMessage("Catalogo non disponibile. Controlla la migrazione 011.");
           }),
       200,
     );
@@ -185,7 +187,9 @@ export default function EditorialDesk({ initialSlug }: { initialSlug?: string })
           className={secondary}
           disabled={busy}
           onClick={() =>
-            run(async () => setList((await request<{ items: Listed[] }>("?q=" + encodeURIComponent(term))).items))
+            run(async () =>
+              setList((await request<{ items: Listed[] }>("?q=" + encodeURIComponent(term))).items),
+            )
           }
         >
           Prima pagina
@@ -266,6 +270,19 @@ export default function EditorialDesk({ initialSlug }: { initialSlug?: string })
         {status}
       </div>
       <fieldset disabled={busy} className="min-w-0">
+        {entry.live && (
+          <SourceReview
+            key={entry.slug + ":" + entry.revision}
+            slug={entry.slug}
+            revision={entry.revision}
+            value={content}
+            change={(next) => {
+              setContent(next);
+              setDirty(true);
+              setVerified(false);
+            }}
+          />
+        )}
         {!entry.revision && (
           <label className="mt-4 block text-sm font-bold">
             Indirizzo dopo /guide/

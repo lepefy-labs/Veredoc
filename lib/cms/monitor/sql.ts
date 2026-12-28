@@ -10,6 +10,7 @@ FROM due WHERE due.id=s.id RETURNING s.id,s.url`;
 
 export const completeSource = `
 UPDATE "EditorialSource" SET
+  excerpt=CASE WHEN $5::text IS NULL THEN excerpt WHEN digest=$5 THEN coalesce($7,excerpt) ELSE $7 END,
   "checkedAt"=now(), lease=NULL, status=$3::integer, error=$4,
   "successAt"=CASE WHEN $5::text IS NULL THEN "successAt" ELSE now() END,
   "changedAt"=CASE WHEN digest IS NOT NULL AND $5::text IS NOT NULL AND digest<>$5 THEN now() ELSE "changedAt" END,

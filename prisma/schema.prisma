@@ -451,6 +451,7 @@ model EditorialAudit {
 }
 
 model EditorialSource {
+  excerpt     String?
   id          String @id
   url         String
   digest      String?
@@ -470,6 +471,7 @@ model EditorialSource {
 }
 
 model EditorialReference {
+  original String?
   module   String
   slug     String
   source   String

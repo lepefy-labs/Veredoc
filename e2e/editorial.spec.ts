@@ -6,7 +6,10 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
 import { login, PASSWORD, uniqueEmail } from "./helpers";
 
-test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della lista", async ({ page, request }) => {
+test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della lista", async ({
+  page,
+  request,
+}) => {
   test.skip(
     process.env.CMS_GUIDE_EDITOR_IDS !== "e2e-editor" || !process.env.DATABASE_URL?.endsWith("/veredoc_e2e"),
     "Richiede il database isolato E2E",
@@ -19,6 +22,8 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
       await pool.query(await readFile("supabase/migrations/011_editorial.sql", "utf8"));
     if (!(await pool.query("SELECT 1 FROM pg_trigger WHERE tgname='editorial_refresh_links'")).rowCount)
       await pool.query(await readFile("supabase/migrations/012_editorial_quality.sql", "utf8"));
+    if (!(await pool.query("SELECT 1 FROM pg_trigger WHERE tgname='editorial_original_on_read'")).rowCount)
+      await pool.query(await readFile("supabase/migrations/013_editorial_review.sql", "utf8"));
   } finally {
     await pool.end();
   }
@@ -79,8 +84,55 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
     await quality.getByText(/Fonti e controlli/).click();
     await expect(quality.getByText(/Indirizzo da autorizzare/)).toBeVisible();
   }
+  const reviewApi = api + "/review?slug=" + slug + "&revision=2";
+  expect((await request.get(reviewApi)).status()).toBe(401);
+  expect((await page.request.post(reviewApi)).status()).toBe(403);
+  expect((await page.request.get(reviewApi.replace("revision=2", "revision=1"))).status()).toBe(409);
+  const target = randomUUID().replaceAll("-", "").repeat(2);
+  const quote = "Per questa pratica occorre consegnare anche la copia di prova.";
+  await prisma.$executeRaw`INSERT INTO "EditorialSource"(id,url,digest,"firstDigest","successAt",excerpt)
+    VALUES(${target},'https://www.inps.it/esempio', ${"a".repeat(64)},'first',now(),${quote})`;
+  await prisma.$executeRaw`INSERT INTO "EditorialReference"(module,slug,source,label,baseline)
+    VALUES('guide',${slug},${target},'Fonte dimostrativa','first')`;
+  await prisma.$executeRaw`UPDATE "EditorialReference" SET original='In precedenza era sufficiente il modulo.' WHERE source=${target}`;
+  expect((await (await page.request.get(reviewApi)).json()).changes[0].added).toEqual([quote]);
+  await page.route("**/api/cms/guide/review?*", async (route) => {
+    if (
+      route.request().method() === "GET" ||
+      (process.env.ANTHROPIC_BASE_URL === "http://127.0.0.1:55373" &&
+        process.env.ANTHROPIC_API_KEY === "test-anthropic-key")
+    )
+      return route.continue();
+    await route.fulfill({
+      json: {
+        summary: "Copia aggiuntiva",
+        proposals: [
+          {
+            id: 0,
+            label: "Descrizione",
+            previous: content.description,
+            replacement: quote,
+            quote,
+            reason: "Aggiorna la descrizione.",
+          },
+        ],
+      },
+    });
+  });
   await quality.getByRole("link", { name: /Apri editor/ }).click();
   await expect(page.getByLabel("Titolo", { exact: true })).toHaveValue(content.title);
+  await page.getByText("Fonte dimostrativa · Confronta").click();
+  await expect(page.getByText(quote)).toBeVisible();
+  if ((await page.getByText("Revisione IA disattivata.").count()) === 0) {
+    await page.getByRole("button", { name: "Proponi correzioni con IA" }).click();
+    await page.getByRole("button", { name: "Approva in bozza" }).click();
+    await expect(page.getByText("Modifiche da salvare")).toBeVisible();
+    expect((await (await page.request.get(api + "?slug=" + slug)).json()).published.description).toEqual(
+      content.description,
+    );
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.reload();
+  }
   if (process.env.PRATICHE_ENABLED !== "true") {
     expect((await request.get("/guide/" + slug)).status()).toBe(404);
     const record = await page.request.get(api + "?slug=" + slug);
