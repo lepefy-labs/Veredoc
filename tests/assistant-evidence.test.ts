@@ -57,8 +57,14 @@ test("ogni edizione offre documenti e accesso con riferimenti pubblicati", () =>
   }
 });
 
+function currentEdition(id: string) {
+  const versions = editorialGuideIds.filter(key => key.replace(/_\d+$/, "") === "pv_" + id);
+  assert.equal(versions.length, 1, id);
+  return versions[0];
+}
+
 function search(id: string, query: string) {
-  const rows = rowsFor("pv_" + id + "_1");
+  const rows = rowsFor(currentEdition(id));
   const result = resolveLookup(localLookup(query, rows), rows);
   assert.ok(result, query);
   return result;
@@ -159,7 +165,7 @@ const practicalQuestions = [
 ] as const;
 
 test("una domanda specifica per ogni guida con riscontro nelle prime tre istruzioni", () => {
-  assert.deepEqual(practicalQuestions.map(([id]) => "pv_" + id + "_1").sort(), [...editorialGuideIds].sort());
+  assert.deepEqual(practicalQuestions.map(([id]) => currentEdition(id)).sort(), [...editorialGuideIds].sort());
   for (const [id, question, expected] of practicalQuestions) {
     const { candidates, required } = search(id, question);
     const rows = mergeSelection(candidates, required, null);
