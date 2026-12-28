@@ -1,4 +1,4 @@
-import { eventGuides } from "./event-guides.ts";
+import { structuredGuides } from "./event-guides.ts";
 // Version keys prevent these notes from appearing on a different published workflow.
 export const guideUpdate = "2026-12-27";
 
@@ -10,7 +10,7 @@ export type GuideCheck = {
 };
 
 const checks: Readonly<Record<string, readonly [GuideCheck, GuideCheck]>> = {
-  ...Object.fromEntries(eventGuides.map(entry => [entry.versionId, entry.checks])),
+  ...Object.fromEntries(structuredGuides.map(entry => [entry.versionId, entry.checks])),
   pv_isee_1: [
     {
       title: "Quale anno usare",

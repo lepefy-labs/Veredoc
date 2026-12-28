@@ -1,4 +1,4 @@
-import { eventGuides } from "./event-guides.ts";
+import { structuredGuides } from "./event-guides.ts";
 import type { CafItem } from "./caf-checklist.ts";
 
 type Field = [label: string, value: string];
@@ -37,7 +37,7 @@ function result(
 }
 
 const paths: Record<string, GuidePath> = {
-  ...Object.fromEntries(eventGuides.map(entry => [entry.versionId, entry.path])),
+  ...Object.fromEntries(structuredGuides.map(entry => [entry.versionId, entry.path])),
   pv_isee_1: {
     question: "Quale parte della DSU vuoi preparare?",
     options: [

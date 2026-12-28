@@ -9,7 +9,7 @@ import { immigrationDirectory, immigrationSections, immigrationTopicPath } from 
 export const dynamic = "force-dynamic";
 
 const title = "Permessi di soggiorno e cittadinanza | Veredoc";
-const description = "Trova documenti e servizi ufficiali per il permesso di soggiorno per famiglia, lavoro o studio, il ricongiungimento e la cittadinanza italiana.";
+const description = "Trova documenti e servizi ufficiali per il permesso di soggiorno per famiglia, lavoro, studio o lungo periodo, la coesione, la conversione, il ricongiungimento e la cittadinanza italiana.";
 
 export const metadata: Metadata = {
   title, description,
@@ -34,7 +34,7 @@ export default async function ImmigrationTopicPage() {
       <header className="vd-hero mt-2 rounded-3xl border border-line p-5 sm:p-7">
         <p className="vd-kicker">Guide per argomento</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl">Permessi e cittadinanza</h1>
-        <p className="mt-3 max-w-xl leading-7 text-muted">Scegli cosa devi fare per trovare i documenti e il servizio ufficiale. Le richieste si presentano sui siti e agli sportelli degli enti indicati.</p>
+        <p className="mt-3 max-w-xl leading-7 text-muted">Se il familiare è già in Italia verifica la coesione. Se vive all’estero parti dal ricongiungimento. Per cambiare motivo del soggiorno controlla le conversioni. Le richieste si presentano sui siti e agli sportelli degli enti indicati.</p>
       </header>
 
       <nav aria-label="Scegli cosa devi fare" className="mt-6 rounded-xl border border-brand/20 bg-brand-soft p-4">

@@ -64,7 +64,7 @@ function search(id: string, query: string) {
   return result;
 }
 
-test("documenti e accesso per 21 guide · 42 domande attraverso la ricerca del browser", () => {
+test("documenti e accesso per 26 guide · 52 domande attraverso la ricerca del browser", () => {
   for (const id of editorialGuideIds) {
     const rows = rowsFor(id);
     for (const [q, section] of [["Quali documenti devo preparare?", "documenti"], ["Dove trovo il servizio?", "dove"]]) {
@@ -79,6 +79,9 @@ const deadlines: [string, RegExp[]][] = [
   ["naspi", [/68 giorni/, /15 giorni/]],
   ["siisl_pad", [/15 giorni/]],
   ["permesso_famiglia", [/otto giorni lavorativi/, /60 giorni/]],
+  ["permesso_soggiorno_lavoro", [/otto giorni lavorativi/, /15 giorni/, /60 giorni/]],
+  ["permesso_soggiorno_studio", [/otto giorni lavorativi/, /60 giorni/]],
+  ["coesione_familiare", [/un anno dalla scadenza/]],
   ["ricongiungimento", [/sei mesi/, /otto giorni lavorativi/]],
   ["bonus_nido", [/31 dicembre 2026/, /30 aprile 2027/]],
   ["bonus_nuovi_nati_2026", [/120 giorni/]],
@@ -127,6 +130,11 @@ test("risposte IA · rifiuto integrale, motivazione senza testo libero e recuper
 });
 
 const practicalQuestions = [
+  ["permesso_soggiorno_lavoro", "Cosa serve per il lavoro autonomo?", "partita IVA"],
+  ["permesso_soggiorno_studio", "Quanti esami servono?", "primo anno"],
+  ["permesso_ue_lungo_periodo", "Come dimostro il livello A2?", "attestato"],
+  ["coesione_familiare", "Serve l’assenso per i figli?", "genitore"],
+  ["conversione_permesso_soggiorno", "Come verifico il lavoro stagionale?", "contributi"],
   ["tari_trasloco", "Quali superfici devo indicare?", "box"],
   ["cambio_medico", "Serve la delega?", "delegato"],
   ["dichiarazione_nascita", "Serve l’attestazione di nascita?", "punto nascita"],

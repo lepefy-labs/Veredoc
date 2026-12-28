@@ -1,34 +1,38 @@
 import type { PracticalGuide } from "./guide-content.ts";
 import type { GuidePath, GuideOutcome } from "./guide-paths.ts";
 import type { GuideCheck } from "./guide-checks.ts";
+import { permitEntries } from "./permit-entries.ts";
 import { practiceSources } from "./event-sources.ts";
 
 type Pair = [title: string, detail: string, sourceKey?: keyof typeof practiceSources];
 type Note = [key: keyof typeof practiceSources, ...Pair];
 type Scenario = [choice: string, check: 0 | 1, situation: string, action: string, mistake: string, preparation: string, wrongAnswer: string];
-type Entry = {
+export type Entry = {
+  supportingList?: PracticalGuide["supportingList"];
   slug: string; title: string; description: string; category: string; audience: string;
   notes: [Note, Note]; destination: string; alternative: string;
-  documents: Pair[]; steps: Pair[];
+  documents: [...Pair, variant?: 0 | 1 | 2][]; steps: Pair[];
   questions: [question: string, branch: string, followUp: string];
   scenarios: [Scenario, Scenario, Scenario];
 };
 
 export const reviewedOn = "2026-12-27";
+export const permitsReviewedOn = "2026-12-28";
 
-function build(entry: Entry) {
+function build(entry: Entry, reviewDate = reviewedOn) {
   const { slug, title, description, category, audience, destination, alternative, questions, scenarios } = entry;
   function note([key, title, detail]: Note): GuideCheck {
     const [authority, href] = practiceSources[key];
     return { label: authority + " · " + title, href, title, detail };
   }
   const checks: [GuideCheck, GuideCheck] = [note(entry.notes[0]), note(entry.notes[1])];
-  const row = ([title, detail, sourceKey]: Pair) => ({
-    title, detail, ...(sourceKey && { source: { label: practiceSources[sourceKey][0], href: practiceSources[sourceKey][1] } }),
+  const row = ([title, detail, sourceKey]: [...Pair, variant?: 0 | 1 | 2]) => ({
+    title, detail, ...(sourceKey && { source: { label: practiceSources[sourceKey][0] + " · " + title, href: practiceSources[sourceKey][1] } }),
   });
   const guide: PracticalGuide = {
-    destination, alternative, source: { label: checks[0].label, href: checks[0].href },
-    link: slug === "siisl-pad" ? { label: "Apri SIISL", href: "https://siisl.lavoro.gov.it/" }
+    destination, alternative, supportingList: entry.supportingList, source: { label: checks[0].label, href: checks[0].href },
+    link: slug === "conversione-permesso-soggiorno" ? { label: "Apri il portale ALI del Ministero dell’Interno", href: "https://portaleservizi.dlci.interno.it/AliSportello/ali/home.htm" }
+      : slug === "siisl-pad" ? { label: "Apri SIISL", href: "https://siisl.lavoro.gov.it/" }
       : { label: "Consulta le istruzioni · " + practiceSources[entry.notes[0][0]][0], href: checks[0].href },
     documents: entry.documents.map(row), steps: entry.steps.map(row),
     ...(slug === "tari-trasloco" && { references: [{
@@ -37,9 +41,11 @@ function build(entry: Entry) {
     }] }),
   };
   function outcome([choice, source, situation, next, mistake, title]: Scenario): GuideOutcome {
+    const index = scenarios.findIndex(item => item[0] === choice);
+    const other = entry.documents.filter(doc => doc[3] !== undefined && doc[3] !== index).map(doc => doc[0]);
     return { choice, source, title, next, mistake,
       fields: [["Situazione", situation], ["Prossima azione", next]],
-      preparation: { title, detail: next } };
+      preparation: { title, detail: next, ...(other.length > 0 && { other }) } };
   }
   const path: GuidePath = { question: questions[0], options: [
     outcome(scenarios[0]),
@@ -47,7 +53,8 @@ function build(entry: Entry) {
   ] };
   const prompts = scenarios.map(([choice, , situation, , , title, alternative]): [string,string,string,string,string] =>
     [choice, title, situation + " Come procedi?", "Prossima azione", alternative]);
-  return { slug, title, description, audience, category, versionId: "pv_" + slug.replaceAll("-", "_") + "_1",
+  return { slug, title, description, audience, category, reviewedOn: reviewDate,
+    versionId: "pv_" + slug.replaceAll("-", "_") + "_1",
     guide, path, checks, prompts };
 }
 
@@ -249,6 +256,9 @@ export const eventGuides = [
   }),
 ];
 
-export function eventGuide(edition: string) {
-  return eventGuides.find(entry => entry.versionId === edition);
+export const permitGuides = permitEntries.map(entry => build(entry, permitsReviewedOn));
+export const structuredGuides = [...eventGuides, ...permitGuides];
+
+export function structuredGuide(edition: string) {
+  return structuredGuides.find(entry => entry.versionId === edition);
 }

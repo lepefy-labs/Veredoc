@@ -3,7 +3,7 @@ import type { GuideCheck } from "./guide-checks.ts";
 import type { AssistantInstruction } from "./guide-assistant.ts";
 
 // Saved checklists use a stable edition. Lookup indices also depend on editorial changes.
-export const lookupRevision = "2026-12-27.1";
+export const lookupRevision = "2026-12-28.1";
 
 type Source = PracticalGuide["source"];
 export type Evidence = AssistantInstruction & {

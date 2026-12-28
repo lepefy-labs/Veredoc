@@ -12,6 +12,7 @@ type Result = {
   instructions: (AssistantInstruction & Partial<Pick<Evidence, "source" | "section">>)[];
   assisted: boolean;
   moreDocuments?: boolean;
+  genericDocuments?: boolean;
   reviewedOn?: string;
   source: { label: string; href: string };
   portal?: { label: string; href: string };
@@ -58,7 +59,21 @@ export default function GuideAssistant({ slug, context, scope }: { slug: string;
   const [unmatched, setUnmatched] = useState(false);
   const session = useChecklist();
   const [topic, setTopic] = useState<AssistantTopic>(context?.topic ?? "documenti");
-  const [result, setResult] = useState<Result | null>(null);
+  const [responseData, setResult] = useState<Result | null>(null);
+  const answers = session?.state.answers ?? [];
+  const first = scope?.path?.options[answers[0]];
+  const choice = first && "fields" in first ? first : first?.options[answers[1]];
+  // Match a generic summary to the current checklist without sending the branch.
+  const excluded = responseData?.genericDocuments && session?.identity.mode === "guide"
+    ? choice?.preparation.other : undefined;
+  let result = responseData;
+  if (responseData && scope && excluded?.length) {
+    const eligible = scope.rows.filter(row => row.section === "documenti" && !excluded.includes(row.title));
+    const selected = responseData.instructions.filter(row => eligible.some(doc => doc.title === row.title));
+    const remaining = eligible.filter(row => !selected.some(item => item.title === row.title));
+    result = { ...responseData, assisted: responseData.assisted && selected.length > 0,
+      instructions: [...selected, ...remaining].slice(0, 3), moreDocuments: eligible.length > 3 };
+  }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -86,7 +101,9 @@ export default function GuideAssistant({ slug, context, scope }: { slug: string;
         return;
       }
       if (!response.ok) throw new Error();
-      setResult(await response.json());
+      const data: Result = await response.json();
+      setResult({ ...data, genericDocuments: !context && (lookup
+        ? lookup.intent === "documenti" && lookup.terms.length === 0 : topic === "documenti") });
     } catch {
       setError("Il riepilogo non è disponibile. Consulta le fonti ufficiali.");
     } finally {

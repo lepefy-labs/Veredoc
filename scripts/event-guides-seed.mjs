@@ -1,16 +1,70 @@
 // node --experimental-strip-types scripts/event-guides-seed.mjs
 // Generate a reviewable SQL file only. This script never connects to a database.
 import { writeFileSync } from "node:fs";
-import { eventGuides, reviewedOn } from "../lib/pratiche/event-guides.ts";
+import { eventGuides, permitGuides, reviewedOn as eventsReviewedOn, permitsReviewedOn } from "../lib/pratiche/event-guides.ts";
 import { practiceSources } from "../lib/pratiche/event-sources.ts";
 
-const sources = Object.entries(practiceSources).map(([key, [authority, url]]) => {
+import { permitSources } from "../lib/pratiche/permit-sources.ts";
+import { permitEntries } from "../lib/pratiche/permit-entries.ts";
+
+const permits = process.argv.includes("--permessi");
+const reviewedOn = permits ? permitsReviewedOn : eventsReviewedOn;
+const eventSources = Object.entries(practiceSources).filter(([key]) => !Object.hasOwn(permitSources, key));
+const sources = permits ? [] : eventSources.map(([key, [authority, url]]) => {
   const notes = eventGuides.flatMap(g => g.checks.filter(c => c.href === url));
   if (!notes.length) throw Error(key);
   return { key, authority, url, title: notes[0].label, summary: notes.map(n => n.detail).join("\n") };
 });
 
-const entries = eventGuides.map(({ versionId, slug, title, description, category, audience, checks, guide }) => {
+function permitWorkflow({ versionId, slug, title, description, category, audience, checks, guide }, index) {
+  const entry = permitEntries[index];
+  const questions = [{
+    id: "caso", type: "single", required: true, title: "Quale situazione ti riguarda?",
+    options: entry.scenarios.map(([label], i) => ({ value: "caso_" + i, label })),
+  }];
+  const citations = [];
+  function cite(key, id, summary) {
+    const [authority, url] = permitSources[key];
+    let source = sources.find(item => item.key === key);
+    if (!source) {
+      source = { key, authority, url, title: authority + " · " + summary.title, summary: "" };
+      sources.push(source);
+    }
+    const line = summary.title + " — " + summary.detail;
+    if (!source.summary.split("\n").includes(line)) source.summary += (source.summary ? "\n" : "") + line;
+    let citation = citations.find(item => item.key === key);
+    if (!citation) {
+      citation = { key, ids: [] };
+      citations.push(citation);
+    }
+    citation.ids.push(id);
+  }
+  const main = entry.notes[0][0];
+  cite(main, "caso", { title, detail: description });
+  const steps = guide.documents.map((doc, i) => {
+    const [, , key, variant] = entry.documents[i];
+    const id = "documento_" + i;
+    cite(key ?? main, id, doc);
+    return { id, kind: "document", required: true, title: doc.title, description: doc.detail,
+      ...(variant !== undefined && { when: { questionId: "caso", equals: "caso_" + variant } }) };
+  });
+  checks.forEach((note, i) => {
+    const id = "controllo_" + i;
+    cite(entry.notes[i][0], id, note);
+    steps.push({ id, kind: "task", required: false, title: note.title, description: note.detail });
+  });
+  guide.steps.forEach((row, i) => {
+    const id = "passo_" + i;
+    cite(entry.steps[i][2] ?? main, id, row);
+    steps.push({ id, kind: "task", required: false, title: row.title, description: row.detail });
+  });
+  cite(main, "istruzioni", { title: guide.link.label, detail: guide.destination });
+  steps.push({ id: "istruzioni", kind: "portal", required: false, title: guide.link.label,
+    description: guide.destination, url: guide.link.href });
+  return { versionId, slug, title, description, category, audience, citations, definition: { questions, steps } };
+}
+
+const entries = permits ? permitGuides.map(permitWorkflow) : eventGuides.map(({ versionId, slug, title, description, category, audience, checks, guide }) => {
   const steps = guide.documents.map(({ title, detail }, index) => ({
     id: "documento_" + index, kind: "document", required: true, title, description: detail,
   }));
@@ -39,7 +93,7 @@ $sources$::jsonb) LOOP
     token := 'event_' || (src->>'key');
     INSERT INTO "KnowledgeSource" ("id","authority","title","url","sourceType","scope","status","provenance","verifiedAt")
     VALUES ('ks_' || token, src->>'authority', src->>'title', src->>'url', 'SERVIZIO',
-      CASE WHEN src->>'key' IN ('tari','regione','bologna','roma','torino') THEN 'Locale' ELSE 'Nazionale' END,
+      CASE WHEN src->>'key' IN ('tari','regione','bologna','roma','torino'${permits ? ",'flussi','ateneo','lingua','familiari','giudiziari','coesione','livorno','famigliaInItalia','conversioni','stagione'" : ""}) THEN 'Locale' ELSE 'Nazionale' END,
       'VERIFIED', jsonb_build_object('reviewedOn','${reviewedOn}','reviewedBy','Codex'), DATE '${reviewedOn}');
     INSERT INTO "KnowledgeRevision" ("id","sourceId","version","content","contentHash","status")
     VALUES ('kr_' || token,'ks_' || token,1,src->>'summary',encode(sha256(convert_to(src->>'summary','UTF8')),'hex'),'VERIFIED');
@@ -69,4 +123,5 @@ $entries$::jsonb) LOOP
 END;
 $publish$;
 `;
-writeFileSync(new URL("../supabase/seeds/pratiche_eventi_2026-12-27.sql", import.meta.url), sql);
+const file = permits ? "pratiche_permessi_2026-12-28.sql" : "pratiche_eventi_2026-12-27.sql";
+writeFileSync(new URL("../supabase/seeds/" + file, import.meta.url), sql);

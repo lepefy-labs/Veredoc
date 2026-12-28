@@ -1,3 +1,4 @@
+import { permitSources } from "./permit-sources.ts";
 import { familyTopicPath } from "./family-navigation.ts";
 
 export const immigrationTopicPath = "/guide/temi/permessi-e-cittadinanza";
@@ -20,6 +21,11 @@ export const guideNavigation: Readonly<Record<string, { topic: TopicId; audience
   naspi: { topic: "lavoro", audience: "Chi ha perso un lavoro dipendente e vuole verificare la tutela applicabile.", keywords: "naspi disoccupazione licenziamento scadenza dimissioni requisiti contributi indennità domanda" },
   "dis-coll": { topic: "lavoro", audience: "Collaboratori, assegnisti e dottorandi con borsa.", keywords: "discoll dis coll cococo collaborazione gestione separata disoccupazione contratto contributi" },
   "siisl-pad": { topic: "lavoro", audience: "Chi riceve NASpI o DIS-COLL e deve attivarsi sulla piattaforma.", keywords: "siisl pad patto digitale did cv curriculum centro impiego accesso" },
+  "permesso-soggiorno-lavoro": { topic: "immigrazione", audience: "Lavoratori extra UE dipendenti o autonomi con ingresso autorizzato o titolo da rinnovare.", keywords: "primo rilascio rinnovo permesso lavoro dipendente subordinato autonomo partita iva documenti kit busta paga codice 15 16" },
+  "permesso-soggiorno-studio": { topic: "immigrazione", audience: "Studenti extra UE con visto nazionale o permesso per studio.", keywords: "università universita studenti studente studio rinnovo documenti esami visto assicurazione kit codice 24" },
+  "permesso-ue-lungo-periodo": { topic: "immigrazione", audience: "Chi chiede per la prima volta il permesso UE di lungo periodo.", keywords: "carta soggiorno soggiornanti lungo periodo illimitato permanente documenti reddito test italiano a2 codice 09" },
+  "coesione-familiare": { topic: "immigrazione", audience: "Familiari extra UE già in Italia con referente extra UE.", keywords: "coesione famiglia familiare coniuge moglie marito figlio genitore già italia documenti" },
+  "conversione-permesso-soggiorno": { topic: "immigrazione", audience: "Chi passa da studio a lavoro o da stagionale a non stagionale.", keywords: "convertire cambio motivo conversione titolo studio lavoro subordinato autonomo stagionale ali va v2 vb z z2" },
   "permesso-soggiorno-motivi-familiari": { topic: "immigrazione", audience: "Chi è entrato con un visto per ricongiungimento o deve rinnovare il permesso per motivi familiari, codice 13.", keywords: "famiglia familiari kit posta rinnovo rilascio documenti carta soggiorno convivenza" },
   "ricongiungimento-familiare": { topic: "immigrazione", audience: "Chi soggiorna regolarmente in Italia con un titolo idoneo e vuole farsi raggiungere da un familiare che vive all’estero.", keywords: "famiglia familiari nulla osta visto ingresso sportello unico" },
   "controllare-permesso-di-soggiorno": { topic: "immigrazione", audience: "Chi ha già presentato una domanda di rilascio o rinnovo del permesso di soggiorno elettronico.", keywords: "permesso pronto stato pratica ricevuta ritiro controllare verificare assicurata questura" },
@@ -38,6 +44,7 @@ export const guideNavigation: Readonly<Record<string, { topic: TopicId; audience
 
 export const immigrationSections = [
   { id: "rilascio", title: "Devo chiedere o rinnovare un permesso" },
+  { id: "cambio", title: "Voglio cambiare titolo o fare la coesione" },
   { id: "famiglia", title: "Voglio far venire un familiare in Italia" },
   { id: "stato", title: "Ho già fatto domanda per il permesso" },
   { id: "cittadinanza", title: "Voglio chiedere la cittadinanza italiana" },
@@ -66,6 +73,7 @@ const immigrationResources: readonly ImmigrationResource[] = [
   {
     section: "rilascio",
     title: "Permesso di soggiorno per lavoro",
+    guideSlug: "permesso-soggiorno-lavoro",
     description: "Istruzioni per il permesso per lavoro subordinato.",
     authority: "Portale Immigrazione",
     href: "https://www.portaleimmigrazione.it/ITA/lavoroSubordinato.html",
@@ -74,10 +82,33 @@ const immigrationResources: readonly ImmigrationResource[] = [
   {
     section: "rilascio",
     title: "Permesso di soggiorno per studio",
+    guideSlug: "permesso-soggiorno-studio",
     description: "Documenti e istruzioni per primo rilascio e rinnovo del permesso per studio.",
     authority: "Portale Immigrazione",
     href: "https://www.portaleimmigrazione.it/ITA/soggMotiviStudio39.html",
     keywords: "rinnovo primo rilascio documenti studenti università carta soggiorno",
+  },
+  {
+    section: "rilascio",
+    title: "Permesso UE di lungo periodo",
+    guideSlug: "permesso-ue-lungo-periodo",
+    description: "Prima domanda per l’ex carta di soggiorno.",
+    authority: permitSources.lungo[0], href: permitSources.lungo[1],
+    keywords: "carta soggiorno lungo periodo soggiornanti cinque anni test A2",
+  },
+  {
+    section: "cambio", title: "Coesione familiare",
+    guideSlug: "coesione-familiare",
+    description: "Verifica con la Questura il caso di un familiare già in Italia.",
+    authority: permitSources.coesione[0], href: permitSources.coesione[1],
+    keywords: "coesione famiglia coniuge figli in Italia",
+  },
+  {
+    section: "cambio", title: "Conversione del permesso di soggiorno",
+    guideSlug: "conversione-permesso-soggiorno",
+    description: "Controlla il titolo di partenza e i modelli da usare.",
+    authority: permitSources.conversioni[0], href: permitSources.conversioni[1],
+    keywords: "convertire studio lavoro stagionale autonomo subordinato",
   },
   {
     section: "rilascio",
@@ -267,6 +298,17 @@ export function guideSearch(guides: readonly GuideSummary[], query: string): Sea
   const isee = /\b(isee|dsu)\b/.test(phrase);
   const hasCaf = /\bcaf\b/.test(phrase);
 
+  const change = /\b(convertire|conversione|converto|trasformare)\b/.test(phrase);
+  if (!negative || /\bnon stagionale\b/.test(phrase)) {
+    const slug = change && /\b(permesso|soggiorno|studio|stagionale)\b/.test(phrase) ? "conversione-permesso-soggiorno"
+      : /\bcoesione\b/.test(phrase) ? "coesione-familiare"
+      : /\b(carta di soggiorno|lungo periodo|soggiornanti di lungo|permesso illimitato)\b/.test(phrase) && !/\b(cittadino|italiano|coniuge|familiare ue)\b/.test(phrase) ? "permesso-ue-lungo-periodo"
+      : undefined;
+    if (slug) {
+      const results = immigrationDirectory(guides).filter(item => item.guideSlug === slug);
+      return { results };
+    }
+  }
   if (!negative || /\bnon (riesco|trovo|so)\b/.test(phrase)) {
     const specific = [
       [/\b(siisl|pad|patto di attivazione)\b/, "siisl-pad"],

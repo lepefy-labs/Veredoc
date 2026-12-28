@@ -30,8 +30,13 @@ const origin = "https://www.veredoc.it";
 const reviewDateFormat = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: "UTC" });
 
 const relatedSlugs: Readonly<Record<string, readonly string[]>> = {
-  "permesso-soggiorno-motivi-familiari": ["ricongiungimento-familiare", "controllare-permesso-di-soggiorno"],
-  "ricongiungimento-familiare": ["permesso-soggiorno-motivi-familiari", "controllare-permesso-di-soggiorno"],
+  "permesso-soggiorno-lavoro": ["conversione-permesso-soggiorno", "permesso-ue-lungo-periodo", "controllare-permesso-di-soggiorno"],
+  "permesso-soggiorno-studio": ["conversione-permesso-soggiorno", "controllare-permesso-di-soggiorno"],
+  "permesso-ue-lungo-periodo": ["permesso-soggiorno-lavoro", "permesso-soggiorno-motivi-familiari", "controllare-permesso-di-soggiorno"],
+  "conversione-permesso-soggiorno": ["permesso-soggiorno-studio", "permesso-soggiorno-lavoro", "controllare-permesso-di-soggiorno"],
+  "coesione-familiare": ["ricongiungimento-familiare", "permesso-soggiorno-motivi-familiari", "controllare-permesso-di-soggiorno"],
+  "permesso-soggiorno-motivi-familiari": ["coesione-familiare", "ricongiungimento-familiare", "controllare-permesso-di-soggiorno"],
+  "ricongiungimento-familiare": ["coesione-familiare", "permesso-soggiorno-motivi-familiari", "controllare-permesso-di-soggiorno"],
   "controllare-permesso-di-soggiorno": ["permesso-soggiorno-motivi-familiari", "ricongiungimento-familiare"],
   "cittadinanza-italiana-per-residenza": ["cambio-residenza", "certificati-anagrafici"],
   "cambio-residenza": ["voltura-o-subentro-luce-gas", "tari-trasloco", "cambio-medico"],

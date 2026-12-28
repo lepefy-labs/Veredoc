@@ -1,4 +1,4 @@
-import { eventGuides } from "./event-guides.ts";
+import { structuredGuides } from "./event-guides.ts";
 type GuideRow = { title: string; detail: string; source?: { label: string; href: string } };
 
 const permitCosts = { label: "Portale Immigrazione · Costi ed esenzioni", href: "https://www.portaleimmigrazione.it/ITA/tabelleCosti.html" };
@@ -28,7 +28,7 @@ export type PracticalGuide = {
 
 // Riepiloghi per le versioni pilota pubblicate. Una nuova versione richiede una propria revisione dei testi.
 const guides: Readonly<Record<string, PracticalGuide>> = {
-  ...Object.fromEntries(eventGuides.map(entry => [entry.versionId, entry.guide])),
+  ...Object.fromEntries(structuredGuides.map(entry => [entry.versionId, entry.guide])),
   pv_permesso_famiglia_1: {
     supportingList: {
       label: "INCA Treviso · Documenti per il rinnovo per famiglia (PDF)",

@@ -1,5 +1,5 @@
 import { guideUpdate } from "../lib/pratiche/guide-checks";
-import { eventGuides } from "../lib/pratiche/event-guides";
+import { eventGuides, permitGuides, structuredGuides } from "../lib/pratiche/event-guides";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
 import { expect, test } from "@playwright/test";
@@ -389,6 +389,7 @@ test("le guide su bollette, casa e agevolazioni sono accessibili senza account",
 });
 
 test("@mobile trova guide e servizi ufficiali per permessi e cittadinanza", async ({ page }) => {
+  await createPublishedFixture("pv_permesso_soggiorno_studio_1", "permesso-soggiorno-studio", "Permesso di soggiorno per studio");
   await createPublishedFixture("pv_controllo_permesso_1", "controllare-permesso-di-soggiorno", "Come controllare se il permesso di soggiorno è pronto");
   await createPublishedFixture("pv_cittadinanza_residenza_1", "cittadinanza-italiana-per-residenza", "Cittadinanza italiana per residenza");
   await createPublishedFixture("pv_voltura_subentro_1", "voltura-o-subentro-luce-gas");
@@ -408,7 +409,7 @@ test("@mobile trova guide e servizi ufficiali per permessi e cittadinanza", asyn
   await search.getByRole("searchbox", { name: "Cerca una guida" }).fill("documenti rinnovo per studio");
   await search.getByRole("button", { name: "Cerca", exact: true }).click();
   await expect(results.getByRole("link", { name: "Permesso di soggiorno per studio" }))
-    .toHaveAttribute("href", "https://www.portaleimmigrazione.it/ITA/soggMotiviStudio39.html");
+    .toHaveAttribute("href", "/guide/permesso-soggiorno-studio");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, follow");
 
   await page.getByRole("navigation", { name: "Argomenti delle guide" }).getByRole("link", { name: /Permessi e cittadinanza/ }).click();
@@ -1095,10 +1096,10 @@ test("@mobile simulazione bolletta confronta i periodi e distingue debito e cred
   await expect(lab.locator("input")).toHaveCount(0);
 });
 
-test("le simulazioni delle 21 guide mostrano 63 schede complete con la fonte", async ({ page }) => {
+test("le simulazioni delle 26 guide mostrano 78 schede complete con la fonte", async ({ page }) => {
   test.setTimeout(90_000);
   for (const [edition, route] of [
-    ...eventGuides.map(g => [g.versionId, g.slug]),
+    ...structuredGuides.map(g => [g.versionId, g.slug]),
     ["pv_isee_1", "preparazione-dsu-isee"], ["pv_isee_corrente_1", "isee-corrente"],
     ["pv_assegno_unico_1", "assegno-unico"], ["pv_bonus_nido_1", "bonus-asilo-nido"],
     ["pv_bonus_nuovi_nati_2026_1", "bonus-nuovi-nati-2026"], ["pv_bonus_sociale_1", "bonus-sociale-luce-gas-acqua"],
@@ -1107,7 +1108,7 @@ test("le simulazioni delle 21 guide mostrano 63 schede complete con la fonte", a
     ["pv_permesso_famiglia_1", "permesso-soggiorno-motivi-familiari"], ["pv_ricongiungimento_1", "ricongiungimento-familiare"],
     ["pv_controllo_permesso_1", "controllare-permesso-di-soggiorno"], ["pv_cittadinanza_residenza_1", "cittadinanza-italiana-per-residenza"],
   ]) {
-    const slug = await createPublishedFixture(edition, route, eventGuides.find(g => g.versionId === edition)?.title);
+    const slug = await createPublishedFixture(edition, route, structuredGuides.find(g => g.versionId === edition)?.title);
     await page.goto(`/guide/${slug}#simulazione`);
     const lab = page.locator("#simulazione");
     const cases = lab.locator('button[aria-controls="simulation-case"]');
@@ -1232,4 +1233,43 @@ test("@mobile permesso per famiglia distingue kit, rinnovo e convocazione", asyn
   await expect(box(/Fototessere/)).toBeVisible();
   await expect(box(/Marca da bollo/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("@mobile permessi · dal tema alle cinque checklist personalizzate e alla ripresa", async ({ page }) => {
+  test.setTimeout(90000);
+  const email = uniqueEmail("permessi");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard/);
+  for (const guide of permitGuides) await createPublishedFixture(guide.versionId, guide.slug, guide.title);
+  for (const guide of permitGuides) {
+    await page.goto("/guide/temi/permessi-e-cittadinanza");
+    await page.locator('main a[href="/guide/' + guide.slug + '"]').click();
+    const radio = (name: string) => page.locator("#percorso").getByRole("radio", { name, exact: true });
+    const check = (name: string) => page.locator("#documenti").getByRole("checkbox", { name, exact: true });
+    const [first, branch] = guide.path.options;
+    if (!("fields" in first) || !("options" in branch)) throw Error(guide.slug);
+    await radio(first.choice).check();
+    await check("Passaporto e codice fiscale").check();
+    await expect(check(first.preparation.title)).toBeVisible();
+    await radio(branch.choice).check();
+    await radio(branch.options[1].choice).check();
+    await expect(check(first.preparation.title)).toHaveCount(0);
+    await expect(check("Passaporto e codice fiscale")).toBeChecked();
+    const hidden = branch.options[1].preparation.other!;
+    for (const title of hidden) await expect(check(title)).toHaveCount(0);
+    const assistant = page.locator("#assistente");
+    await assistant.getByRole("textbox").fill("Quali documenti servono?");
+    await assistant.getByRole("textbox").press("Enter");
+    await expect(assistant.locator("ol li")).toHaveCount(3);
+    for (const title of hidden) await expect(assistant.locator("ol")).not.toContainText(title);
+    await page.getByRole("button", { name: "Salva la lista nell’account" }).click();
+    await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
+    await page.reload();
+    await expect(radio(branch.options[1].choice)).toBeChecked();
+    await expect(check("Passaporto e codice fiscale")).toBeChecked();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), guide.slug).toBe(true);
+  }
+  await page.goto("/dashboard");
+  for (const guide of permitGuides) await expect(page.locator("#lista-" + guide.versionId + "-guide")).toBeVisible();
 });

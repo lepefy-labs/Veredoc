@@ -1,4 +1,7 @@
+import { permitSources } from "./permit-sources.ts";
+
 export const practiceSources = {
+  ...permitSources,
   "rifiuti": [
     "ARERA",
     "https://www.arera.it/fileadmin/allegati/docs/22/TQRIF_Allegato_A_aggiornato.pdf"

@@ -1,4 +1,4 @@
-import { eventGuides, eventGuide, reviewedOn } from "./event-guides";
+import { structuredGuides, structuredGuide } from "./event-guides";
 import { cache } from "react";
 import { catalog, praticheEnabled, praticheSchemaReady } from "./service";
 import { practicalGuide } from "./guide-content";
@@ -17,7 +17,7 @@ type PublicEdition = {
 };
 
 const PUBLIC_EDITIONS: readonly PublicEdition[] = [
-  ...eventGuides.map(({ slug, versionId, description }) => ({
+  ...structuredGuides.map(({ slug, versionId, description, reviewedOn }) => ({
     slug, versionId, editorial: { description, reviewedOn, lastModified: reviewedOn },
   })),
   {
@@ -167,7 +167,7 @@ export const publicGuides = cache(async () => {
       slug, versionId, title: item.title,
       description: editorial?.description ?? item.description,
       reviewedOn: editorial?.reviewedOn,
-      lastModified: eventGuide(versionId) ? reviewedOn : guideChecks(versionId) ? guideUpdate : editorial?.lastModified,
+      lastModified: structuredGuide(versionId)?.reviewedOn ?? (guideChecks(versionId) ? guideUpdate : editorial?.lastModified),
       guide,
     }];
   });
