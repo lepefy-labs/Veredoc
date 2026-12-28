@@ -109,7 +109,7 @@ $entries$::jsonb) LOOP
       CASE WHEN entry->>'category' = 'Lavoro' THEN 'Nazionale' ELSE 'Italia, con esempi locali' END,
       (SELECT "authority" FROM "KnowledgeSource" WHERE "id" = 'ks_event_' || (entry#>>'{citations,0,key}')), 'DRAFT');
     INSERT INTO "ProcedureVersion" ("id","procedureId","version","definition","status")
-    VALUES (token,'pd_' || token,1,entry->'definition','DRAFT');
+    VALUES (token,'pd_' || token,${permits ? "right(token, 1)::integer" : "1"},entry->'definition','DRAFT');
     FOR citation IN SELECT value FROM jsonb_array_elements(entry->'citations') LOOP
       INSERT INTO "ProcedureCitation" ("id","procedureVersionId","sourceId","revisionId","instructionIds")
       VALUES ('pc_' || token || (citation->>'key'), token, 'ks_event_' || (citation->>'key'), 'kr_event_' || (citation->>'key'),

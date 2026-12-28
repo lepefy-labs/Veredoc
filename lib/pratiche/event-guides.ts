@@ -54,7 +54,7 @@ function build(entry: Entry, reviewDate = reviewedOn) {
   const prompts = scenarios.map(([choice, , situation, , , title, alternative]): [string,string,string,string,string] =>
     [choice, title, situation + " Come procedi?", "Prossima azione", alternative]);
   return { slug, title, description, audience, category, reviewedOn: reviewDate,
-    versionId: "pv_" + slug.replaceAll("-", "_") + "_1",
+    versionId: "pv_" + slug.replaceAll("-", "_") + (slug === "permesso-soggiorno-lavoro" ? "_2" : "_1"),
     guide, path, checks, prompts };
 }
 

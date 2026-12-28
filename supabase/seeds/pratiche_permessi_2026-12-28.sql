@@ -170,7 +170,7 @@ $sources$::jsonb) LOOP
   FOR entry IN SELECT value FROM jsonb_array_elements($entries$
 [
   {
-    "versionId": "pv_permesso_soggiorno_lavoro_1",
+    "versionId": "pv_permesso_soggiorno_lavoro_2",
     "slug": "permesso-soggiorno-lavoro",
     "title": "Permesso di soggiorno per lavoro",
     "description": "Primo ingresso per lavoro subordinato, rinnovo da dipendente o lavoro autonomo. Verifica contratto, prove di reddito e kit.",
@@ -274,7 +274,7 @@ $sources$::jsonb) LOOP
           "description": "Recupera nulla osta, visto, data di ingresso e comunicazioni della Prefettura. Verifica con il datore lo stato della pratica sul portale ALI.",
           "when": {
             "questionId": "caso",
-            "equals": "caso_0"
+            "equals": "caso_1"
           }
         },
         {
@@ -285,7 +285,7 @@ $sources$::jsonb) LOOP
           "description": "Conserva contratto firmato e conferma della trasmissione. Ritira o scarica i moduli indicati dallo Sportello Unico.",
           "when": {
             "questionId": "caso",
-            "equals": "caso_0"
+            "equals": "caso_1"
           }
         },
         {
@@ -296,7 +296,7 @@ $sources$::jsonb) LOOP
           "description": "Prepara copia del titolo, contratto, comunicazione UNILAV e, se richiesti, contratto di soggiorno con prova di invio e documenti del datore. Per lavoro domestico verifica la denuncia INPS.",
           "when": {
             "questionId": "caso",
-            "equals": "caso_1"
+            "equals": "caso_2"
           }
         },
         {
@@ -307,7 +307,7 @@ $sources$::jsonb) LOOP
           "description": "Raccogli ultime buste paga, CU o dichiarazione dei redditi. Per colf e badanti controlla anche le ricevute dei contributi INPS.",
           "when": {
             "questionId": "caso",
-            "equals": "caso_1"
+            "equals": "caso_2"
           }
         },
         {
@@ -318,7 +318,7 @@ $sources$::jsonb) LOOP
           "description": "Prepara attribuzione della partita IVA, visura camerale o iscrizione all’albo, licenze o autorizzazioni pertinenti. Al rinnovo aggiungi il titolo attuale.",
           "when": {
             "questionId": "caso",
-            "equals": "caso_2"
+            "equals": "caso_0"
           }
         },
         {
@@ -329,7 +329,7 @@ $sources$::jsonb) LOOP
           "description": "Tieni pronti dichiarazione fiscale con ricevuta e, se richiesta, situazione contabile aggiornata dal professionista. Per il primo rilascio recupera anche gli atti usati per il visto.",
           "when": {
             "questionId": "caso",
-            "equals": "caso_2"
+            "equals": "caso_0"
           }
         },
         {
@@ -1271,7 +1271,7 @@ $entries$::jsonb) LOOP
       CASE WHEN entry->>'category' = 'Lavoro' THEN 'Nazionale' ELSE 'Italia, con esempi locali' END,
       (SELECT "authority" FROM "KnowledgeSource" WHERE "id" = 'ks_event_' || (entry#>>'{citations,0,key}')), 'DRAFT');
     INSERT INTO "ProcedureVersion" ("id","procedureId","version","definition","status")
-    VALUES (token,'pd_' || token,1,entry->'definition','DRAFT');
+    VALUES (token,'pd_' || token,right(token, 1)::integer,entry->'definition','DRAFT');
     FOR citation IN SELECT value FROM jsonb_array_elements(entry->'citations') LOOP
       INSERT INTO "ProcedureCitation" ("id","procedureVersionId","sourceId","revisionId","instructionIds")
       VALUES ('pc_' || token || (citation->>'key'), token, 'ks_event_' || (citation->>'key'), 'kr_event_' || (citation->>'key'),

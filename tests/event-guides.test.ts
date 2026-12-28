@@ -61,6 +61,25 @@ test("seed eventi e permessi con copertura delle fonti e documenti coerenti con 
         for (const [i, outcome] of outcomes.entries()) {
           const { items, other } = preparationList(guide.guide.documents, outcome.preparation);
           assert.ok(other.length > 0);
+          const expected: Record<string, string> = {
+            "In proprio": "Reddito da lavoro autonomo",
+            "Primo ingresso autorizzato": "Ingresso e nulla osta",
+            "Rinnovo da dipendente": "Buste paga e contributi",
+            "Sì, primo rilascio": "Visto e ammissione al corso",
+            "Primo anno di laurea": "Prima carriera universitaria",
+            "Anno successivo o dottorato": "Iscrizione ed esami degli anni successivi",
+            "Anche per familiari": "Familiari, reddito e idoneità alloggiativa",
+            "Ho un attestato o un’esenzione": "Attestato di lingua o esenzione",
+            "Devo fare il test": "Domanda e risultato del test A2",
+            "Per il coniuge": "Matrimonio e rapporto con il coniuge",
+            "Figlio minore": "Filiazione e assenso",
+            "Genitore a carico": "Genitore a carico",
+            "Per lavoro stagionale": "Lavoro stagionale già svolto",
+            "Lavoro subordinato": "Studio e proposta di assunzione",
+            "Lavoro autonomo": "Studio e progetto autonomo",
+          };
+          assert.equal(flow.questions[0].options?.[i].label, outcome.choice);
+          assert.deepEqual(items.slice(1).map(s => s.title).filter(t => Object.values(expected).includes(t)), [expected[outcome.choice]], outcome.choice);
           const active = progress(flow, { caso: "caso_" + i }, new Set()).steps;
           assert.deepEqual(active.filter(s => s.kind === "document").map(s => s.title), items.slice(1).map(s => s.title), guide.slug);
         }
