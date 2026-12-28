@@ -1,0 +1,88 @@
+import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import bcrypt from "bcryptjs";
+import { prisma } from "../lib/prisma";
+import { login, PASSWORD, uniqueEmail } from "./helpers";
+
+test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della lista", async ({ page, request }) => {
+  test.skip(
+    process.env.PRATICHE_REVIEWER_IDS !== "e2e-editor" || !process.env.DATABASE_URL?.endsWith("/veredoc_e2e"),
+    "Richiede il database isolato E2E",
+  );
+  test.setTimeout(80000);
+  page.setDefaultTimeout(12000);
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    if (!(await pool.query(`SELECT to_regclass('"EditorialGuide"') AS t`)).rows[0].t)
+      await pool.query(await readFile("supabase/migrations/011_editorial.sql", "utf8"));
+  } finally {
+    await pool.end();
+  }
+  const api = "/api/pratiche/admin/guide";
+  const email = uniqueEmail("redazione");
+  const password = await bcrypt.hash(PASSWORD, 10);
+  await prisma.user.upsert({
+    where: { id: "e2e-editor" },
+    create: { id: "e2e-editor", email, password },
+    update: { email, password },
+  });
+  expect((await request.get(api)).status()).toBe(401);
+  await page.goto("/login");
+  await login(page, email);
+  await expect(page).toHaveURL(/dashboard/);
+  const slug = "esempio-" + randomUUID();
+  const data = JSON.parse((await readFile("supabase/seeds/editorial_26.sql", "utf8")).split("$guides$")[1]);
+  const content = data.find((x: { slug: string }) => x.slug === "permesso-soggiorno-lavoro").content;
+  content.title = "Laboratorio " + slug;
+  const post = (body: object) =>
+    page.request.post(api, { headers: { "x-veredoc-editor": "1" }, data: { slug, ...body } });
+  const save = { action: "save", revision: 0, content };
+  expect((await post(save)).status()).toBe(200);
+  expect((await post(save)).status()).toBe(409);
+  expect((await request.get("/guide/" + slug)).status()).toBe(404);
+  await page.goto("/pratiche/admin/guide");
+  await page.getByRole("button", { name: new RegExp(slug) }).click();
+  await page.getByRole("button", { name: "Anteprima" }).click();
+  await expect(page.locator("#simulazione")).toBeVisible();
+  const publish = async () => {
+    await page.getByLabel("Ho verificato", { exact: false }).check();
+    await page.getByRole("button", { name: "Pubblica guida" }).click();
+    await expect(page.getByText("Pubblicazione completata.")).toBeVisible();
+  };
+  await publish();
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("/guide/" + slug);
+  await page.goto("/guide?q=" + encodeURIComponent(content.title));
+  await page.locator('a[href="/guide/' + slug + '"]').first().click();
+  await page.getByRole("radio", { name: "In proprio" }).check();
+  const box = page.getByRole("checkbox", { name: "Passaporto e codice fiscale", exact: true });
+  await box.check();
+  await page.getByRole("button", { name: "Salva la lista nell’account" }).click();
+  await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
+  await page.goto("/pratiche/admin/guide");
+  await page.getByRole("button", { name: new RegExp(slug) }).click();
+  await page.getByLabel("Titolo", { exact: true }).fill("Aggiornamento " + slug);
+  await page.getByText("Checklist dei documenti", { exact: false }).first().click();
+  await expect(page.getByLabel("Voce 1", { exact: true }).first()).toBeDisabled();
+  await page.getByRole("textbox", { name: "Istruzioni", exact: true }).first().fill("Documento modificato dal pannello.");
+  await page.locator("summary").filter({hasText:"Percorso e simulazioni"}).click();
+  await page.locator("summary").filter({hasText:"In proprio"}).click();
+  await page.getByRole("textbox", { name: "Nome della simulazione" }).first().fill("Nuovo esempio di lavoro");
+  await page.getByRole("button", { name: "Salva bozza" }).click();
+  await expect(page.getByText("Bozza salvata.")).toBeVisible();
+  await publish();
+  await page.goto("/guide/" + slug);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Aggiornamento");
+  await expect(page.locator("#simulazione")).toContainText("Nuovo esempio di lavoro");
+  await expect(page.locator("#documenti")).toContainText("Documento modificato dal pannello.");
+  await expect(box).toBeChecked();
+  await expect(page.getByRole("radio", { name: "In proprio" })).toBeChecked();
+  expect((await post({ action: "restore", revision: 4, from: 2 })).status()).toBe(200);
+  expect((await post({ action: "publish", revision: 5, verified: true })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Laboratorio");
+  await expect(box).toBeChecked();
+  expect((await post({ action: "retire", revision: 6 })).status()).toBe(200);
+  expect((await request.get("/guide/" + slug)).status()).toBe(404);
+});

@@ -21,7 +21,13 @@ const linkClass = "inline-flex min-h-11 items-center font-semibold text-brand un
 
 export default async function ImmigrationTopicPage() {
   if (!praticheEnabled()) notFound();
-  const entries = immigrationDirectory(await publicGuides());
+  const guides = await publicGuides();
+  const entries = immigrationDirectory(guides);
+  for(const g of guides) {
+    if(g.navigation?.topic==="immigrazione" && !entries.some(e=>e.href==="/guide/"+g.slug)){
+      entries.push({section:"rilascio",title:g.title,description:g.description,href:"/guide/"+g.slug,keywords:g.navigation.keywords,authority:undefined});
+    }
+  }
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-4 sm:px-6 sm:py-8">

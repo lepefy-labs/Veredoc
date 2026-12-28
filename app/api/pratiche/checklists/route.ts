@@ -5,7 +5,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiError, apiUser, smallJson } from "@/lib/pratiche/api";
 import { publicGuide } from "@/lib/pratiche/public-guides";
-import { guidePath } from "@/lib/pratiche/guide-paths";
 import { parseChecklist, type ChecklistKey } from "@/lib/pratiche/checklist-state";
 import { missingChecklistTable } from "@/lib/pratiche/saved-checklists";
 import { parseSchedule, splitSavedChecklist } from "@/lib/pratiche/checklist-schedule";
@@ -41,7 +40,7 @@ async function change(request: Request) {
     }
     const plan = savedPlan(key);
     const guide = plan ? null : await publicGuide(slug);
-    const path = guidePath(edition);
+    const path = guide?.path;
     if (!plan && (!guide || guide.versionId !== edition || !path)) return failure("Guida non disponibile.", 404);
     const datesOnly = request.method === "PATCH";
     if (datesOnly && (!revision || state !== undefined)) return failure("Seleziona una lista salvata.", 400);

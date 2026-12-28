@@ -402,3 +402,31 @@ model KnowledgeAudit {
 
   @@index([entityType, entityId, createdAt])
 }
+
+// The published snapshot is independent of the draft and of SavedChecklist.edition.
+model EditorialGuide {
+  slug         String   @id
+  edition      String   @unique
+  linked       Boolean  @default(false)
+  revision     Int      @default(1)
+  draft        Json?
+  summary      Json?
+  live         Int?
+  updatedAt    DateTime @default(now()) @db.Timestamptz(6)
+  publications EditorialPublication[] @relation("History")
+  current      EditorialPublication? @relation("Live", fields: [slug, live], references: [slug, revision], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([updatedAt(sort: Desc), slug], map: "EditorialGuide_recent")
+}
+
+model EditorialPublication {
+  slug        String
+  revision    Int
+  content     Json
+  author      String
+  publishedAt DateTime @default(now()) @db.Timestamptz(6)
+  guide       EditorialGuide @relation("History", fields: [slug], references: [slug], onDelete: NoAction, onUpdate: NoAction)
+  currentFor  EditorialGuide[] @relation("Live")
+
+  @@id([slug, revision])
+}

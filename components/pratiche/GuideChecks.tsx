@@ -1,7 +1,6 @@
-import { guideChecks } from "@/lib/pratiche/guide-checks";
+import type { GuideCheck } from "@/lib/pratiche/guide-checks";
 
-export default function GuideChecks({ edition }: { edition: string }) {
-  const checks = guideChecks(edition);
+export default function GuideChecks({ checks }: { checks?: readonly GuideCheck[] }) {
   if (!checks) return null;
   return (
     <section id="prima" aria-labelledby="guide-checks" className="mt-6 scroll-mt-24 rounded-2xl border border-teal-200 bg-teal-50/70 p-5 text-ink sm:p-6 print:bg-white">

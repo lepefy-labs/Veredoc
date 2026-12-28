@@ -3,9 +3,7 @@ import { savedPlan, parsePlan, planProgress } from "./life-plans";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { publicGuides } from "./public-guides";
-import { guidePath } from "./guide-paths";
-import { practicalGuide } from "./guide-content";
+import { publicGuide, checklistGuides } from "./public-guides";
 import { checklistProgress, parseChecklist, type ChecklistAccount, type ChecklistKey } from "./checklist-state";
 import { splitSavedChecklist } from "./checklist-schedule";
 
@@ -21,8 +19,9 @@ export async function checklistAccount(key: ChecklistKey): Promise<ChecklistAcco
       where: { userId_edition_mode: { userId, edition: key.edition, mode: key.mode } },
     });
     if (!row) return { userId, saved: null };
-    const path = guidePath(key.edition);
-    const guide = practicalGuide(key.edition);
+    const edition = await publicGuide(key.slug);
+    const path = edition?.path;
+    const guide = edition?.versionId === key.edition ? edition.guide : undefined;
     const plan = savedPlan(key);
     const input = splitSavedChecklist(row.state).state;
     const state = row.slug === key.slug && (plan ? parsePlan(input, plan) : path && guide &&
@@ -42,11 +41,11 @@ export async function dashboardChecklists(userId: string) {
       select: { edition: true, mode: true, slug: true, updatedAt: true, revision: true, state: true },
     });
     if (!rows.length) return [];
-    const guides = await publicGuides();
+    const guides = await checklistGuides(rows.map(r => r.slug));
     return rows.map(({ mode, updatedAt, ...row }) => {
       const current = guides.find((g) => g.versionId === row.edition && g.slug === row.slug);
       const key: ChecklistKey = { edition: row.edition, slug: row.slug, mode: mode === "caf" ? "caf" : "guide" };
-      const path = guidePath(row.edition);
+      const path = current?.path;
       const saved = splitSavedChecklist(row.state);
       const plan = savedPlan(key);
       if (plan) {

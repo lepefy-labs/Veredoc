@@ -11,17 +11,14 @@ import { notFound } from "next/navigation";
 import CafChecklist from "@/components/pratiche/CafChecklist";
 import GuideChecks from "@/components/pratiche/GuideChecks";
 import GuideSimulation from "@/components/pratiche/GuideSimulation";
-import { guideExercises } from "@/lib/pratiche/guide-exercises";
 import GuideDecision from "@/components/pratiche/GuideDecision";
 import { ChecklistSession } from "@/components/pratiche/ChecklistAccount";
 import { checklistAccount } from "@/lib/pratiche/saved-checklists";
 import type { ChecklistKey } from "@/lib/pratiche/checklist-state";
-import { guidePath } from "@/lib/pratiche/guide-paths";
-import { guideChecks } from "@/lib/pratiche/guide-checks";
 import GuideAssistant from "@/components/pratiche/GuideAssistant";
 import PracticalGuide from "@/components/pratiche/PracticalGuide";
 import OfficialGuideLink from "@/components/pratiche/OfficialGuideLink";
-import { publicGuide, publicGuides } from "@/lib/pratiche/public-guides";
+import { guideCards, publicGuide, publicGuides } from "@/lib/pratiche/public-guides";
 import { cafPath, guideNavigation, guideTopics, supportsCaf } from "@/lib/pratiche/guide-navigation";
 
 export const dynamic = "force-dynamic";
@@ -99,20 +96,20 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
   }
   const item = await publicGuide(slug);
   if (!item) notFound();
-  const path = guidePath(item.versionId);
-  const checks = guideChecks(item.versionId);
+  const path = item.path;
+  const checks = item.checks;
   const caf = supportsCaf(item) && (da === "caf" || modalita === "caf");
   const identity: ChecklistKey = { slug, edition: item.versionId, mode: caf ? "caf" : "guide" };
   const account = path && checks ? await checklistAccount(identity) : null;
   const withDecision = (checklist: ReactNode) => {
     const body = <>
-      <GuideChecks edition={item.versionId} />
+      <GuideChecks checks={checks} />
       {checklist}
-      <GuideAssistant slug={item.slug} scope={{ edition: item.versionId, title: item.title, rows: guideEvidence(item.guide, checks), path }} />
+      <GuideAssistant slug={item.slug} scope={{ live: item.live, edition: item.versionId, title: item.title, rows: guideEvidence(item.guide, checks), path }} />
     </>;
     if (!path || !checks) return body;
     const sources = { 0: checks[0], 1: checks[1], guide: item.guide.source };
-    const cases = guideExercises(item.versionId, path).map(exercise => ({
+    const cases = item.cases.map(exercise => ({
       ...exercise, source: sources[exercise.outcome.source],
     }));
     return (
@@ -149,8 +146,8 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
       </main>
     );
   }
-  const related = (await publicGuides()).filter((candidate) => relatedSlugs[slug]?.includes(candidate.slug)).slice(0, 3);
-  const navigation = guideNavigation[slug];
+  const related = relatedSlugs[slug] ? (await guideCards([...relatedSlugs[slug]])).slice(0, 3) : [];
+  const navigation = item.navigation ?? guideNavigation[slug];
   const topic = guideTopics.find(({ id }) => id === navigation?.topic);
   const isBillGuide = slug === "come-leggere-bolletta-luce-gas";
   const url = new URL(`/guide/${item.slug}`, origin).href;
@@ -234,8 +231,8 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
           </ul>
         </nav>
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-          {withDecision(<PracticalGuide guide={item.guide} checklistEdition={item.versionId} guideSlug={slug} />)}
-          <section aria-labelledby="save-checklist" className="mt-6 rounded-xl border border-line bg-white p-5 sm:p-6 print:hidden">
+          {withDecision(<PracticalGuide hasChecks={!!checks} guide={item.guide} checklistEdition={item.versionId} guideSlug={slug} />)}
+          {item.linked && <section aria-labelledby="save-checklist" className="mt-6 rounded-xl border border-line bg-white p-5 sm:p-6 print:hidden">
             <h2 id="save-checklist" className="text-lg font-semibold text-ink">
               {isBillGuide ? "Analizza la tua bolletta" : "Apri la pratica guidata"}
             </h2>
@@ -247,7 +244,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
             <Link href={isBillGuide ? "/analisi?tipo=bolletta" : `/pratiche/${item.slug}?da=${entryPoint}`} prefetch={false} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
               {isBillGuide ? "Vai all’analisi della bolletta" : "Continua con la checklist"}
             </Link>
-          </section>
+          </section>}
           {related.length > 0 && <section aria-labelledby="related-guides" className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
             <h2 id="related-guides" className="text-lg font-semibold text-ink">Guide collegate</h2>
             <ul className="mt-2">

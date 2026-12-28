@@ -1,5 +1,4 @@
 import { guideEvidence, lookupRevision, resolveLookup } from "@/lib/pratiche/assistant-evidence";
-import { guideChecks } from "@/lib/pratiche/guide-checks";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { rankPublishedInstructions } from "@/lib/ai/providers/anthropic";
@@ -40,10 +39,10 @@ export async function POST(request: Request) {
     let candidates: ReturnType<typeof relevantInstructions>;
     let required: typeof candidates = [];
     if (search) {
-      if (edition !== item.versionId || body.revision !== lookupRevision) {
+      if (edition !== item.versionId || body.revision !== (item.live ? lookupRevision + '.' + item.live : lookupRevision)) {
         return NextResponse.json({ error: "Ricarica la guida aggiornata." }, { status: 409, headers: noStore });
       }
-      const match = resolveLookup(lookup, guideEvidence(item.guide, guideChecks(item.versionId)));
+      const match = resolveLookup(lookup, guideEvidence(item.guide, item.checks));
       if (!match) return NextResponse.json({ error: "Ricerca non valida." }, { status: 400, headers: noStore });
       question = item.title + " · " + match.question;
       candidates = match.candidates;

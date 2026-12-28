@@ -155,7 +155,7 @@ const immigrationResources: readonly ImmigrationResource[] = [
   },
 ];
 
-type GuideSummary = { slug: string; title: string; description: string; versionId?: string };
+type GuideSummary = { slug: string; title: string; description: string; versionId?: string; navigation?: { keywords: string } };
 
 export function supportsCaf(guide: GuideSummary) {
   return guide.slug === "preparazione-dsu-isee" && guide.versionId === "pv_isee_1";
@@ -246,8 +246,8 @@ function queryTerms(query: string) {
 
 function matchDirectory(guides: readonly GuideSummary[], query: string) {
   const entries: DirectoryEntry[] = [
-    ...guides.map(({ slug, title, description }) => ({
-      title, description, href: `/guide/${slug}`, keywords: guideNavigation[slug]?.keywords ?? "",
+    ...guides.map(({ slug, title, description, navigation }) => ({
+      title, description, href: `/guide/${slug}`, keywords: navigation?.keywords ?? guideNavigation[slug]?.keywords ?? "",
     })),
     ...immigrationDirectory(guides).filter((entry) => entry.authority),
     documentAnalysis,
@@ -292,6 +292,8 @@ function available(guides: readonly GuideSummary[], ...slugs: string[]): Directo
 
 export function guideSearch(guides: readonly GuideSummary[], query: string): SearchResponse {
   const phrase = normalize(query);
+  const exact = guides.filter(g=>g.versionId?.startsWith("cms_") && normalize(g.title)===phrase);
+  if(phrase && exact.length)return {results:available(exact,...exact.map(g=>g.slug))};
   const negative = /\b(non|senza|mai)\b/.test(phrase);
   const jobLoss = /\b(non ho piu (un |il )?lavoro|sono senza lavoro)\b/.test(phrase) ||
     (!negative && /\b(perso|perdita|cessazione)\b.*\blavoro\b/.test(phrase));

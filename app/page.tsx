@@ -7,7 +7,7 @@ import PricingCardPro from "@/components/PricingCardPro";
 import { TEXTS } from "@/lib/config/texts";
 import { praticheEnabled } from "@/lib/pratiche/feature";
 import { cafPath, guideTopics, supportsCaf } from "@/lib/pratiche/guide-navigation";
-import { publicGuides } from "@/lib/pratiche/public-guides";
+import { guideCards } from "@/lib/pratiche/public-guides";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ const action = "inline-flex min-h-11 items-center font-semibold text-brand under
 
 export default async function Home() {
   if (!praticheEnabled()) return <DocumentHome />;
-  const guides = await publicGuides();
+  const guides = await guideCards(featuredSlugs);
   const featured = featuredSlugs.flatMap((slug) => {
     const guide = guides.find((entry) => entry.slug === slug);
     return guide ? [guide] : [];

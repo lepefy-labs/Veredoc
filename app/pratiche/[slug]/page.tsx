@@ -8,7 +8,7 @@ import StartPractice from "@/components/pratiche/StartPractice";
 import PreparationList from "@/components/pratiche/PreparationList";
 import PracticalGuide from "@/components/pratiche/PracticalGuide";
 import { plainTitle } from "@/lib/pratiche/plain-language";
-import { practicalGuide } from "@/lib/pratiche/guide-content";
+import { publicGuide } from "@/lib/pratiche/public-guides";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 
@@ -25,7 +25,7 @@ export default async function ProcedurePage({ params, searchParams }: {
   const entryPoint = practiceEntryPoint(da, slug);
   const item = (await catalog()).find((candidate) => candidate.slug === slug);
   if (!item) notFound();
-  const guide = item.available ? practicalGuide(item.versionId) ?? item.publicGuide : undefined;
+  const guide = item.available ? (await publicGuide(slug))?.guide ?? item.publicGuide : undefined;
   const userId = session.user.id;
   const [profiles, openCases] = item.available ? await Promise.all([
     prisma.analysisProfile.findMany({

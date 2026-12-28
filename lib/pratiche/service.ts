@@ -33,9 +33,10 @@ export function isPublishable(version: Prisma.ProcedureVersionGetPayload<{ inclu
   return hasVerifiedCoverage(version);
 }
 
-export async function catalog(legacyGuideSlugs?: string[]) {
+export async function catalog(legacyGuideSlugs?: string[], only?: string[]) {
   const rows = await prisma.procedureDefinition.findMany({
     where: legacyGuideSlugs ? {
+      ...(only && { slug: { in: only } }),
       status: "PUBLISHED",
       OR: [
         { slug: { in: legacyGuideSlugs } },

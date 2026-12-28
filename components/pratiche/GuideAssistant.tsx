@@ -23,7 +23,7 @@ const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: "UT
 
 type Context = { edition: string; focus: string; topic: AssistantTopic };
 
-type Scope = { edition: string; title: string; rows: Evidence[]; path?: GuidePath };
+type Scope = { live?: number; edition: string; title: string; rows: Evidence[]; path?: GuidePath };
 const sections = { documenti: "Vai ai documenti", passaggi: "Vedi i passaggi", prima: "Prima di iniziare", dove: "Dove presentare la richiesta" };
 const link = "inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4";
 
@@ -92,7 +92,7 @@ export default function GuideAssistant({ slug, context, scope }: { slug: string;
     try {
       const response = await fetch("/api/guide/assistente", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(lookup ? { slug, topic: "ricerca", edition: scope?.edition, revision: lookupRevision, lookup }
+        body: JSON.stringify(lookup ? { slug, topic: "ricerca", edition: scope?.edition, revision: scope?.live ? lookupRevision + '.' + scope.live : lookupRevision, lookup }
           : { slug, topic, edition: context?.edition, focus: context?.focus }),
         signal: AbortSignal.timeout(12000),
       });

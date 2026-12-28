@@ -19,11 +19,12 @@ export const metadata: Metadata = {
 export default async function FamilyTopicPage() {
   if (!praticheEnabled()) notFound();
   const guides = await publicGuides();
-  const available = familyPaths.flatMap(({ slug, need }) => {
+  const curated = familyPaths.flatMap(({ slug, need }) => {
     const guide = guides.find((entry) => entry.slug === slug);
-    return guide ? [{ ...guide, need }] : [];
+    return guide && (!guide.navigation || guide.navigation.topic==="famiglia") ? [{ ...guide, need }] : [];
   });
 
+  const available=[...curated,...guides.filter(g=>g.navigation?.topic==="famiglia" && !curated.some(x=>x.slug===g.slug)).map(g=>({...g,need:g.title}))];
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-4 sm:px-6 sm:py-8">
       <Link href="/guide" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">Tutte le guide</Link>

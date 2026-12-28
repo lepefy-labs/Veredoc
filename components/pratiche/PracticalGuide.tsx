@@ -1,12 +1,12 @@
 import type { PracticalGuide as Guide } from "@/lib/pratiche/guide-content";
-import { guideChecks } from "@/lib/pratiche/guide-checks";
 import PublicPreparationChecklist from "./PublicPreparationChecklist";
 import OfficialGuideLink from "./OfficialGuideLink";
 
-export default function PracticalGuide({ guide, checklistEdition, guideSlug }: {
+export default function PracticalGuide({ guide, checklistEdition, guideSlug, hasChecks }: {
   guide: Guide;
   checklistEdition?: string;
   guideSlug?: string;
+  hasChecks?: boolean;
 }) {
   const references = new Map(guide.references?.map(({ href, label }) => [href, label]));
   for (const { source } of [...guide.documents, ...guide.steps]) {
@@ -96,7 +96,7 @@ export default function PracticalGuide({ guide, checklistEdition, guideSlug }: {
       {checklistEdition && (
         <section id="fonti" aria-labelledby="guide-sources" className="scroll-mt-24 border-t border-line pt-4">
           <h2 id="guide-sources" className="text-lg font-semibold text-ink">Fonti ufficiali</h2>
-          {guideChecks(checklistEdition) && (
+          {hasChecks && (
             <p className="text-sm text-muted print:hidden">
               Trovi altri riferimenti accanto ai consigli in <a className="inline-flex min-h-11 items-center font-semibold text-brand underline" href="#prima">Prima di iniziare</a>.
             </p>
