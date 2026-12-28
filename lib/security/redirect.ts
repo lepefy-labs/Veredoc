@@ -1,7 +1,7 @@
 // Destinazioni post-login: solo percorsi interni dell'applicazione.
 // Impedisce open redirect (URL assoluti, "//host", backslash, schemi).
 
-const ALLOWED_PREFIXES = ["/analyze", "/dashboard", "/account", "/pratiche"];
+const ALLOWED_PREFIXES = ["/analyze", "/dashboard", "/account", "/pratiche", "/cms"];
 
 // `sameOrigin`: origine corrente; consente callbackUrl assoluti generati da NextAuth
 // solo se puntano alla stessa origine.

@@ -84,7 +84,7 @@ jobs:
       NEXTAUTH_SECRET: ci-secret-ci-secret-ci-secret-1234
       JOBS_SECRET: ci-jobs-secret
       PRATICHE_ENABLED: "true"
-      PRATICHE_REVIEWER_IDS: e2e-editor
+      CMS_GUIDE_EDITOR_IDS: e2e-editor
     steps:
       - name: Checkout
         uses: actions/checkout@v4

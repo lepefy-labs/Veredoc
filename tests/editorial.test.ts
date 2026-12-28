@@ -1,4 +1,5 @@
 import test from "node:test";
+import { canEdit } from "../lib/cms/modules.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
@@ -61,9 +62,15 @@ test("CMS · migrazione atomica e liste preesistenti, comprese le scadenze", asy
       summary: unknown;
       state: ReturnType<typeof emptyChecklist> & { schedule: unknown };
     }>(
-      'SELECT g.slug,g.edition,g.summary,p.content,s.state FROM "EditorialGuide" g JOIN "EditorialPublication" p ON p.slug=g.slug AND p.revision=g.live JOIN "SavedChecklist" s ON s.edition=g.edition AND s.slug=g.slug',
+      'SELECT g.slug,g.edition,g.summary,p.content,s.state FROM "EditorialEntry" g JOIN "EditorialPublication" p ON p.module=g.module AND p.slug=g.slug AND p.revision=g.live JOIN "SavedChecklist" s ON s.edition=g.edition AND s.slug=g.slug',
     );
     assert.equal(rows.rows.length, 26);
+    await db.exec(`INSERT INTO "EditorialEntry"(module, slug, edition)
+      SELECT 'other', slug, edition FROM "EditorialEntry" WHERE module='guide' LIMIT 1`);
+    await assert.rejects(
+      db.exec(`UPDATE "EditorialEntry" SET live=1,summary='{}' WHERE module='other'`),
+      /foreign key/,
+    );
     for (const { edition, content: c, slug, summary: card, state } of rows.rows) {
       assert.deepEqual(schema.parse(c), c);
       assert.equal(validatePublication(c, c), undefined);
@@ -115,4 +122,17 @@ test("CMS · rifiuta modifiche incompatibili, campi estranei e collegamenti peri
   const broken = structuredClone(original);
   broken.simulations[1].field = 90;
   assert.ok(validatePublication(broken, original));
+});
+
+test("CMS · accesso alle guide con permesso indipendente e revoca esplicita", () => {
+  const env = {
+    NODE_ENV: "test",
+    PRATICHE_REVIEWER_IDS: "old",
+    CMS_GUIDE_EDITOR_IDS: "redazione, editor",
+  } as const;
+  assert.equal(canEdit("old", "guide", env), false);
+  assert.equal(canEdit("editor", "guide", env), true);
+  assert.equal(canEdit("editor", "guide", { ...env, CMS_GUIDE_EDITOR_IDS: "" }), false);
+  assert.equal(canEdit("old", "guide", { ...env, CMS_GUIDE_EDITOR_IDS: undefined }), true);
+  assert.equal(canEdit("", "guide", env), false);
 });

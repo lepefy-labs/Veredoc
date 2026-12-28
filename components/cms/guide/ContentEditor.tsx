@@ -4,9 +4,9 @@ import { type Content, exercises, outcomes, schema } from "@/lib/pratiche/cms-sc
 import { guideTopics } from "@/lib/pratiche/guide-navigation";
 import { labs, type Lab } from "@/lib/pratiche/guide-labs";
 import { preparationList } from "@/lib/pratiche/preparation-list";
-import GuideSimulation from "./GuideSimulation";
-import PracticalGuide from "./PracticalGuide";
-import GuideChecks from "./GuideChecks";
+import GuideSimulation from "@/components/pratiche/GuideSimulation";
+import PracticalGuide from "@/components/pratiche/PracticalGuide";
+import GuideChecks from "@/components/pratiche/GuideChecks";
 
 const field =
   "mt-1 block w-full min-w-0 rounded-lg border border-line bg-white p-2.5 font-normal disabled:bg-slate-100";

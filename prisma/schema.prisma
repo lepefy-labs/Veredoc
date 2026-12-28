@@ -404,9 +404,10 @@ model KnowledgeAudit {
 }
 
 // The published snapshot is independent of the draft and of SavedChecklist.edition.
-model EditorialGuide {
-  slug         String   @id
-  edition      String   @unique
+model EditorialEntry {
+  module       String
+  slug         String
+  edition      String
   linked       Boolean  @default(false)
   revision     Int      @default(1)
   draft        Json?
@@ -414,19 +415,36 @@ model EditorialGuide {
   live         Int?
   updatedAt    DateTime @default(now()) @db.Timestamptz(6)
   publications EditorialPublication[] @relation("History")
-  current      EditorialPublication? @relation("Live", fields: [slug, live], references: [slug, revision], onDelete: NoAction, onUpdate: NoAction)
+  current      EditorialPublication? @relation("Live", fields: [module,slug, live], references: [module,slug, revision], onDelete: NoAction, onUpdate: NoAction)
 
-  @@index([updatedAt(sort: Desc), slug], map: "EditorialGuide_recent")
+  audit EditorialAudit[]
+
+  @@id([module,slug])
+  @@unique([module,edition])
+  @@index([module,updatedAt(sort: Desc), slug], map: "EditorialEntry_recent")
 }
 
 model EditorialPublication {
+  module      String
   slug        String
   revision    Int
   content     Json
   author      String
   publishedAt DateTime @default(now()) @db.Timestamptz(6)
-  guide       EditorialGuide @relation("History", fields: [slug], references: [slug], onDelete: NoAction, onUpdate: NoAction)
-  currentFor  EditorialGuide[] @relation("Live")
+  entry       EditorialEntry @relation("History", fields: [module,slug], references: [module,slug], onDelete: NoAction, onUpdate: NoAction)
+  currentFor  EditorialEntry[] @relation("Live")
 
-  @@id([slug, revision])
+  @@id([module,slug, revision])
+}
+
+model EditorialAudit {
+  module    String
+  slug      String
+  revision  Int
+  action    String
+  actor     String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  entry     EditorialEntry @relation(fields: [module,slug], references: [module,slug], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([module,slug,revision])
 }

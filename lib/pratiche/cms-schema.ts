@@ -57,6 +57,7 @@ const url = t.refine((v) => {
 }, "Usa un indirizzo HTTPS istituzionale autorizzato");
 const link = z.strictObject({ label: t, href: url });
 const row = z.strictObject({ title: t, detail: t, source: link.optional() });
+const pair = z.tuple([t, t]);
 const outcome = z.strictObject({
   choice: t,
   source: z.union([z.literal(0), z.literal(1), z.literal("guide")]),
@@ -64,9 +65,9 @@ const outcome = z.strictObject({
   next: t,
   mistake: t,
   fields: z
-    .array(z.tuple([t, t]))
-    .min(2)
-    .max(15),
+    .tuple([pair, pair])
+    .rest(pair)
+    .refine((rows) => rows.length <= 15),
   preparation: z.strictObject({
     title: t,
     detail: t,
@@ -146,7 +147,7 @@ export const schema = z.strictObject({
         context: t,
         field: z.int().min(0),
         alternative: t,
-        lab: z.enum(Object.keys(labs)).optional(),
+        lab: z.enum(Object.keys(labs) as (keyof typeof labs)[]).optional(),
       }),
     )
     .length(3),

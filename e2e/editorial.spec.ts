@@ -8,19 +8,19 @@ import { login, PASSWORD, uniqueEmail } from "./helpers";
 
 test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della lista", async ({ page, request }) => {
   test.skip(
-    process.env.PRATICHE_REVIEWER_IDS !== "e2e-editor" || !process.env.DATABASE_URL?.endsWith("/veredoc_e2e"),
+    process.env.CMS_GUIDE_EDITOR_IDS !== "e2e-editor" || !process.env.DATABASE_URL?.endsWith("/veredoc_e2e"),
     "Richiede il database isolato E2E",
   );
   test.setTimeout(80000);
   page.setDefaultTimeout(12000);
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   try {
-    if (!(await pool.query(`SELECT to_regclass('"EditorialGuide"') AS t`)).rows[0].t)
+    if (!(await pool.query(`SELECT to_regclass('"EditorialEntry"') AS t`)).rows[0].t)
       await pool.query(await readFile("supabase/migrations/011_editorial.sql", "utf8"));
   } finally {
     await pool.end();
   }
-  const api = "/api/pratiche/admin/guide";
+  const api = "/api/cms/guide";
   const email = uniqueEmail("redazione");
   const password = await bcrypt.hash(PASSWORD, 10);
   await prisma.user.upsert({
@@ -42,7 +42,9 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   expect((await post(save)).status()).toBe(200);
   expect((await post(save)).status()).toBe(409);
   expect((await request.get("/guide/" + slug)).status()).toBe(404);
-  await page.goto("/pratiche/admin/guide");
+  await page.getByRole("link",{name:/Centro editoriale/}).click();
+  await expect(page).toHaveURL(/\/cms$/);
+  await page.getByRole("link", { name: /Guide e checklist/ }).click();
   await page.getByRole("button", { name: new RegExp(slug) }).click();
   await page.getByRole("button", { name: "Anteprima" }).click();
   await expect(page.locator("#simulazione")).toBeVisible();
@@ -52,6 +54,12 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
     await expect(page.getByText("Pubblicazione completata.")).toBeVisible();
   };
   await publish();
+  if (process.env.PRATICHE_ENABLED !== "true") {
+    expect((await request.get("/guide/" + slug)).status()).toBe(404);
+    const record = await page.request.get(api + "?slug=" + slug);
+    expect((await record.json()).live).toBe(2);
+    return;
+  }
   expect(await (await request.get("/sitemap.xml")).text()).toContain("/guide/" + slug);
   await page.goto("/guide?q=" + encodeURIComponent(content.title));
   await page.locator('a[href="/guide/' + slug + '"]').first().click();
@@ -60,7 +68,7 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   await box.check();
   await page.getByRole("button", { name: "Salva la lista nell’account" }).click();
   await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
-  await page.goto("/pratiche/admin/guide");
+  await page.goto("/cms/guide");
   await page.getByRole("button", { name: new RegExp(slug) }).click();
   await page.getByLabel("Titolo", { exact: true }).fill("Aggiornamento " + slug);
   await page.getByText("Checklist dei documenti", { exact: false }).first().click();

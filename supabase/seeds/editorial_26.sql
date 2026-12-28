@@ -5528,10 +5528,10 @@ $guides$::jsonb) LOOP
    IF NOT EXISTS (SELECT FROM "ProcedureDefinition" d JOIN "ProcedureVersion" v ON v."procedureId"=d.id
       WHERE d.slug=e->>'slug' AND v.id=e->>'id')
    THEN RAISE EXCEPTION 'Edizione non disponibile %',e->>'slug'; END IF;
-   INSERT INTO "EditorialGuide"(slug,edition,linked) VALUES(e->>'slug',e->>'id',true);
-   INSERT INTO "EditorialPublication"(slug,revision,content,author,"publishedAt")
-     VALUES(e->>'slug',1,e->'content','import',(e->>'date')::date);
-   UPDATE "EditorialGuide" SET summary=e->'summary',live=1 WHERE slug=e->>'slug';
+   INSERT INTO "EditorialEntry"(module,slug,edition,linked) VALUES('guide',e->>'slug',e->>'id',true);
+   INSERT INTO "EditorialPublication"(module,slug,revision,content,author,"publishedAt")
+     VALUES('guide',e->>'slug',1,e->'content','import',(e->>'date')::date);
+   UPDATE "EditorialEntry" SET summary=e->'summary',live=1 WHERE module='guide' AND slug=e->>'slug';
  END LOOP;
 END;
 $import$;

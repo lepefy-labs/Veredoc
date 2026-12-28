@@ -14,7 +14,7 @@ type RecordData = {
   published?: Content;
   history: { revision: number; publishedAt: string; title: string }[];
 };
-const endpoint = "/api/pratiche/admin/guide";
+const endpoint = "/api/cms/guide";
 const primary = "rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white disabled:opacity-50";
 const secondary =
   "rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-brand disabled:opacity-50";
@@ -96,8 +96,8 @@ export default function EditorialDesk() {
   if (!entry || !content)
     return (
       <>
-        <Link href="/pratiche/admin" className="text-sm font-bold text-brand">
-          ← Revisione pratiche
+        <Link href="/cms" className="text-sm font-bold text-brand">
+          ← Centro editoriale
         </Link>
         <div className="my-6 flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-3xl font-bold">Redazione guide</h1>

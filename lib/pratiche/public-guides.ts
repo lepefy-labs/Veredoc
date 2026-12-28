@@ -6,8 +6,8 @@ import { guidePath } from "./guide-paths";
 import { guideExercises } from "./guide-exercises";
 import { structuredGuide } from "./event-guides";
 import { PUBLIC_EDITIONS } from "./editorial-editions";
-import { publishedRows } from "./cms-reader";
-import { exercises, type Content } from "./cms-schema";
+import { publishedRows } from "../cms/reader";
+import { exercises, type Content, type Summary } from "./cms-schema";
 
 type Card = {
   slug: string;
@@ -51,7 +51,7 @@ async function read(slugs?: string[], bodies = false) {
           slugs,
         )
       : publishedCatalog(slugs?.[0]),
-    publishedRows(slugs, bodies),
+    publishedRows<Content,Summary>("guide", slugs, bodies),
   ]);
   const available = new Map(entries.filter((e) => e.available).map((e) => [e.slug, e]));
   const managed = new Set(rows.map((r) => r.slug));

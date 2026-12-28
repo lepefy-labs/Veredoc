@@ -1,6 +1,7 @@
 import Agenda from "@/components/Agenda";
 import { agendaDocuments } from "@/lib/dashboard/agenda-documents";
 import Link from "next/link";
+import { visibleModules } from "@/lib/cms/modules";
 import { redirect } from "next/navigation";
 import GuideSearchForm from "@/components/pratiche/GuideSearchForm";
 import { DashboardChecklists } from "@/components/pratiche/ChecklistAccount";
@@ -139,6 +140,7 @@ export default async function DashboardPage() {
         </a>}
       </section>
       {empty && guideSearch}
+      {visibleModules(userId).length > 0 && <Link href="/cms" prefetch={false} className={textLink}>Centro editoriale →</Link>}
       <Agenda userId={userId} lists={lists.map(({ key, title, revision, schedule }) => ({ key, title, revision, schedule }))}
         documents={documents} initialDay={todayInRome()} />
       <ReviewQueue index={index} />
