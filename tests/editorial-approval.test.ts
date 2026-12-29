@@ -1,3 +1,4 @@
+import { reviewPage } from "../lib/cms/priorities.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { differences, emphasis } from "../lib/cms/changes.ts";
@@ -53,4 +54,23 @@ test("La conferma decade al cambio della fonte o dello stato di lettura", () => 
     assert.equal(result.blocked, false);
     assert.notEqual(result.token, clean.token);
   }
+});
+
+test("Priorità per guida e avvisi per fonte condivisa restano distinti", () => {
+  const rows = [
+    { report: check({}) },
+    { report: check({ digest: "b" }) },
+    { report: check({ status: 410 }) },
+    { report: check({}), problem: "Errore nella guida" },
+    { report: sourceReport([], new Map(), new Map()) },
+  ];
+  const page = reviewPage(rows, "all", "");
+  assert.deepEqual(page.counts, { all: 5, blocked: 3, manual: 1, clear: 1 });
+  assert.equal(page.sources.length, 1);
+  assert.deepEqual(page.sources[0], { id, label: href, href, total: 4, alerts: 2, blocked: 1 });
+  const filtered = reviewPage(rows, "blocked", id);
+  assert.deepEqual(filtered.visible, [rows[2], rows[3]]);
+  assert.equal(filtered.counts.all, 4);
+  assert.deepEqual(reviewPage(rows, "manual", id).visible, [rows[1]]);
+  assert.deepEqual(reviewPage(rows.slice(0, 1), "all", "").sources, []);
 });

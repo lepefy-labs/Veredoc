@@ -1,5 +1,7 @@
 # CONTEXT.md — Veredoc
 
+> Fase 38. La revisione in `/cms/guide/revisioni` filtra le bozze per priorità e segnala le fonti condivise con avvisi. I conteggi in `lib/cms/priorities.ts` riguardano la pagina corrente, fino a 30 bozze. Cambiare filtro azzera la selezione delle guide. Nessuna modifica al database.
+
 > Fase 37. In `/cms/guide/revisioni` gli editor confrontano le bozze con le edizioni online, controllano le fonti e approvano fino a 30 aggiornamenti in una transazione. Prima pubblicazione e ripubblicazione dopo il ritiro restano nell’editor singolo. Le regole di `lib/cms/approvals.ts` e `lib/cms/validation.ts` richiedono le migrazioni 011–013 e il limitatore della 004 per il controllo su richiesta. Nessuna nuova migrazione. Vedi [procedura editoriale](docs/cms-editoriale.md#revisione-e-approvazione-delle-guide).
 
 > [Audit delle 26 guide](docs/audit-guide-36.md). Il file supabase/seeds/editorial_audit_36.sql prepara bozze a partire dalla revisione 1 dopo la migrazione 013. Un conflitto annulla tutte le scritture. Le pubblicazioni e le date di verifica restano sotto il controllo degli editor. La checklist CAF usa le chiavi stabili in lib/pratiche/caf-checklist.ts.

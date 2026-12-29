@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Difference } from "@/lib/cms/changes";
 import type { Report } from "@/lib/cms/validation";
 import { Comparison, Validation } from "./Comparison";
+import { priorities, reviewPage, type Priority } from "@/lib/cms/priorities";
 import { request } from "./request";
 
 type Item = {
@@ -22,6 +23,8 @@ const primary = "min-h-11 rounded-xl bg-brand px-4 py-2 text-sm font-bold text-w
 const endpoint = (q: string, after: string) => "?drafts=1&" + new URLSearchParams({ q, after });
 const ready = (row: Item) => !row.problem && !row.report.blocked;
 export default function ApprovalDesk() {
+  const [filter, setFilter] = useState<Priority>("all");
+  const [source, setSource] = useState("");
   const [page, setPage] = useState<Page>();
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
@@ -70,13 +73,22 @@ export default function ApprovalDesk() {
   }
   async function load(query: string, after = "") {
     const result = await request<Page>(endpoint(query, after));
+    setFilter("all");
+    setSource("");
     setPage(result);
     setQ(query);
     setSearch(query);
     reset();
   }
   const rows = page?.items ?? [];
-  const selectable = rows.filter((r) => ready(r) && (!r.report.manual || manual.includes(r.slug)));
+  const { visible, counts, sources } = reviewPage(rows, filter, source);
+  function changeFilter(next: Priority, id: string) {
+    setFilter(next);
+    setSource(id);
+    setSelection([]);
+    setVerified(false);
+  }
+  const selectable = visible.filter((r) => ready(r) && (!r.report.manual || manual.includes(r.slug)));
   const selected = selectable.filter((r) => selection.includes(r.slug));
   function inspect(row: Item, source: string) {
     void run(async () => {
@@ -186,10 +198,69 @@ export default function ApprovalDesk() {
                 Ricarica
               </button>
             </form>
+            {rows.length > 0 && (
+              <section
+                aria-label="Priorità di revisione"
+                className="space-y-3 rounded-2xl border border-line bg-white p-4"
+              >
+                <h2 className="font-bold">Priorità in questa pagina</h2>
+                {!!sources.length && (
+                  <details>
+                    <summary className="cursor-pointer py-2 font-semibold text-brand">
+                      Fonti condivise con avvisi ({sources.length})
+                    </summary>
+                    <ul className="max-h-72 overflow-y-auto divide-y divide-line">
+                      {sources.map((s) => (
+                        <li key={s.id}>
+                          <button
+                            type="button"
+                            className="w-full py-3 text-left text-sm [overflow-wrap:anywhere]"
+                            aria-pressed={s.id === source}
+                            onClick={() => changeFilter("all", s.id === source ? "" : s.id)}
+                          >
+                            <b className="text-brand underline">
+                              {s.id === source ? "Rimuovi filtro" : "Mostra guide"} · {s.label}
+                            </b>
+                            <span className="block text-muted">{s.href}</span>
+                            {s.total} guide · {s.alerts} con avvisi · {s.blocked} bloccate da questa fonte
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {source && (
+                  <button
+                    className={button + " max-w-full [overflow-wrap:anywhere]"}
+                    onClick={() => changeFilter("all", "")}
+                  >
+                    Rimuovi filtro fonte · {sources.find((s) => s.id === source)?.label} ×
+                  </button>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(priorities) as Priority[]).map((key) => (
+                    <button
+                      key={key}
+                      aria-pressed={filter === key}
+                      className={filter === key ? primary : button}
+                      onClick={() => {
+                        if (key !== filter) changeFilter(key, source);
+                      }}
+                    >
+                      {priorities[key]} ({counts[key]})
+                    </button>
+                  ))}
+                </div>
+                <p className="text-sm text-muted">
+                  Cambiando filtro azzeri la selezione. Le verifiche manuali già confermate restano valide in
+                  questa pagina.
+                </p>
+              </section>
+            )}
             <div className="sticky top-0 z-10 rounded-xl border border-line bg-white p-3 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <b aria-live="polite">
-                  {selected.length} selezionate su {rows.length}
+                  {selected.length} selezionate su {visible.length} visibili
                 </b>
                 <button
                   className={button}
@@ -221,7 +292,15 @@ export default function ApprovalDesk() {
               richiedono un controllo manuale per guida.
             </p>
             {page && !rows.length && <p>Nessuna bozza da revisionare per questa ricerca.</p>}
-            {rows.map((row) => {
+            {!!rows.length && !visible.length && (
+              <p role="status">
+                Nessuna bozza con questi filtri.{" "}
+                <button className={button} onClick={() => changeFilter("all", "")}>
+                  Mostra tutte
+                </button>
+              </p>
+            )}
+            {visible.map((row) => {
               const { slug, report } = row;
               const blocked = !ready(row);
               return (

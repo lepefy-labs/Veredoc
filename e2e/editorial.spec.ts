@@ -244,6 +244,18 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   await manual.nth(0).check();
   await manual.nth(1).check();
   await page.getByRole("button", { name: "Seleziona idonee" }).click();
+  await page.getByRole("button", { name: "Bloccate (0)" }).click();
+  await expect(page.getByRole("button", { name: "Riepilogo (0)" })).toBeDisabled();
+  await page.getByRole("button", { name: "Mostra tutte", exact: true }).click();
+  await page.getByText(/Fonti condivise con avvisi/).click();
+  await page
+    .getByRole("button", { name: /Mostra guide ·/ })
+    .first()
+    .click();
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await page.getByRole("button", { name: "Verifica manuale (2)" }).click();
+  await expect(manual.first()).toBeChecked();
+  await page.getByRole("button", { name: "Seleziona idonee" }).click();
   await page.getByRole("button", { name: "Riepilogo (2)" }).click();
   const confirm = page.getByRole("button", { name: "Approva e pubblica (2)" });
   await expect(confirm).toBeDisabled();
