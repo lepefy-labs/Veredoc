@@ -5,6 +5,7 @@ import { PUBLIC_EDITIONS } from "@/lib/pratiche/editorial-editions";
 
 export const { GET, POST } = editorialApi<Content>({
   id: "guide",
+  stamp: (content, reviewedOn) => ({ ...content, reviewedOn }),
   schema,
   summary,
   validatePublication,

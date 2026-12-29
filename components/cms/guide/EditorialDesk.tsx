@@ -11,30 +11,18 @@ type RecordData = {
   slug: string;
   live: number | null;
   revision: number;
+  report?: Report;
   draft?: Content;
   published?: Content;
   history: { revision: number; publishedAt: string; title: string }[];
 };
-const endpoint = "/api/cms/guide";
+import { request } from "./request";
+import { Comparison, Validation } from "./Comparison";
+import { differences } from "@/lib/cms/changes";
+import type { Report } from "@/lib/cms/validation";
 const primary = "rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white disabled:opacity-50";
 const secondary =
   "rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold text-brand disabled:opacity-50";
-async function request<T>(query: string, body?: object): Promise<T> {
-  const res = await fetch(
-    endpoint + query,
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-veredoc-editor": "1" },
-          body: JSON.stringify(body),
-        }
-      : { cache: "no-store" },
-  );
-  const data = await res.json();
-  if (!res.ok) throw Error(data.error || "Operazione non riuscita.");
-  return data;
-}
-
 export default function EditorialDesk({ initialSlug }: { initialSlug?: string }) {
   const [loadingSlug, setLoadingSlug] = useState(initialSlug);
   useEffect(() => {
@@ -139,6 +127,12 @@ export default function EditorialDesk({ initialSlug }: { initialSlug?: string })
             + Nuova guida
           </button>
         </div>
+        <Link
+          href="/cms/guide/revisioni"
+          className="mb-4 block rounded-xl border border-teal-200 bg-teal-50 p-4 font-bold text-brand"
+        >
+          Confronta e approva più bozze →
+        </Link>
         <input
           className="w-full rounded-xl border border-line bg-white p-3"
           aria-label="Cerca per titolo o indirizzo"
@@ -213,6 +207,8 @@ export default function EditorialDesk({ initialSlug }: { initialSlug?: string })
         slug,
         from,
         content: action === "save" ? content : undefined,
+        token: action === "publish" ? entry.report?.token : undefined,
+        manual: action === "publish" ? verified : undefined,
         verified: action === "publish" ? verified : undefined,
       });
       await open(slug);
@@ -270,6 +266,34 @@ export default function EditorialDesk({ initialSlug }: { initialSlug?: string })
         {status}
       </div>
       <fieldset disabled={busy} className="min-w-0">
+        {(entry.draft || dirty) && (
+          <div className="my-4 space-y-3">
+            <Comparison changes={differences(entry.published, content)} />
+            {dirty ? (
+              <p className="text-sm text-muted">Salva la bozza per aggiornare il controllo delle fonti.</p>
+            ) : (
+              entry.report && (
+                <Validation
+                  report={entry.report}
+                  busy={busy}
+                  inspect={(source) =>
+                    void run(async () => {
+                      setVerified(false);
+                      const { report } = await request<{ report: Report }>("", {
+                        action: "inspect",
+                        slug: entry.slug,
+                        revision: entry.revision,
+                        source,
+                      });
+                      setEntry({ ...entry, report });
+                      setMessage("Controllo completato. Verifica lo stato delle fonti.");
+                    })
+                  }
+                />
+              )
+            )}
+          </div>
+        )}
         {entry.live && (
           <SourceReview
             key={entry.slug + ":" + entry.revision}
@@ -312,18 +336,28 @@ export default function EditorialDesk({ initialSlug }: { initialSlug?: string })
                 ? "Salva la bozza prima di pubblicare."
                 : "Controlla i documenti dei tre casi, le simulazioni e le fonti.")}
           </p>
+          {!dirty && entry.report?.blocked && (
+            <p role="alert" className="text-red-800">
+              Correggi gli indirizzi bloccati nelle fonti della bozza.
+            </p>
+          )}
+          {!dirty && !!entry.report?.manual && (
+            <p className="text-amber-900">
+              La conferma comprende la verifica manuale delle fonti segnalate ({entry.report.manual}).
+            </p>
+          )}
           <label className="flex gap-2">
             <input
               type="checkbox"
               checked={verified}
-              disabled={dirty || !!issue || !entry.draft}
+              disabled={dirty || !!issue || !entry.draft || !entry.report || entry.report.blocked}
               onChange={(e) => setVerified(e.target.checked)}
             />
             Ho verificato le fonti e la data di revisione
           </label>
           <button
             className={primary}
-            disabled={!verified || dirty || !entry.draft || !!issue}
+            disabled={!verified || dirty || !entry.draft || !!issue || !entry.report || entry.report.blocked}
             onClick={() => action("publish")}
           >
             Pubblica guida

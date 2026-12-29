@@ -2,6 +2,17 @@
 
 La dashboard mostra il collegamento a `/cms` solo a chi ha accesso ad almeno un modulo. L'accesso editoriale funziona anche con Pratiche disattivate. Il sito pubblico conserva le regole del componente che presenta il contenuto. Per esempio, le guide pubbliche richiedono ancora PRATICHE_ENABLED.
 
+## Revisione e approvazione delle guide
+
+Apri `/cms/guide/revisioni` dal Centro editoriale. Cerca una guida per titolo o indirizzo. La pagina mostra solo le guide online con una bozza salvata. Per nuove guide o guide ritirate usa l’editor singolo. Dopo il rilascio ricarica eventuali schede già aperte del CMS.
+
+1. Apri **Confronta le versioni**. Le differenze sono raggruppate per sezione, con il testo precedente e quello proposto. Gli elenchi sono confrontati per posizione. Uno spostamento può quindi produrre più modifiche. Nell’editor singolo puoi confrontare anche modifiche locali. Salva prima di verificare le fonti.
+2. Apri **Fonti della bozza**. Il CMS raggruppa gli indirizzi che differiscono solo per il frammento. **Controlla ora** aggiorna il monitor condiviso per quella fonte, anche se compare per la prima volta nella bozza. Il server accetta solo indirizzi autorizzati presenti nella revisione salvata. Si applicano il limite di 60 richieste all’ora per editor e un minuto di attesa dall’ultimo controllo di un indirizzo. Con `CMS_MONITOR_ENABLED=false` la lettura su richiesta è sospesa.
+3. Verifica che il contenuto della fonte confermi le istruzioni. Il verde indica raggiungibilità tecnica. Conferma manualmente per ogni guida i casi di prima lettura mancante, variazione del contenuto, lettura oltre 48 ore o errore temporaneo. Se non riesci a verificare la fonte lascia la guida in sospeso. L’assenza di fonti, gli indirizzi non autorizzati e le risposte HTTP 404 o 410 bloccano la pubblicazione anche dopo conferma manuale.
+4. Seleziona le guide controllate oppure **Seleziona idonee** sulla pagina corrente. Ricerca e cambio pagina azzerano la selezione. Controlla nel riepilogo titoli, versioni e data di verifica. **Approva e pubblica** applica subito alle guide selezionate la data indicata, corrispondente al giorno UTC corrente. La pubblicazione singola conserva invece la data della bozza.
+
+Il server ricontrolla permessi, revisione, stato delle fonti, validità dei contenuti e compatibilità delle checklist. Un conflitto annulla tutto il gruppo. Ricarica e revisiona le guide prima di riprovare. Ogni pubblicazione crea una versione e un evento di audit con l’autore. Per correggere una pubblicazione ripristina la versione precedente in bozza dall’editor, verifica e ripubblica. Non occorre un nuovo deploy per pubblicare le guide.
+
 ## Aggiungere un modulo
 
 1. Registrare un identificatore stabile in `lib/cms/modules.ts` con titolo, descrizione e variabile server dedicata agli utenti autorizzati. Per impostazione predefinita i nuovi moduli sono chiusi.

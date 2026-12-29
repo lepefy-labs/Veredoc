@@ -4,22 +4,11 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { canEdit, type ModuleId } from "./modules";
+import { canEdit } from "./modules";
 
-class EditorialError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
-    super(message);
-  }
-}
+import { EditorialError, inspectDraft, publish, queue, reports, type Publication } from "./approvals";
 
-type Adapter<T> = {
-  id: ModuleId;
-  schema: z.ZodType<T>;
-  summary: (content: T) => { title: string };
-  validatePublication: (content: T, previous?: T) => string | undefined;
+type Adapter<T> = Publication<T> & {
   reserved: (tx: Prisma.TransactionClient, slug: string) => Promise<boolean>;
 };
 
@@ -35,7 +24,8 @@ function apiError(e: unknown) {
   return send({ error: "Errore temporaneo. Riprova." }, 500);
 }
 
-export function editorialApi<Content>({ id, schema, summary, validatePublication, reserved }: Adapter<Content>) {
+export function editorialApi<Content>(adapter: Adapter<Content>) {
+  const { id, schema, reserved } = adapter;
   async function reviewer() {
     const userId = (await auth())?.user?.id;
     if (!userId) return send({ error: "Non autenticato." }, 401);
@@ -47,27 +37,38 @@ export function editorialApi<Content>({ id, schema, summary, validatePublication
     const p = new URL(request.url).searchParams;
     const slug = p.get("slug");
     try {
+      if (p.get("drafts") === "1") return send(await queue(adapter, p));
       if (!slug) {
         const q = (p.get("q") || "").trim().slice(0, 100);
         const after = p.get("after") || "";
-        const items = await prisma.$queryRaw`SELECT slug,live,revision,"updatedAt",draft IS NOT NULL AS pending,
+        const items =
+          await prisma.$queryRaw`SELECT slug,live,revision,"updatedAt",draft IS NOT NULL AS pending,
         coalesce(draft->>'title',summary->>'title') AS title FROM "EditorialEntry"
         WHERE module=${id} AND slug > ${after} AND position(lower(${q}) in lower(slug||' '||coalesce(draft->>'title','')||' '||coalesce(summary->>'title','')))>0
         ORDER BY slug LIMIT 31`;
         return send({ items });
       }
-      const [row] = await prisma.$queryRaw<object[]>`SELECT g.slug,g.live,g.revision,g.draft,g.linked,
+      const [row] = await prisma.$queryRaw<
+        { slug: string; draft: Content | null }[]
+      >`SELECT g.slug,g.live,g.revision,g.draft,g.linked,
       p.content AS published FROM "EditorialEntry" g
       LEFT JOIN "EditorialPublication" p ON p.module=g.module AND p.slug=g.slug AND p.revision=g.live WHERE g.module=${id} AND g.slug=${slug}`;
       if (!row) return send({ error: "Contenuto assente." }, 404);
       const history = await prisma.$queryRaw`SELECT revision,"publishedAt",content->>'title' AS title
       FROM "EditorialPublication" WHERE module=${id} AND slug=${slug} ORDER BY revision DESC LIMIT 30`;
-      return send({ ...row, history });
+      const report = row.draft ? (await reports(prisma, id, [row]))[0] : undefined;
+      return send({ ...row, history, report });
     } catch (e) {
       return apiError(e);
     }
   }
 
+  const approval = z.strictObject({
+    slug: slugSchema,
+    revision: z.int().positive(),
+    token: z.string().regex(/^[0-9a-f]{64}$/),
+    manual: z.boolean(),
+  });
   const command = z.discriminatedUnion("action", [
     z.strictObject({
       action: z.literal("save"),
@@ -81,11 +82,18 @@ export function editorialApi<Content>({ id, schema, summary, validatePublication
       revision: z.int().positive(),
       from: z.int().positive(),
     }),
+    approval.extend({ action: z.literal("publish"), verified: z.literal(true) }),
     z.strictObject({
-      action: z.literal("publish"),
+      action: z.literal("publishMany"),
+      items: z.array(approval).min(1).max(30),
+      verified: z.literal(true),
+      date: z.iso.date(),
+    }),
+    z.strictObject({
+      action: z.literal("inspect"),
       slug: slugSchema,
       revision: z.int().positive(),
-      verified: z.literal(true),
+      source: z.string().regex(/^[0-9a-f]{64}$/),
     }),
     z.strictObject({ action: z.literal("retire"), slug: slugSchema, revision: z.int().positive() }),
   ]);
@@ -119,32 +127,34 @@ export function editorialApi<Content>({ id, schema, summary, validatePublication
         return send({ error: "Controlla " + issue.path.join(" / ") + ". " + issue.message }, 400);
       }
       const cmd = result.data;
+      if (cmd.action === "inspect") return send(await inspectDraft(id, user.userId, cmd));
+      if (cmd.action === "publish") return send(await publish(adapter, [cmd], user.userId));
+      if (cmd.action === "publishMany") {
+        if (!adapter.stamp || cmd.date !== new Date().toISOString().slice(0, 10))
+          return send({ error: "Data di verifica non valida. Ricarica la pagina." }, 400);
+        return send(await publish(adapter, cmd.items, user.userId, cmd.date));
+      }
       const { action, slug, revision } = cmd;
       const next = revision + 1;
       await prisma.$transaction(async (tx) => {
         const [row] = await tx.$queryRaw<{ revision: number; live: number | null; draft: Content | null }[]>`
         SELECT revision,live,draft FROM "EditorialEntry" WHERE module=${id} AND slug=${slug} FOR UPDATE`;
         if ((row?.revision ?? 0) !== revision)
-          throw new EditorialError("Contenuto modificato da un altro editor. Riaprilo prima di salvare.", 409);
+          throw new EditorialError(
+            "Contenuto modificato da un altro editor. Riaprilo prima di salvare.",
+            409,
+          );
         if (!row && action === "save") {
           if (await reserved(tx, slug)) throw new EditorialError("Indirizzo già utilizzato.", 409);
           await tx.$executeRaw`INSERT INTO "EditorialEntry"(module,slug,edition,draft)
           VALUES(${id},${slug},${"cms_" + randomUUID()},${JSON.stringify(cmd.content)}::jsonb)`;
-        } else if (action === "publish") {
-          const draft = schema.parse(row.draft) as Content;
-          const [last] = await tx.$queryRaw<{ content: Content }[]>`SELECT content FROM "EditorialPublication"
-          WHERE module=${id} AND slug=${slug} ORDER BY revision DESC LIMIT 1`;
-          const problem = validatePublication(draft, last?.content);
-          if (problem) throw new EditorialError(problem, 400);
-          await tx.$executeRaw`INSERT INTO "EditorialPublication"(module,slug,revision,content,author)
-          VALUES(${id},${slug},${next},${JSON.stringify(draft)}::jsonb,${user.userId})`;
-          await tx.$executeRaw`UPDATE "EditorialEntry" SET draft=NULL,live=${next},revision=${next},
-          summary=${JSON.stringify(summary(draft))}::jsonb,"updatedAt"=now() WHERE module=${id} AND slug=${slug}`;
         } else {
           let draft: unknown = row.draft;
           if (action === "save") draft = cmd.content;
           if (action === "restore" || action === "retire") {
-            const [source] = await tx.$queryRaw<{ content: Content }[]>`SELECT content FROM "EditorialPublication"
+            const [source] = await tx.$queryRaw<
+              { content: Content }[]
+            >`SELECT content FROM "EditorialPublication"
             WHERE module=${id} AND slug=${slug} AND revision=${action === "restore" ? cmd.from : row.live}`;
             if (!source) throw new EditorialError("Versione non trovata.", 404);
             draft = action === "restore" ? source.content : (row.draft ?? source.content);

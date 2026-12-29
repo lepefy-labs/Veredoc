@@ -5,6 +5,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { outcomes, schema, validatePublication, type Content } from "../lib/pratiche/cms-schema.ts";
 import { emptyChecklist, parseChecklist } from "../lib/pratiche/checklist-state.ts";
 import { preparationList } from "../lib/pratiche/preparation-list.ts";
+import { sourceReport } from "../lib/cms/validation.ts";
+import { differences } from "../lib/cms/changes.ts";
 import { approved } from "../lib/cms/monitor/probe.ts";
 
 const sql = (name: string) => readFileSync(new URL("../supabase/" + name + ".sql", import.meta.url), "utf8");
@@ -41,6 +43,10 @@ test("Audit 36 · 26 bozze, 78 percorsi, liste salvate e conflitti atomici", asy
       const patch = patches.find((p) => p.slug === slug)!;
       assert.ok(schema.safeParse(draft).success, slug + " " + schema.safeParse(draft).error?.message);
       assert.equal(validatePublication(draft, content), undefined, slug);
+      const report = sourceReport(draft, new Map(), new Map());
+      assert.equal(report.blocked, false, slug);
+      assert.ok(report.manual > 0, slug);
+      assert.ok(differences(content, draft).length > 0, slug);
       assert.equal(draft.reviewedOn, content.reviewedOn);
       assert.equal(draft.guide.steps.length, content.guide.steps.length + 1);
       const ref = draft.guide.steps.at(-1)?.source;

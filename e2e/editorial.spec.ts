@@ -14,7 +14,7 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
     process.env.CMS_GUIDE_EDITOR_IDS !== "e2e-editor" || !process.env.DATABASE_URL?.endsWith("/veredoc_e2e"),
     "Richiede il database isolato E2E",
   );
-  test.setTimeout(80000);
+  test.setTimeout(120000);
   page.setDefaultTimeout(12000);
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   try {
@@ -172,10 +172,91 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   await expect(box).toBeChecked();
   await expect(page.getByRole("radio", { name: "In proprio" })).toBeChecked();
   expect((await post({ action: "restore", revision: 4, from: 2 })).status()).toBe(200);
-  expect((await post({ action: "publish", revision: 5, verified: true })).status()).toBe(200);
+  const recordFor = async (name: string) => (await page.request.get(api + "?slug=" + name)).json();
+  const restored = await recordFor(slug);
+  expect(
+    (
+      await post({
+        action: "publish",
+        revision: 5,
+        verified: true,
+        manual: true,
+        token: restored.report.token,
+      })
+    ).status(),
+  ).toBe(200);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Laboratorio");
   await expect(box).toBeChecked();
   expect((await post({ action: "retire", revision: 6 })).status()).toBe(200);
   expect((await request.get("/guide/" + slug)).status()).toBe(404);
+  expect((await request.get(api + "?drafts=1")).status()).toBe(401);
+  const items = [];
+  for (const name of [slug + "-a", slug + "-b"]) {
+    expect((await post({ ...save, slug: name })).status()).toBe(200);
+    const { report } = await recordFor(name);
+    expect(
+      (
+        await post({
+          action: "publish",
+          slug: name,
+          revision: 1,
+          verified: true,
+          manual: true,
+          token: report.token,
+        })
+      ).status(),
+    ).toBe(200);
+    expect(
+      (
+        await post({ ...save, slug: name, revision: 2, content: { ...content, title: "Revisione " + name } })
+      ).status(),
+    ).toBe(200);
+    const draft = await recordFor(name);
+    items.push({ slug: name, revision: 3, manual: true, token: draft.report.token });
+  }
+  expect(
+    (await post({ action: "inspect", slug: items[0].slug, revision: 3, source: "f".repeat(64) })).status(),
+  ).toBe(400);
+  const date = new Date().toISOString().slice(0, 10);
+  const batch = (entries: object[]) =>
+    page.request.post(api, {
+      headers: { "x-veredoc-editor": "1" },
+      data: { action: "publishMany", items: entries, date, verified: true },
+    });
+  expect((await batch([items[0], items[0]])).status()).toBe(400);
+  expect((await batch([items[0], { ...items[1], manual: false }])).status()).toBe(400);
+  expect((await batch([items[0], { ...items[1], revision: 2 }])).status()).toBe(409);
+  expect((await batch([items[0], { ...items[1], token: "0".repeat(64) }])).status()).toBe(409);
+  for (const item of items) expect(await recordFor(item.slug)).toMatchObject({ revision: 3, live: 2 });
+  await page.goto("/cms/guide/revisioni");
+  await page
+    .getByText(/Confronta le versioni/)
+    .first()
+    .click();
+  await expect(page.locator("ins").first()).toBeVisible();
+  await page
+    .getByText(/Fonti della bozza/)
+    .first()
+    .click();
+  await expect(page.getByText(/In attesa del primo controllo/).first()).toBeVisible();
+  const manual = page.getByLabel(/Ho verificato manualmente/);
+  await manual.nth(0).check();
+  await manual.nth(1).check();
+  await page.getByRole("button", { name: "Seleziona idonee" }).click();
+  await page.getByRole("button", { name: "Riepilogo (2)" }).click();
+  const confirm = page.getByRole("button", { name: "Approva e pubblica (2)" });
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel(/Ho verificato le modifiche/).check();
+  await confirm.click();
+  await expect(page.getByText(/Pubblicazione completata · 2/)).toBeVisible();
+  for (const item of items) {
+    expect(await recordFor(item.slug)).toMatchObject({
+      revision: 4,
+      live: 4,
+      draft: null,
+      published: { reviewedOn: date, title: "Revisione " + item.slug },
+    });
+    expect((await post({ action: "retire", slug: item.slug, revision: 4 })).status()).toBe(200);
+  }
 });
