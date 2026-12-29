@@ -802,6 +802,8 @@ test("@mobile checklist salvata dopo il login e ripresa su un altro dispositivo"
     await expect(other.getByRole("radio", { name: "Casa in affitto" })).toBeChecked();
     await expect(other.getByLabel("Saldo al 31 dicembre")).toHaveValue("ready");
     await expect(other.getByLabel("Contratto registrato ed eventuali variazioni")).toHaveValue("ask");
+    const averageHelp = (await other.locator("#detail-average").innerText()).trim();
+    expect(averageHelp).toMatch(/media annua/i);
     await other.getByLabel("Giacenza media").selectOption("missing");
     await other.getByRole("button", { name: "Salva modifiche" }).click();
     await expect(other.getByText("Lista salvata nell’account.")).toBeVisible();
@@ -825,7 +827,7 @@ test("@mobile checklist salvata dopo il login e ripresa su un altro dispositivo"
     await expect(caf).toBeVisible();
     await expect(dashboard).toContainText("Da recuperare (1)");
     await expect(dashboard).toContainText("Giacenza media");
-    await expect(dashboard).toContainText("Controlla che il documento di ogni conto");
+    await expect(dashboard).toContainText(averageHelp);
     expect(await other.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(other.viewportSize()!.width);
     other.once("dialog", dialog => dialog.accept());
     await other.getByRole("button", { name: "Elimina Appuntamento ISEE al CAF" }).click();
