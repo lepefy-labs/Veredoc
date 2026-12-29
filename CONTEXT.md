@@ -1,5 +1,7 @@
 # CONTEXT.md — Veredoc
 
+> [Audit delle 26 guide](docs/audit-guide-36.md). Il file supabase/seeds/editorial_audit_36.sql prepara bozze a partire dalla revisione 1 dopo la migrazione 013. Un conflitto annulla tutte le scritture. Le pubblicazioni e le date di verifica restano sotto il controllo degli editor. La checklist CAF usa le chiavi stabili in lib/pratiche/caf-checklist.ts.
+
 > [Revisione assistita](docs/qualita-editoriale.md#revisione-assistita). Applicare 013 dopo 012 prima della distribuzione. Gli estratti monitorati restano nelle tabelle editoriali private. GET e POST /api/cms/guide/review confrontano i testi e permettono agli editor di richiedere proposte su una fonte cambiata alla volta. Solo l’approvazione esplicita inserisce il testo nella bozza locale. CMS_REVIEW_AI_ENABLED=false disattiva le chiamate IA.
 
 > Fase 34. [Monitoraggio delle fonti](docs/qualita-editoriale.md) e dashboard di piattaforma `/cms/qualita`. Applicare 012 dopo 011. EditorialSource condivide i controlli tra moduli, EditorialReference conserva il confronto per singola pagina. Il processo periodico n8n esistente attiva un lotto dopo la risposta di process-analysis. Disponibile anche POST /api/jobs/editorial-sources con JOBS_SECRET. Il monitor non aggiorna KnowledgeSource e non pubblica contenuti.
