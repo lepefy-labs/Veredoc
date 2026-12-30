@@ -15,13 +15,10 @@ const fullSizes = {
 function Icon({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect width="96" height="96" rx="20" fill="#1B4FD8" />
-      <rect x="18" y="10" width="52" height="66" rx="5" fill="white" opacity="0.15" />
-      <path d="M52 10 L70 28 H52 V10 Z" fill="#0F3BB5" opacity="0.5" />
-      <rect x="26" y="36" width="22" height="3" rx="1.5" fill="white" opacity="0.45" />
-      <rect x="26" y="44" width="34" height="3" rx="1.5" fill="white" opacity="0.45" />
-      <rect x="26" y="52" width="26" height="3" rx="1.5" fill="white" opacity="0.45" />
-      <path d="M22 68 L35 80 L68 48" stroke="#10B981" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <rect width="96" height="96" rx="26" fill="#1B4FD8" />
+      <path d="M22 24h21l8 9h23v10H22Z" fill="#a5caff"/>
+      <path d="m23 49 18 19 32-35" stroke="#fff" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round"/>
+      <circle cx="70" cy="68" r="7" fill="#58f2bf"/>
     </svg>
   );
 }
@@ -30,13 +27,13 @@ function Wordmark({ w, h, textColor }: { w: number; h: number; textColor: string
   return (
     <svg width={w} height={h} viewBox="0 0 160 36" fill="none" xmlns="http://www.w3.org/2000/svg">
       <text
-        fontFamily="Inter, sans-serif"
+        fontFamily="var(--font-inter), sans-serif" letterSpacing="-1.25"
         fontWeight="800"
-        fontSize="30"
+        fontSize="32"
         y="30"
       >
         <tspan fill={textColor}>vere</tspan>
-        <tspan fill="#10B981">doc</tspan>
+        <tspan fill={textColor === "white" ? "#58f2bf" : "#05755d"}>doc</tspan>
       </text>
     </svg>
   );

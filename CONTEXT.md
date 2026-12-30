@@ -22,6 +22,8 @@
 
 > Le [sette guide per eventi della vita](docs/guide-eventi.md) estendono il catalogo con TARI, cambio medico, dichiarazione di nascita, codice fiscale e primo pediatra, NASpI, DIS-COLL e SIISL. I link dai piani, la ricerca e la sitemap dipendono dalla pubblicazione del seed `pratiche_eventi_2026-12-27.sql`. Ogni edizione offre tre casi, una checklist e due controlli con fonti distinte.
 
+> Fase 39. Con Pratiche attivo, la home offre due ingressi per preparare documenti e capire le spese. Gli esempi sono pubblici, il caricamento personale richiede accesso. I suggerimenti di `GuideSearchForm` usano un vocabolario locale. Solo la ricerca inviata o il suggerimento scelto apre `/guide?q=`. In `lib/pratiche/search-intent.ts` e `guide-navigation.ts` le regole distinguono risparmio, difficoltà di pagamento, confronto offerte, utenze e cedolini. Le guide interne dipendono dal catalogo pubblico. Nessuna chiamata IA per la ricerca. Le 24 frasi dell’audit e 40 aggiuntive sono in `tests/intent-search.test.ts`.
+
 > Fase 27. Home, guide e dashboard condividono gli stili in `app/globals.css`. Su mobile l’indice delle guide scorre in orizzontale e la navigazione dell’account resta in basso. Nella dashboard i filtri dello scadenzario compaiono solo in presenza di date salvate. Il test di layout in `e2e/pratiche.spec.ts` copre da 320 a 1280 px.
 
 ---

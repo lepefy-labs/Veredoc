@@ -34,8 +34,9 @@ export default function Navbar({ praticheAvailable = false }: { praticheAvailabl
           <div className="flex flex-wrap items-center justify-end gap-x-0 sm:gap-x-3">
             {praticheAvailable && <Link href="/guide" className={`${linkClass} text-brand hover:underline`}>Guide</Link>}
             {pathname !== "/login" && pathname !== "/register" && <>
+              {praticheAvailable && <Link href="/analisi" className="hidden min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand md:inline-flex">Bollette e buste paga</Link>}
               <Link href="/login" className={`${linkClass} text-ink hover:text-brand`}>Accedi</Link>
-              <Link href="/register" className={`${linkClass} bg-brand text-white sm:px-4 hover:bg-brand-dark focus-visible:outline-offset-2`}>Registrati</Link>
+              <Link href="/register" className={`${linkClass} bg-brand-soft text-brand-dark sm:px-4 hover:underline focus-visible:outline-offset-2`}>Registrati</Link>
             </>}
           </div>
         )}

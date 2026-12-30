@@ -1,5 +1,5 @@
 import PlanCards from "@/components/pratiche/PlanCards";
-import ChecklistArt from "@/components/ui/ChecklistArt";
+import GoalArt from "@/components/ui/GoalArt";
 import GuideTopicIcon from "@/components/pratiche/GuideTopicIcon";
 import Link from "next/link";
 import GuideSearchForm from "@/components/pratiche/GuideSearchForm";
@@ -12,7 +12,6 @@ import { guideCards } from "@/lib/pratiche/public-guides";
 export const dynamic = "force-dynamic";
 
 const featuredSlugs = ["preparazione-dsu-isee", "cambio-residenza", "assegno-unico"];
-const examples = ["Ho cambiato casa", "Bolletta troppo alta", "Mi è scaduto il permesso"];
 
 const action = "inline-flex min-h-11 items-center font-semibold text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
@@ -26,31 +25,32 @@ export default async function Home() {
 
   return (
     <main className="flex-1">
-      <section className="vd-hero border-b border-line">
-        <div className="mx-auto grid max-w-6xl items-center gap-5 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16 lg:py-12">
-          <div className="min-w-0">
-            <p className="vd-kicker">Guide e documenti</p>
-            <h1 className="mt-3 text-[clamp(2rem,8vw,3.8rem)] leading-[1.06] font-bold tracking-[-0.05em] text-balance text-ink">Cosa devi <span className="text-brand">risolvere?</span></h1>
-            <p className="mt-3 max-w-xl text-base leading-6 text-muted sm:text-lg sm:leading-7">Trova la guida, prepara i documenti e scegli il prossimo passo.</p>
-            <div className="mt-5"><GuideSearchForm id="home-search" label="Cerca per bisogno o argomento" /></div>
-            <ul aria-label="Esempi di ricerca" className="mt-3 flex flex-wrap gap-x-2 gap-y-0">
-              {examples.map((query) => <li key={query}>
-                <Link href={"/guide?q=" + encodeURIComponent(query)} prefetch={false} className="inline-flex min-h-11 items-center text-xs font-medium text-brand-dark hover:underline sm:text-sm"><span className="rounded-full border border-brand/15 bg-white/80 px-2.5 py-1.5 hover:border-brand">{query}</span></Link>
-              </li>)}
-            </ul>
-            <div className="mt-2 flex flex-wrap gap-x-4 text-sm sm:gap-x-6">
-              <Link href="/guide" className={action}>Leggi le guide gratuite</Link>
-              <Link href="/analisi" className={action}>Analizza un documento</Link>
-            </div>
+      <section className="vd-start">
+        <div className="mx-auto max-w-6xl px-4 pb-6 pt-7 sm:px-6 sm:py-10 lg:pt-14">
+          <div className="mx-auto max-w-3xl sm:text-center">
+            <h1 className="vd-title">Pratiche in ordine.<br />Spese sotto <span>controllo<svg aria-hidden="true" viewBox="0 0 240 15" preserveAspectRatio="none"><path d="M3 11Q110 -6 237 8Q128 3 4 15Z" fill="currentColor"/></svg></span>.</h1>
+            <p className="mt-4 text-base leading-6 text-muted sm:text-lg">Guide ed esempi gratuiti, anche senza account.</p>
+            <div className="mx-auto mt-5 max-w-2xl text-left sm:mt-6"><GuideSearchForm id="home-search" label="Cerca per bisogno o argomento" /></div>
           </div>
-          {guides.some(supportsCaf) && (
-            <aside className="vd-caf relative isolate rounded-3xl p-5 text-white sm:p-7">
-              <ChecklistArt />
-              <h2 className="max-w-[65%] text-xl leading-tight font-bold tracking-tight sm:text-2xl lg:max-w-none">Hai un appuntamento ISEE al CAF?</h2>
-              <p className="mt-2 max-w-md text-sm leading-6 text-white/90 sm:max-lg:pr-24">Segna cosa hai già e prepara le domande per la sede. Gratis, senza account.</p>
-              <Link href={cafPath} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-white px-4 py-2 font-semibold text-brand-dark after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Prepara il promemoria <span aria-hidden="true" className="ml-2">→</span></Link>
-            </aside>
-          )}
+          <div className="mt-5 grid gap-3 md:grid-cols-2 md:gap-5 sm:mt-7">
+            <section className="vd-goal vd-paper" aria-labelledby="prepare-title">
+              <GoalArt/>
+              <h2 id="prepare-title">Preparo una pratica</h2>
+              <p>Scopri cosa serve e stampa la tua lista.</p>
+              <Link className="vd-go" href="/guide">Leggi le guide gratuite <span aria-hidden="true">→</span></Link>
+              <div>{guides.some(supportsCaf) ?
+                <Link href={cafPath}>ISEE al CAF <span aria-hidden="true">·</span> Prepara il promemoria <span aria-hidden="true">↗</span></Link> :
+                <Link href="/guide?q=Ho+cambiato+casa">Ho cambiato casa →</Link>}</div>
+            </section>
+            <section className="vd-goal vd-money" aria-labelledby="money-title">
+              <GoalArt bill/>
+              <h2 id="money-title">Controllo le spese</h2>
+              <p>Bolletta di esempio · 12&nbsp;€ in più per un ricalcolo.</p>
+              <Link className="vd-go" href="/analisi?tipo=bolletta">Leggi la bolletta <span aria-hidden="true">→</span></Link>
+              <div><Link href="/guide?q=risparmiare">Voglio risparmiare <span aria-hidden="true">↗</span></Link>
+              <Link href="/analisi?tipo=busta-paga">Busta paga <span aria-hidden="true">↗</span></Link></div>
+            </section>
+          </div>
         </div>
       </section>
       <div className="mx-auto max-w-6xl space-y-9 px-4 py-7 sm:px-6 sm:py-10">
@@ -78,11 +78,11 @@ export default async function Home() {
           </ul>
         </section>}
         <section aria-labelledby="home-how" className="rounded-2xl bg-brand-soft p-5 sm:p-7">
-          <h2 id="home-how" className="text-2xl font-bold tracking-tight text-ink">Come funziona</h2>
+          <h2 id="home-how" className="text-2xl font-bold tracking-tight text-ink">Come preparare una pratica</h2>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-ink">
             <li>Apri una guida gratuita e consulta i requisiti e le fonti.</li>
-            <li>Spunta le voci su questo dispositivo o accedi per avviare una pratica separata.</li>
-            <li>Quando hai tutto pronto, usa il servizio ufficiale indicato nella guida.</li>
+            <li>Spunta le voci sul dispositivo. Puoi stampare la lista o accedere per salvarla.</li>
+            <li>Quando hai tutto pronto, segui le indicazioni per la sede o il servizio ufficiale.</li>
           </ol>
         </section>
       </div>

@@ -44,11 +44,11 @@ export default async function GuidesPage({ searchParams }: Props) {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6 sm:py-8">
       <div className="vd-hero grid grid-cols-1 items-center gap-4 rounded-3xl border border-line p-4 text-ink sm:p-8 lg:grid-cols-[4fr_5fr] lg:gap-10">
         <div>
-          <p className="vd-kicker">Biblioteca delle pratiche</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">Guide per le pratiche</h1>
+          <p className="vd-kicker">{query ? "Pratiche e spese" : "Biblioteca delle pratiche"}</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{query ? "Cerca in Veredoc" : "Guide per le pratiche"}</h1>
           {!query && <p className="mt-2 text-sm leading-6 text-muted sm:text-base">Scopri quali documenti servono, dove inviare la richiesta e come seguirla. Puoi usare e stampare le checklist senza registrarti.</p>}
         </div>
-        <GuideSearchForm id="guide-search" query={query} />
+        <GuideSearchForm key={query} id="guide-search" label={query ? "Cerca per bisogno o argomento" : "Cerca una guida"} query={query} />
       </div>
       {!query && guides.some(supportsCaf) && <Link href={cafPath} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-teal-200 bg-teal-50 px-5 py-3 font-semibold text-teal-950 hover:underline">
         Prepara l’appuntamento ISEE al CAF <span className="text-sm">Apri il promemoria →</span>
@@ -59,7 +59,7 @@ export default async function GuidesPage({ searchParams }: Props) {
           <GuideSearchMeasurement key={query} hasResults={results.length + matches.length > 0} />
           <h2 id="search-results" className="text-xl font-bold wrap-anywhere text-ink">Risultati per «{query}»</h2>
           {matches.length > 0 && <PlanCards entries={matches} />}
-          {prompt && results.length > 0 && <p className="mt-4 text-lg font-semibold">{prompt}</p>}
+          {prompt && results.length > 0 && <p className="mt-4 text-xl font-bold tracking-tight text-brand-dark">{prompt}</p>}
           {hint && results.length > 0 && <p className="mt-1 max-w-2xl leading-6">{hint}</p>}
           {permitStatus && <div className="mt-3">
             {permitStatus.authority
@@ -70,10 +70,10 @@ export default async function GuidesPage({ searchParams }: Props) {
           </div>}
           {results.length ? (
             <ul className="mt-4 grid max-w-3xl gap-3">
-              {results.map(({ title, href, description, authority }) => (
+              {results.map(({ title, href, description, authority, choice }) => (
                 <li key={href + title} className="vd-card relative px-5 py-4 focus-within:ring-2 focus-within:ring-brand">
                   <p className="text-sm font-medium text-ink">
-                    {authority ? "Sito ufficiale · " + authority + " ↗" : href.startsWith("/analisi?") ? "Esempio gratuito · Senza accesso" :
+                    {choice ? "Scegli il percorso" : authority ? "Sito ufficiale · " + authority + " ↗" : href.startsWith("/analisi?") ? "Esempio gratuito · Senza accesso" :
                       href === cafPath ? "Promemoria gratuito" : "Guida gratuita"}
                   </p>
                   <h3 className="mt-1 text-lg font-semibold text-brand">
@@ -90,7 +90,7 @@ export default async function GuidesPage({ searchParams }: Props) {
               <p className="font-semibold">Non abbiamo trovato un percorso per questa richiesta.</p>
               <p className="mt-1">Prova con poche parole o scegli un esempio da cui ripartire.</p>
               <div className="mt-2 flex flex-wrap gap-x-5">
-                {["ISEE", "Cambio di residenza", "Bolletta", "Busta paga"].map((term) =>
+                {["ISEE", "Cambio di residenza", "Bolletta", "Busta paga", "Risparmiare"].map((term) =>
                   <Link key={term} className={linkClass} href={"/guide?q=" + encodeURIComponent(term)}>{term}</Link>)}
               </div>
             </div>

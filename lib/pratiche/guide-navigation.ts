@@ -1,3 +1,4 @@
+import { normalize, spendingIntent } from "./search-intent.ts";
 import { permitSources } from "./permit-sources.ts";
 import { familyTopicPath } from "./family-navigation.ts";
 
@@ -176,6 +177,7 @@ type DirectoryEntry = {
   description: string;
   keywords: string;
   authority?: string;
+  choice?: boolean;
 };
 
 const stopWords = new Set([
@@ -211,10 +213,6 @@ const billAnalysis: DirectoryEntry = {
   description: "Esplora un esempio di costi e consumi. Accedi solo se vuoi caricare il tuo documento.",
   keywords: "luce gas energia",
 };
-
-function normalize(value: string) {
-  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
-}
 
 function terms(value: string) {
   return [...new Set(normalize(value).split(" ").filter((word) => word && !stopWords.has(word)).map((word) => Object.hasOwn(aliases, word) ? aliases[word] : word))];
@@ -294,6 +292,19 @@ export function guideSearch(guides: readonly GuideSummary[], query: string): Sea
   const phrase = normalize(query);
   const exact = guides.filter(g=>g.versionId?.startsWith("cms_") && normalize(g.title)===phrase);
   if(phrase && exact.length)return {results:available(exact,...exact.map(g=>g.slug))};
+  const intent = spendingIntent(phrase);
+  const bonus = "bonus-sociale-luce-gas-acqua";
+  const bill = "come-leggere-bolletta-luce-gas";
+  if (intent === "difficulty") {
+    return {
+      prompt: "Hai difficoltà a pagare la bolletta?",
+      hint: "Controlla la scadenza e gli eventuali avvisi ricevuti. Contatta il fornitore ai recapiti in bolletta e chiedi quali soluzioni di pagamento sono disponibili per il tuo caso.",
+      results: [...available(guides, bonus, bill), {
+        href: "https://www.sportelloperilconsumatore.it/", authority: "Sportello per il consumatore Energia e Ambiente",
+        title: "Chiedi informazioni sulla fornitura", description: "Trova i contatti dello Sportello per chiarire un problema di luce o gas.", keywords: "",
+      }],
+    };
+  }
   const negative = /\b(non|senza|mai)\b/.test(phrase);
   const jobLoss = /\b(non ho piu (un |il )?lavoro|sono senza lavoro)\b/.test(phrase) ||
     (!negative && /\b(perso|perdita|cessazione)\b.*\blavoro\b/.test(phrase));
@@ -372,17 +383,39 @@ export function guideSearch(guides: readonly GuideSummary[], query: string): Sea
     return { prompt: "Che cosa devi aggiornare?", results: available(guides, ...(utilities === address ? slugs : [slugs[utilities ? 1 : 0]])) };
   }
 
+  if (intent === "saving" || intent === "utilities") {
+    const saving = intent === "saving";
+    const choices = [
+      { title: "Capire quanto spendo per luce e gas", description: "Controlla consumi, prezzo e ricalcoli con una bolletta di esempio.", href: billAnalysis.href, keywords: "" },
+      { title: "Confrontare le tariffe", description: "Verifica le condizioni dell’offerta prima di cambiare fornitore.", href: "/guide?q=cambio+fornitore", keywords: "", choice: true },
+    ];
+    return {
+      prompt: saving ? "Su cosa vuoi risparmiare?" : "Cosa vuoi fare con le utenze?",
+      hint: saving ? "Parti dalle spese di casa o verifica le agevolazioni disponibili." : "Cambiare intestatario e scegliere un altro fornitore sono operazioni diverse.",
+      results: [...choices, ...available(guides, ...(!saving ? ["voltura-o-subentro-luce-gas"] : []), bonus)],
+    };
+  }
+  if (intent === "switch") return {
+    prompt: "Vuoi cambiare fornitore di luce o gas?",
+    hint: "Recupera i consumi annui e le condizioni attuali dalla bolletta. Confronta la spesa annua stimata per gli stessi consumi, comprese le quote fisse.",
+    results: [{
+      href: "https://www.ilportaleofferte.it/portaleOfferte/", authority: "Portale Offerte",
+      title: "Confronta le offerte di luce e gas", description: "Consulta il comparatore pubblico. Il confronto non avvia un cambio di fornitore.", keywords: "",
+    }, ...available(guides, bill)],
+  };
+  if (intent === "payslip") return {
+    prompt: "Quale voce dello stipendio vuoi verificare?",
+    hint: "Confronta il netto e le trattenute. Se una voce non torna, prepara una domanda per l’ufficio paghe.",
+    results: [documentAnalysis],
+  };
+  if (intent === "expense") return {
+    prompt: "Dove puoi intervenire sulla bolletta?",
+    hint: "Prima di valutare un’altra tariffa, confronta i giorni fatturati, i consumi e gli eventuali ricalcoli.",
+    results: [billAnalysis, ...available(guides, bill, bonus)],
+  };
+
   const results = matchDirectory(guides, query);
   if (results.length) return { results };
-  // Only suggest a path for a known combination of topic and need.
-  if (/\b(bollett[ae]|luce|gas|elettricita)\b/.test(phrase) &&
-      /\b(alt[ae]|car[ae]|troppo|tanto|aument\w*|raddoppiat[ae]|consum\w*|pago|costa)\b/.test(phrase) &&
-      !/\b(telefono|acqua|internet|bonus|voltura|subentro)\b/.test(phrase)) {
-    return { prompt: "Vuoi capire la spesa per luce o gas?", results: [
-      ...available(guides, "come-leggere-bolletta-luce-gas"),
-      billAnalysis,
-    ] };
-  }
   if (/\b(nat[oa] (mi[oa] |un |una )?(figli[oa]|bimb[oa]|bambin[oa])|ho avuto (un|una) (figli[oa]|bimb[oa]|bambin[oa])|nuov[oa] nat[oa])\b/.test(phrase)) {
     return { prompt: "Quale aiuto per la famiglia vuoi conoscere?", hint: "Controlla nella guida le date e i requisiti per il tuo caso.",
       results: available(guides, "dichiarazione-nascita", "primo-pediatra", "assegno-unico", "bonus-nuovi-nati-2026", "preparazione-dsu-isee") };

@@ -19,8 +19,8 @@ export const viewport: Viewport = {
 // Dominio canonico: https://www.veredoc.it (stesso valore di default di getAppBaseUrl()).
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.veredoc.it"),
-  title: "Veredoc | Documenti e pratiche, più chiari",
-  description: "Analizza bollette e buste paga, prepara le pratiche con percorsi guidati e tieni traccia dei passaggi. Tutto nel tuo account Veredoc.",
+  title: "Veredoc | Pratiche in ordine. Spese sotto controllo.",
+  description: "Prepara i documenti per le tue pratiche, capisci bollette e buste paga e verifica le spese. Guide, liste ed esempi gratuiti senza registrazione.",
   keywords: ["pratiche guidate", "cambio di residenza", "certificati anagrafici", "preparazione ISEE", "analisi bolletta online", "capire busta paga"],
   manifest: "/manifest.webmanifest",
   appleWebApp: {
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     title: "Veredoc",
   },
   openGraph: {
-    title: "Veredoc | Documenti e pratiche, più chiari",
+    title: "Veredoc | Pratiche in ordine. Spese sotto controllo.",
     description: "Leggi meglio bollette e buste paga. Prepara le pratiche con guide e fonti ufficiali.",
     url: "https://www.veredoc.it",
     siteName: "Veredoc",
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Veredoc | Documenti e pratiche, più chiari",
+    title: "Veredoc | Pratiche in ordine. Spese sotto controllo.",
     description: "Analizza i documenti e prepara le pratiche passo dopo passo.",
   },
   robots: {

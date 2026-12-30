@@ -488,7 +488,7 @@ test("gli eventi delle guide usano solo esito e identificativo pubblico", async 
 test("@mobile cerca un bisogno dalla home e apre la guida", async ({ page }) => {
   const slug = await createPublishedFixture("pv_residenza_1", "cambio-residenza");
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Cosa devi risolvere?", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Pratiche in ordine.*Spese sotto controllo/, level: 1 })).toBeVisible();
   const search = page.getByRole("search");
   await search.getByRole("searchbox", { name: "Cerca per bisogno o argomento" }).fill("cambio di residenza");
   await search.getByRole("button", { name: "Cerca", exact: true }).click();

@@ -5,9 +5,9 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     lang: "it",
-    name: "Veredoc — Documenti spiegati in chiaro",
+    name: "Veredoc — Pratiche e spese",
     short_name: "Veredoc",
-    description: "Analizza bollette e buste paga con Veredoc, direttamente dal telefono.",
+    description: "Prepara le pratiche e controlla bollette e buste paga dal telefono.",
     start_url: "/",
     scope: "/",
     display: "standalone",

@@ -17,8 +17,10 @@
   --color-brand-soft: #eff4ff;
 
   /* Testo */
-  --color-ink: #0f172a;
-  --color-muted: #53637c;
+  --color-ink: #10254a;
+  --color-mint: #ccf6e8;
+  --color-pine: #074c45;
+  --color-muted: #475b78;
   --color-faint: #94a3b8;
 
   /* Superfici e bordi */
@@ -38,14 +40,70 @@ body {
 }
 
 @layer components {
+  .vd-start {
+    background: radial-gradient(ellipse at 92% 20%, #e1fbf2,transparent 42%),
+      radial-gradient(ellipse at 5% 55%, #e3edff,transparent 47%),
+      linear-gradient(white 65%,var(--color-page));
+  }
+  .vd-title {
+    font-size: clamp(1.73rem,8.35vw,4.2rem);
+    font-weight: 760;
+    letter-spacing: -.048em;
+    line-height: 1.07;
+    color: var(--color-ink);
+  }
+  .vd-title span { position:relative; color:var(--color-brand) }
+  .vd-title svg { position:absolute; width:102%; left:0; bottom:-.06em; height:.18em; color:#25c397 }
+  .vd-goal {
+    position:relative; isolation:isolate; display:flex; flex-direction:column; align-items:flex-start;
+    border-radius:1.55rem; padding:1.15rem 1rem .22rem;
+  }
+  .vd-paper {
+    background: linear-gradient(116deg,#1138ac,#225bed); color:white;
+    box-shadow:0 12px 30px -20px #163ba899;
+  }
+  .vd-money {
+    background:linear-gradient(116deg,var(--color-mint),#acf0db);
+    color:var(--color-pine);
+    box-shadow:inset 0 0 0 1px #0e997018;
+  }
+  .goal-art { position:absolute; z-index:-1; width:32%; max-width:12rem; max-height:60%; right:1%; top:13%; }
+  .vd-goal h2 { font-size:clamp(1.22rem,5.6vw,1.8rem); line-height:1.12; font-weight:700; letter-spacing:-.035em; max-width:76% }
+  .vd-goal p { max-width:66%; font-size:1rem; line-height:1.4; margin:.48rem 0 .85rem; flex:1 }
+  .vd-go { display:inline-flex; min-height:2.8rem; align-items:center; gap:.68rem; padding:.5rem .85rem; border-radius:.85rem; font-size:.89rem; font-weight:680; background:white; color:var(--color-brand-dark) }
+  .vd-go span { font-size:1.2em }
+  .vd-money .vd-go { background:var(--color-pine); color:white }
+  .vd-goal a:hover { text-decoration: underline; text-underline-offset: .22em }
+  .vd-goal a:focus-visible { outline:3px solid; outline-offset:3px }
+  .vd-paper .vd-go:focus-visible { outline-color:white }
+  .vd-money .vd-go:focus-visible { outline-color:var(--color-pine) }
+  .vd-goal > div { margin-top:.85rem; border-top:1px solid #ffffff50; display:flex; flex-wrap:wrap; gap:0 1rem; width:100% }
+  .vd-money > div { border-color:#074c4530 }
+  .vd-goal > div a { display:inline-flex; gap:.32em; min-height:2.75rem; align-items:center; font-size:clamp(.77rem,3.55vw,.91rem); font-weight:580 }
+  @media (width < 23rem) {
+    .vd-goal {padding-top:1rem}
+    .vd-goal h2 {max-width:85%}
+    .vd-goal p {font-size:.92rem}
+    .vd-goal > div {column-gap:.7rem}
+    .vd-go {font-size:.84rem;padding-inline:.7rem}
+    .goal-art {width:28%;top:16%}
+  }
+  @media (width >= 30rem) {
+    .vd-goal { padding:1.6rem 1.5rem .45rem }
+    .vd-goal h2 { font-size:clamp(1.37rem,2.52vw,1.8rem) }
+    .vd-goal p {font-size:1rem; margin:.7rem 0 1.2rem;max-width:64%}
+    .goal-art {width:35%;right:1.4%;top:12%}
+    .vd-go {font-size:.96rem; padding:.6rem 1rem}
+    .vd-goal > div {margin-top:1.2rem;column-gap:1.3rem}
+  }
+  @media (width >= 64rem) {
+    .vd-goal {padding:2rem 2rem .55rem}
+    .vd-goal > div {margin-top:1.65rem}
+    .goal-art {right:3%;top:10%}
+  }
   .vd-hero {
     background: radial-gradient(ellipse at 95% 0%, #d2f6ee 0, transparent 46%),
       linear-gradient(118deg, white, #eaf0ff);
-  }
-  .vd-caf {
-    background: radial-gradient(ellipse at 85% -25%, #477dff, transparent 65%),
-      linear-gradient(135deg, var(--color-brand), #102f91);
-    box-shadow: 0 15px 32px -18px #163ba877;
   }
   .vd-kicker {
     display: flex;
