@@ -11,6 +11,7 @@ import { notFound } from "next/navigation";
 import CafChecklist from "@/components/pratiche/CafChecklist";
 import GuideChecks from "@/components/pratiche/GuideChecks";
 import GuideSimulation from "@/components/pratiche/GuideSimulation";
+import { GuideYear } from "@/components/pratiche/GuideJourney";
 import GuideDecision from "@/components/pratiche/GuideDecision";
 import { ChecklistSession } from "@/components/pratiche/ChecklistAccount";
 import { checklistAccount } from "@/lib/pratiche/saved-checklists";
@@ -102,12 +103,9 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
   const identity: ChecklistKey = { slug, edition: item.versionId, mode: caf ? "caf" : "guide" };
   const account = path && checks ? await checklistAccount(identity) : null;
   const withDecision = (checklist: ReactNode) => {
-    const body = <>
-      <GuideChecks checks={checks} />
-      {checklist}
-      <GuideAssistant slug={item.slug} scope={{ live: item.live, edition: item.versionId, title: item.title, rows: guideEvidence(item.guide, checks), path }} />
-    </>;
-    if (!path || !checks) return body;
+    const help = <GuideAssistant slug={item.slug} scope={{ live: item.live, edition: item.versionId, title: item.title, rows: guideEvidence(item.guide, checks), path }} />;
+    const reminders = <GuideChecks checks={checks} />;
+    if (!path || !checks) return <>{reminders}{checklist}{help}</>;
     const sources = { 0: checks[0], 1: checks[1], guide: item.guide.source };
     const cases = item.cases.map(exercise => ({
       ...exercise, source: sources[exercise.outcome.source],
@@ -115,9 +113,12 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
     return (
       <ChecklistSession key={JSON.stringify([identity, account && account !== "unavailable" ? account.userId : account])}
         identity={identity} account={account} path={path} titles={item.guide.documents.map(({ title }) => title)} transfer={bozza === "1"}>
-        <GuideDecision path={path} sources={sources}>
+        {supportsCaf(item) && <GuideYear current={Number(new Intl.DateTimeFormat("it-IT", {year:"numeric", timeZone:"Europe/Rome"}).format(new Date()))} />}
+        <GuideDecision path={path} sources={sources} first={caf ? checklist : undefined}>
+          {!caf && checklist}
+          {caf && reminders}
           <GuideSimulation cases={cases} />
-          {body}
+          {help}
         </GuideDecision>
       </ChecklistSession>
     );
@@ -130,8 +131,13 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
           <Link className="inline-flex min-h-11 items-center underline" href="/guide">Tutte le guide</Link>
           <Link className="inline-flex min-h-11 items-center underline" href={"/guide/" + slug}>Faccio da solo su INPS →</Link>
         </nav>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl print:text-2xl">Prepara l’appuntamento ISEE al CAF</h1>
-        <p className="mt-3 leading-7 print:hidden">Segna cosa hai e cosa devi chiedere alla sede. Puoi stampare la lista senza registrarti o caricare file.</p>
+        <div className="vd-hero rounded-3xl border border-line p-4 sm:p-6 print:border-0 print:bg-none print:p-0">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-4xl print:text-2xl">Prepara l’appuntamento ISEE al CAF</h1>
+          <p className="mt-2 leading-6 print:hidden">Segna cosa manca e stampa le domande per la sede. Non servono account o file.</p>
+          <nav aria-label="Appuntamento CAF" className="vd-steps print:hidden">
+            <a href="#documenti">1 · Lista</a><a href="#promemoria">2 · Riepilogo</a><a href="#esito">3 · Esito</a>
+          </nav>
+        </div>
         {withDecision(<CafChecklist />)}
         <section className="mt-6 border-t border-line pt-4 text-sm">
           <h2 className="font-semibold">Fonte e istruzioni</h2>
@@ -139,7 +145,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
           {item.lastModified && <p>Guida ISEE aggiornata il <time dateTime={item.lastModified}>{reviewDateFormat.format(new Date(item.lastModified))}</time></p>}
         </section>
         <section className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
-          <h2 className="text-lg font-semibold">Vuoi anche una pratica nel tuo account?</h2>
+          <h2 className="text-lg font-semibold">Preferisci presentare la DSU online?</h2>
           <p className="mt-2 text-sm leading-6">La pratica guidata ti aiuta a seguire i passaggi della DSU. Il promemoria per il CAF resta separato.</p>
           <Link href={"/pratiche/" + item.slug + "?da=" + entryPoint} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">Continua con la checklist</Link>
         </section>
@@ -172,7 +178,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         <div className="absolute top-1/2 right-8 hidden -translate-y-1/2 lg:block print:hidden"><ChecklistArt /></div>
         <nav aria-label="Percorso" className="print:hidden">
           <ol className="flex flex-wrap items-center gap-x-2 text-sm">
-            {topic && <li aria-hidden="true"><GuideTopicIcon topic={topic.id} /></li>}
+            {topic && <li aria-hidden="true" className="max-sm:hidden"><GuideTopicIcon topic={topic.id} /></li>}
             <li><Link href="/guide" className="inline-flex min-h-11 items-center font-semibold text-brand underline">Tutte le guide</Link></li>
             {topic && (
               <li>
@@ -190,18 +196,26 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
             <span className="font-semibold">Prepara il promemoria →</span>
           </Link>
         )}
-        {navigation && <p className="mt-3 text-sm leading-6 text-muted sm:text-base"><strong className="font-semibold text-ink">A chi serve.</strong> {navigation.audience}</p>}
+        <div className="mt-1 flex flex-wrap items-start gap-x-5 text-sm font-semibold text-brand print:hidden">
+          {navigation && <details className="max-w-prose"><summary className="inline-flex min-h-11 cursor-pointer items-center">A chi serve? ↓</summary><p className="font-normal leading-6 text-ink">{navigation.audience}</p></details>}
+          <a href="#assistente" className="inline-flex min-h-11 items-center underline underline-offset-4">Fai una domanda ↓</a>
+        </div>
         {slug === "controllare-permesso-di-soggiorno" ? (
           <OfficialGuideLink href={item.guide.link.href} subject={slug}
             className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark print:hidden">
             Verifica lo stato sul sito ufficiale
           </OfficialGuideLink>
+        ) : path && checks ? (
+          <nav aria-label="Passaggi della guida" className="vd-steps max-w-lg print:hidden">
+            <a href={supportsCaf(item) ? "#anno-isee" : "#documenti"}>1 · Lista<span className="sr-only"> · Vai ai documenti e alla checklist</span></a>
+            <a href="#passaggi">2 · Passaggi</a>
+            <a href="#esito">3 · Esito</a>
+          </nav>
         ) : (
-          <a href="#documenti" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark print:hidden">
+          <a href="#documenti" className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark print:hidden">
             Vai ai documenti e alla checklist
           </a>
         )}
-        <a href="#assistente" className="mt-2 inline-flex min-h-11 items-center px-3 text-sm font-semibold text-brand underline underline-offset-4 print:hidden">Fai una domanda ↓</a>
         {item.lastModified && (
           <p className="mt-3 text-sm text-muted">
             Guida aggiornata il <time dateTime={item.lastModified}>{reviewDateFormat.format(new Date(item.lastModified))}</time>
@@ -231,7 +245,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
           </ul>
         </nav>
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-          {withDecision(<PracticalGuide hasChecks={!!checks} guide={item.guide} checklistEdition={item.versionId} guideSlug={slug} />)}
+          {withDecision(<PracticalGuide beforeDestination={checks && path ? <GuideChecks checks={checks} /> : undefined} hasChecks={!!checks} guide={item.guide} checklistEdition={item.versionId} guideSlug={slug} />)}
           {item.linked && <section aria-labelledby="save-checklist" className="mt-6 rounded-xl border border-line bg-white p-5 sm:p-6 print:hidden">
             <h2 id="save-checklist" className="text-lg font-semibold text-ink">
               {isBillGuide ? "Analizza la tua bolletta" : "Apri la pratica guidata"}

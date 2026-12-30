@@ -4,7 +4,16 @@ import { preparationList } from "./preparation-list.ts";
 import type { GuidePath } from "./guide-paths.ts";
 
 export type ChecklistKey = { edition: string; slug: string; mode: "guide" | "caf" };
+export const outcomeLabels = {
+  more: "Mi hanno chiesto un’integrazione",
+  waiting: "Attendo una risposta",
+  done: "Ho concluso",
+};
+export type GuideOutcome = keyof typeof outcomeLabels;
+
 export type ChecklistState = {
+  year?: number;
+  outcome?: GuideOutcome;
   answers: number[];
   choice: CafChoice;
   showAll: boolean;
@@ -34,7 +43,9 @@ export type ChecklistProgress = {
   total: number;
   groups: ChecklistGroup[];
   next: string;
-  target: "#percorso" | "#documenti" | "#promemoria" | "#passaggi" | "#dove";
+  outcome?: GuideOutcome;
+  year?: number;
+  target: "#esito" | "#percorso" | "#documenti" | "#promemoria" | "#passaggi" | "#dove";
 };
 
 export function checklistProgress(key: ChecklistKey, state: ChecklistState, path: GuidePath, documents: { title: string; detail: string }[]): ChecklistProgress {
@@ -48,9 +59,13 @@ export function checklistProgress(key: ChecklistKey, state: ChecklistState, path
   const followUp = first && "question" in first && !result;
   if (followUp) add("Percorso da completare", [first.question]);
   function summary(ready: number, total: number, next: string, target: ChecklistProgress["target"]): ChecklistProgress {
+    const info = { ready, total, groups, ...(state.year && {year:state.year}), ...(state.outcome && {outcome:state.outcome}) };
+    if (state.outcome === "done") return {...info, next:"Hai indicato che hai concluso. Controlla se hai ancora promemoria attivi.",target:"#esito"};
+    if (state.outcome === "waiting") return {...info, next:"Conserva la ricevuta e verifica la risposta sul canale che hai usato.",target:"#esito"};
+    if (state.outcome === "more") return {...info, next:"Rivedi la richiesta ricevuta e aggiorna le voci da integrare.",target:"#documenti"};
     return followUp
-      ? { ready, total, groups, next: "Rispondi alla seconda domanda per aggiornare la lista.", target: "#percorso" }
-      : { ready, total, groups, next, target };
+      ? { ...info, next: "Rispondi alla seconda domanda per aggiornare la lista.", target: "#percorso" }
+      : { ...info, next, target };
   }
   if (key.mode === "caf") {
     const items = cafList(result?.preparation);
@@ -89,7 +104,11 @@ function record(value: unknown): value is Record<string, unknown> {
 
 // Accept only values produced by this edition. Never persist free text, example data or files.
 export function parseChecklist(value: unknown, key: ChecklistKey, path: GuidePath, titles: string[]): ChecklistState | null {
-  if (!record(value) || Object.keys(value).length !== 4) return null;
+  if (!record(value)) return null;
+  const { year, outcome } = value;
+  if (Object.keys(value).some(k => !["answers","choice","showAll","items","year","outcome"].includes(k))) return null;
+  if ("year" in value && (key.edition !== "pv_isee_1" || typeof year !== "number" || !Number.isInteger(year) || year < 2026 || year > 2099)) return null;
+  if ("outcome" in value && (typeof outcome !== "string" || !Object.hasOwn(outcomeLabels,outcome))) return null;
   const { answers, choice, showAll, items } = value;
   if (!Array.isArray(answers) || answers.length > 2 || !answers.every((n) => n === 0 || n === 1)) return null;
   const primary = path.options[answers[0]];
@@ -98,7 +117,8 @@ export function parseChecklist(value: unknown, key: ChecklistKey, path: GuidePat
   if (typeof showAll !== "boolean" || (showAll && !result?.preparation.other?.length)) return null;
   if (typeof choice !== "string" || !Object.hasOwn(cafChoices, choice)) return null;
   if (choice !== "pending" && (!result || (key.mode !== "caf" && choice !== "ready"))) return null;
-  const base = { answers, choice: choice as CafChoice, showAll };
+  const base = { answers, choice: choice as CafChoice, showAll,
+    ...(typeof year === "number" ? {year} : {}), ...(outcome ? {outcome:outcome as GuideOutcome} : {}) };
   if (key.mode === "caf") {
     if (key.edition !== "pv_isee_1" || !record(items)) return null;
     const clean = readCafState(JSON.stringify(items));

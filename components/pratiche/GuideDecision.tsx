@@ -8,6 +8,7 @@ import type { CafChoice } from "@/lib/pratiche/caf-checklist";
 type Source = { label: string; href: string };
 type Props = {
   children: ReactNode;
+  first?: ReactNode;
   path: GuidePath;
   sources: { 0: Source; 1: Source; guide: Source };
 };
@@ -69,8 +70,8 @@ function Question({ question, options, value, onChange }: {
   );
 }
 
-export default function GuideDecision({ path, sources, children }: Props) {
-  const { state: { answers, choice, showAll }, update, account } = useChecklist()!;
+export default function GuideDecision({ path, sources, first, children }: Props) {
+  const { state: { answers, choice, showAll, year }, update, account } = useChecklist()!;
   const setChoice = (value: CafChoice) => update({ choice: value });
   const setShowAll = (value: boolean) => update({ showAll: value });
   function setAnswers(next: number[]) {
@@ -82,7 +83,8 @@ export default function GuideDecision({ path, sources, children }: Props) {
   const outcome = primary && "fields" in primary ? primary : followUp?.options[answers[1]];
   const source = outcome && sources[outcome.source];
 
-  return <>
+  return <PreparationContext.Provider key={account && account !== "unavailable" ? "account" : year ?? "undated"} value={outcome ? { preparation: outcome.preparation, choice, setChoice, showAll, setShowAll } : null}>
+    {first}
     <section id="percorso" aria-labelledby="guide-decision"
       className={`mt-6 scroll-mt-28 rounded-2xl border border-brand/25 bg-white p-5 text-ink sm:p-6 ${outcome ? "print:break-inside-avoid" : "print:hidden"}`}>
       <h2 id="guide-decision" ref={heading} tabIndex={-1} className="flex scroll-mt-28 items-center gap-3 text-lg font-bold">
@@ -94,7 +96,7 @@ export default function GuideDecision({ path, sources, children }: Props) {
         Il tuo percorso
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted print:hidden">
-        Scegli il tuo caso per personalizzare la lista e vedere un esempio compilato. {account && account !== "unavailable"
+        {first ? "Approfondisci un argomento per volta. Conti e affitto restano entrambi nella lista di base." : "Scegli il tuo caso per personalizzare la lista e vedere un esempio compilato."} {account && account !== "unavailable"
           ? "Salva dalla lista dei documenti per ritrovare le risposte."
           : "Le risposte non salvate si azzerano quando ricarichi la pagina."}
       </p>
@@ -141,8 +143,6 @@ export default function GuideDecision({ path, sources, children }: Props) {
         )}
       </div>
     </section>
-    <PreparationContext.Provider value={outcome ? { preparation: outcome.preparation, choice, setChoice, showAll, setShowAll } : null}>
-      {children}
-    </PreparationContext.Provider>
-  </>;
+    {children}
+  </PreparationContext.Provider>;
 }

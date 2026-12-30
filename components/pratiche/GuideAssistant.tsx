@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { GuidePath } from "@/lib/pratiche/guide-paths";
 import { checklistProgress } from "@/lib/pratiche/checklist-state";
 import { localLookup, lookupRevision, type Evidence } from "@/lib/pratiche/assistant-evidence";
+import { YearReminder } from "./GuideJourney";
 import { useChecklist } from "./ChecklistAccount";
 import { useState } from "react";
 import { assistantTopics, type AssistantInstruction, type AssistantTopic } from "@/lib/pratiche/guide-assistant";
@@ -122,6 +123,7 @@ export default function GuideAssistant({ slug, context, scope }: { slug: string;
       {scope && <p className="vd-kicker">Assistente della guida</p>}
       <h2 id="guide-assistant" className="text-lg font-semibold text-ink">Trova il prossimo passo</h2>
       {scope && <>
+        <YearReminder />
         <NextAction scope={scope} />
         <form className="mt-4" onSubmit={event => {
           event.preventDefault();

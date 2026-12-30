@@ -58,7 +58,7 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Checklist delle guide.</strong> Se scegli di salvarle nel tuo account, conserviamo
-                la guida, le risposte al percorso, le scelte sui documenti, le eventuali date personali e la data di aggiornamento
+                la guida, le risposte al percorso, le scelte sui documenti, l’eventuale anno della DSU, lo stato che indichi per il tuo obiettivo, le eventuali date personali e la data di aggiornamento
                 per permetterti di riprenderle su altri dispositivi. Se accedi da una guida, la scheda
                 del browser può conservare temporaneamente una bozza per il passaggio.
               </li>
@@ -187,9 +187,7 @@ export default function PrivacyPage() {
                 Vercel Analytics, senza cookie e senza profilazione.
               </li>
               <li>
-                <strong>Archiviazione locale del browser:</strong> usata solo per ricordare
-                preferenze dell&apos;interfaccia (ad esempio se hai chiuso il suggerimento di
-                installazione dell&apos;app).
+                <strong>Archiviazione locale del browser.</strong> Ricordiamo le preferenze dell’interfaccia e, se usi le liste senza account, le spunte e le scelte della lista di base sul dispositivo. Per l’ISEE le liste locali possono essere distinte per anno. Su un dispositivo condiviso cancella i dati del sito dopo l’uso.
               </li>
             </ul>
             <p className="mt-2 text-muted">Non utilizziamo cookie di marketing o di profilazione.</p>

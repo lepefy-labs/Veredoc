@@ -6,7 +6,8 @@ import type { PracticalGuide } from "@/lib/pratiche/guide-content";
 import { housingOptions, readResidence, residenceList, type ResidenceState } from "@/lib/pratiche/residence-checklist";
 import { preparationList } from "@/lib/pratiche/preparation-list";
 import { PreparationNotice, usePreparation } from "./GuideDecision";
-import { SaveChecklist, useChecklist } from "./ChecklistAccount";
+import { GuideOutcomePanel } from "./GuideJourney";
+import { SaveChecklist, useChecklist, useGuestItems } from "./ChecklistAccount";
 import { emptyChecklist } from "@/lib/pratiche/checklist-state";
 
 const changed = "veredoc:checklist-changed";
@@ -34,7 +35,8 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
   guideSlug?: string;
   documents: PracticalGuide["documents"];
 }) {
-  const storageKey = `veredoc:preparation:${edition}`;
+  const session = useChecklist();
+  const storageKey = `veredoc:preparation:${edition}` + (session?.state.year ? ":" + session.state.year : "");
   const [temporary, setTemporary] = useState<string | null>(null);
   const measuredStart = useRef(false);
   const stored = useSyncExternalStore(subscribe, () => {
@@ -44,13 +46,13 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
       return "";
     }
   }, () => "");
-  const session = useChecklist();
   const account = session?.account && session.account !== "unavailable" ? session : null;
   const value = account ? JSON.stringify(account.state.items) : temporary ?? stored;
   const personalized = edition === "pv_residenza_1" && documents.length === 5;
   const state = readResidence(personalized ? value : "[]");
   const checkedItems = personalized ? state.checked : readStoredItems(value);
   const list = personalized ? residenceList(documents, state) : null;
+  useGuestItems(personalized ? state : checkedItems);
   const path = usePreparation();
   const { items: visible, other } = preparationList(list?.items ?? documents, path?.preparation, path?.showAll);
   const isChecked = (item: { title: string }) =>
@@ -86,6 +88,21 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
 
   return (
     <>
+      <div className="vd-next print:hidden">
+        <div className="flex items-center justify-between gap-2 text-sm font-bold">
+          <span>{list?.pending.length ? "Prima verifica" : missing.length ? "Prossima voce" : "Lista spuntata"}</span>
+          <span className="tabular-nums">{count} / {visible.length}</span>
+        </div>
+        <progress className="mt-2 block h-2 w-full" aria-label="Documenti spuntati" max={visible.length || 1} value={count} />
+        {list?.pending.length ? <p className="mt-2">{list.pending[0]}</p> :
+          missing.length ? <a href={"#voce-" + visible.indexOf(missing[0])}>{missing[0].title} ↓</a> :
+          <p className="mt-2">Hai spuntato le voci selezionate. Controlla i requisiti prima di procedere.</p>}
+        <div className="flex flex-wrap gap-x-4 text-sm">
+          {session && <a href="#percorso">Personalizza la lista</a>}
+          <a href="#passaggi">Vedi i passaggi</a>
+          {session && <a href="#salva-lista">Salva</a>}
+        </div>
+      </div>
       <PreparationNotice other={other} />
       {list && <>
         <p className="mt-2 text-sm leading-6 text-muted print:hidden">
@@ -147,9 +164,9 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
           const noteId = `preparation-checklist-note-${index}`;
 
           return (
-            <li key={title} className="print:break-inside-avoid">
+            <li id={"voce-" + index} key={title} className="scroll-mt-24 rounded-xl border border-line p-3 has-checked:border-teal-200 has-checked:bg-teal-50/60 print:break-inside-avoid print:border-0 print:p-0">
               {item === path?.preparation && <p className="pl-7 text-xs font-bold text-teal-800">Dal tuo percorso</p>}
-              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm font-semibold text-ink print:min-h-0">
+              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-base font-semibold text-ink print:min-h-0">
                 <input type="checkbox" checked={checked} autoComplete="off" onChange={(event) => {
                   if (item === path?.preparation) path.setChoice(event.currentTarget.checked ? "ready" : "pending");
                   else update(title, event.currentTarget.checked);
@@ -163,6 +180,11 @@ export default function PublicPreparationChecklist({ edition, guideSlug, documen
           );
         })}
       </ul>
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+        <a href="#dove" className="inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-bold text-white">Come proseguire →</a>
+        {session && <a className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline" href="#esito">Aggiorna l’esito</a>}
+      </div>
+      <GuideOutcomePanel />
       <SaveChecklist items={personalized ? state : checkedItems} />
     </>
   );

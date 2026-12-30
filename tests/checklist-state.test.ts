@@ -168,3 +168,22 @@ test("migrazione ripetibile, una lista per versione e modalità, cancellazione a
     await assert.rejects(db.query('SELECT * FROM "SavedChecklist"'));
   } finally { await db.close(); }
 });
+
+test("Anno DSU e stato dichiarato restano facoltativi e distinti dalla lista pronta", () => {
+  const key: ChecklistKey = { edition: "pv_isee_1", slug: "preparazione-dsu-isee", mode: "caf" };
+  const path = guidePath(key.edition)!;
+  const state = emptyChecklist(key);
+  const parse = (patch:object) => parseChecklist({...state,...patch},key,path,[]);
+  assert.deepEqual(parse({}),state);
+  for(const patch of [{year:2025},{year:"2027"},{year:2027.1},{outcome:"submitted"},{outcome:"constructor"},{note:"test"}])
+    assert.equal(parse(patch),null);
+  assert.equal(parseChecklist({...state,items:[],year:2027},{edition:"pv_other",slug:"test",mode:"guide"},path,[]),null);
+  for(const outcome of ["more","waiting","done"] as const){
+    const value=parse({outcome,year:2027})!;
+    const p=checklistProgress(key,value,path,[]);
+    assert.equal(p.year,2027);
+    assert.equal(p.outcome,outcome);
+    assert.equal(p.ready,0);
+    assert.equal(p.target,outcome==="more"?"#documenti":"#esito");
+  }
+});

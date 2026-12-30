@@ -2,11 +2,12 @@ import type { PracticalGuide as Guide } from "@/lib/pratiche/guide-content";
 import PublicPreparationChecklist from "./PublicPreparationChecklist";
 import OfficialGuideLink from "./OfficialGuideLink";
 
-export default function PracticalGuide({ guide, checklistEdition, guideSlug, hasChecks }: {
+export default function PracticalGuide({ guide, checklistEdition, guideSlug, hasChecks, beforeDestination }: {
   guide: Guide;
   checklistEdition?: string;
   guideSlug?: string;
   hasChecks?: boolean;
+  beforeDestination?: React.ReactNode;
 }) {
   const references = new Map(guide.references?.map(({ href, label }) => [href, label]));
   for (const { source } of [...guide.documents, ...guide.steps]) {
@@ -53,6 +54,7 @@ export default function PracticalGuide({ guide, checklistEdition, guideSlug, has
         )}
       </section>
 
+      {beforeDestination}
       {checklistEdition && destination}
       <section id="passaggi" aria-labelledby="guide-steps" className="scroll-mt-24 rounded-xl border border-line bg-white p-5 sm:p-6">
         <h2 id="guide-steps" className="text-lg font-semibold text-ink">{guide.stepsHeading ?? "Passaggi sul portale ufficiale"}</h2>
@@ -67,6 +69,10 @@ export default function PracticalGuide({ guide, checklistEdition, guideSlug, has
             </li>
           ))}
         </ol>
+        {checklistEdition && beforeDestination && <div className="mt-4 flex flex-wrap items-center gap-x-5 border-t border-line pt-2 text-sm font-bold text-brand print:hidden">
+          <a className="inline-flex min-h-11 items-center underline" href="#dove">Rivedi dove proseguire</a>
+          <a className="inline-flex min-h-11 items-center underline" href="#esito">Registra come è andata</a>
+        </div>}
         {!checklistEdition && officialSource}
       </section>
       {guide.example && (

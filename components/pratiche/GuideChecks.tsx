@@ -1,3 +1,4 @@
+import { YearReminder } from "./GuideJourney";
 import type { GuideCheck } from "@/lib/pratiche/guide-checks";
 
 export default function GuideChecks({ checks }: { checks?: readonly GuideCheck[] }) {
@@ -10,6 +11,7 @@ export default function GuideChecks({ checks }: { checks?: readonly GuideCheck[]
         </svg>
         Prima di iniziare
       </h2>
+      <YearReminder />
       <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-6 print:block">
         {checks.map(({ title, detail, label, href }) => (
           <div key={href} className="flex min-w-0 flex-col border-t border-teal-200 pt-3 print:break-inside-avoid">

@@ -101,6 +101,29 @@ body {
     .vd-goal > div {margin-top:1.65rem}
     .goal-art {right:3%;top:10%}
   }
+  .vd-steps {
+    display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.75rem;
+    padding:.3rem; border:1px solid var(--color-line); background:white; border-radius:1rem;
+  }
+  .vd-steps a {
+    flex:auto; display:flex; justify-content:center; align-items:center;
+    padding:.35rem; min-height:2.75rem; border-radius:.75rem;
+    color:var(--color-brand-dark); font-size:.875rem; font-weight:650;
+  }
+  .vd-steps a:first-child { color:white; background:var(--color-brand) }
+  .vd-steps a:hover { text-decoration:underline }
+  .vd-next {
+    margin-top:.85rem; padding:.9rem; border-radius:1rem;
+    background:#e4f8f2; color:var(--color-pine); overflow-wrap:anywhere;
+  }
+  .vd-next a { display:inline-flex; align-items:center; min-height:2.75rem; font-weight:650; text-decoration:underline; text-underline-offset:.2rem }
+  .vd-next progress {accent-color:var(--color-pine)}
+  .public-guide-print :is(#esito,#documenti,#passaggi,#promemoria,#dove):target {
+    outline:2px solid var(--color-brand); outline-offset:2px;
+  }
+  @media (width < 23rem) {
+    .vd-steps a {font-size:.77rem; padding:.2rem}
+  }
   .vd-hero {
     background: radial-gradient(ellipse at 95% 0%, #d2f6ee 0, transparent 46%),
       linear-gradient(118deg, white, #eaf0ff);
@@ -143,7 +166,7 @@ body {
     html:has(.app-bottom-bar) {
       scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
     }
-    .public-guide-print :is(#percorso, #documenti, #simulazione, #dove, #passaggi, #prima, #esempio) {
+    .public-guide-print :is(#percorso, #documenti:not(:has(#caf-list)), #simulazione, #dove, #passaggi, #prima, #esempio) {
       padding: 1rem;
     }
     .public-guide-print table { overflow-wrap: anywhere; }

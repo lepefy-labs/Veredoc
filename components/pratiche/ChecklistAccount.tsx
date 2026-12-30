@@ -1,14 +1,14 @@
 "use client";
 
 import { savedPlan, parsePlan } from "@/lib/pratiche/life-plans";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { buildLoginRedirectPath } from "@/lib/security/redirect";
 import type { GuidePath } from "@/lib/pratiche/guide-paths";
 import type { ChecklistSchedule } from "@/lib/pratiche/checklist-schedule";
 import { ChecklistDates, listAnchor, useRomeDay } from "./ChecklistDates";
-import { checklistUrl, emptyChecklist, parseChecklist, type ChecklistAccount, type ChecklistKey, type ChecklistProgress, type ChecklistState } from "@/lib/pratiche/checklist-state";
+import { outcomeLabels, checklistUrl, emptyChecklist, parseChecklist, type ChecklistAccount, type ChecklistKey, type ChecklistProgress, type ChecklistState } from "@/lib/pratiche/checklist-state";
 
 type Options = {
   identity: ChecklistKey;
@@ -25,6 +25,15 @@ type Session = Pick<Options, "identity" | "account"> & {
 
 const Context = createContext<Session | null>(null);
 export const useChecklist = () => useContext(Context);
+// Keep the assistant and the list in sync, including restored browser-only ticks.
+export function useGuestItems(items: ChecklistState["items"]) {
+  const session = useChecklist();
+  const update = !session?.account || session.account === "unavailable" ? session?.update : undefined;
+  const serialized = update ? JSON.stringify(items) : "";
+  useEffect(() => {
+    if (update) update({items: JSON.parse(serialized)});
+  }, [update, serialized]);
+}
 const button = "inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60";
 const link = "inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4";
 const transferKey = (key: ChecklistKey) => "veredoc:transfer:" + key.edition + ":" + key.mode;
@@ -49,7 +58,8 @@ export function ChecklistSession({ identity, account, path, titles, transfer, ch
     } catch { /* The account copy remains usable if storage is blocked. */ }
   }, [transfer, account, storage, identity, path, titles]);
 
-  return <Context.Provider value={{ identity, account, state, update: (patch) => setState((old) => ({ ...old, ...patch })) }}>
+  const update = useCallback((patch: Partial<ChecklistState>) => setState(old => ({ ...old, ...patch })), []);
+  return <Context.Provider value={{ identity, account, state, update }}>
     {draft && <section aria-label="Scelte prima dell’accesso" className="mt-4 rounded-xl border border-brand/30 bg-brand-soft p-4 text-sm print:hidden">
       <h2 className="font-bold">Riprendi le scelte fatte prima dell’accesso</h2>
       <p className="mt-1">Puoi riportarle in questa pagina. Sostituiranno le scelte visualizzate. La copia nell’account cambierà solo quando salvi.</p>
@@ -116,7 +126,7 @@ export function SaveChecklist({ items }: { items: ChecklistState["items"] }) {
     } finally { setBusy(false); }
   }
 
-  return <div className="mt-5 rounded-xl border border-brand/20 bg-brand-soft p-4 text-sm leading-6 print:hidden">
+  return <div id="salva-lista" className="mt-5 scroll-mt-24 rounded-xl border border-brand/20 bg-brand-soft p-4 text-sm leading-6 print:hidden">
     <h3 className="font-bold text-ink">Riprendi da qualsiasi dispositivo</h3>
     {!account ? <>
       <p>Accedi per salvare risposte e spunte. Per il passaggio le scelte restano temporaneamente in questa scheda.</p>
@@ -147,6 +157,7 @@ type DashboardItem = {
 };
 
 const resumeLabels = {
+  "#esito": "Rivedi esito",
   "#documenti": "Riprendi checklist",
   "#percorso": "Completa il percorso",
   "#promemoria": "Apri il promemoria",
@@ -157,19 +168,22 @@ const resumeLabels = {
 function ChecklistSummary({ progress, caf }: { progress: ChecklistProgress; caf: boolean }) {
   const { ready, total, groups, next } = progress;
   const complete = groups.length === 0;
-  const checksLeft = !complete && ready === total;
+  const reviewing = progress.outcome === "waiting" || progress.outcome === "done";
+  const checksLeft = !reviewing && !complete && ready === total;
   const unit = caf ? (total === 1 ? "disponibile" : "disponibili") : (total === 1 ? "voce spuntata" : "voci spuntate");
   return <>
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium">
+      {progress.year && <b>DSU {progress.year}</b>}
+      {progress.outcome && <span className="rounded-lg bg-brand-soft px-2 py-1 font-semibold text-brand-dark">Il tuo esito · {outcomeLabels[progress.outcome]}</span>}
       <span className="tabular-nums">{ready} su {total} {unit}</span>
       {checksLeft && <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-950">Verifiche in sospeso</span>}
-      {complete && <span className="rounded-full bg-teal-50 px-2.5 py-1 font-semibold text-teal-900">Lista completata</span>}
+      {complete && !progress.outcome && <span className="rounded-full bg-teal-50 px-2.5 py-1 font-semibold text-teal-900">Lista completata</span>}
     </div>
     {!checksLeft && <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-chip">
       <div className={complete ? "h-full bg-teal-700" : "h-full bg-brand"} style={{ width: total ? `${100 * ready / total}%` : 0 }} />
     </div>}
-    <div className={`mt-4 grid gap-4 text-sm leading-5 ${complete ? "" : "sm:grid-cols-2"}`}>
-      {!complete && <div className="space-y-3">
+    <div className={`mt-4 grid gap-4 text-sm leading-5 ${complete || reviewing ? "" : "sm:grid-cols-2"}`}>
+      {!complete && !reviewing && <div className="space-y-3">
         {groups.map(({ label, titles }) => <div key={label}>
           <h4 className="font-semibold">{label} ({titles.length})</h4>
           <ul className="mt-1 list-disc space-y-1 pl-5 marker:text-brand">
