@@ -2,9 +2,8 @@ import Card from "@/components/ui/Card";
 import { BustaPagaData, PayrollBalance, PayrollCheck, PayrollPeriodEvent } from "@/types/bustapaga";
 import { calcolaAliquotaEffettiva } from "@/lib/parsers/bustapaga";
 
-import PeriodComparison, { type HistoryProps } from "./PeriodComparison";
 
-interface BustaPagaReportProps extends HistoryProps {
+interface BustaPagaReportProps {
   data: BustaPagaData;
   issues: Record<string, string>;
 }
@@ -55,7 +54,7 @@ function moneyValue(value: number | null): string {
   return value.toLocaleString("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" });
 }
 
-export default function BustaPagaReport({ data, issues, ...history }: BustaPagaReportProps) {
+export default function BustaPagaReport({ data, issues }: BustaPagaReportProps) {
   const aliquota = !issues.stipendio_lordo && !issues.contributi_inps && !issues.irpef &&
     data.stipendio_lordo != null && data.stipendio_lordo > 0 ? calcolaAliquotaEffettiva(data) : null;
   function deduction(key: "contributi_inps" | "irpef") {
@@ -72,22 +71,8 @@ export default function BustaPagaReport({ data, issues, ...history }: BustaPagaR
 
   return (
     <div className="space-y-6 wrap-anywhere">
-      <section className="overflow-hidden rounded-2xl border border-line bg-white">
-        <PeriodComparison {...history} payroll />
-        <div className="space-y-3 p-5 text-sm leading-6 text-ink sm:p-6">
-          {!history.periodHistory?.changes.length && <>
-          <h3 className="text-lg font-semibold">Se il netto è cambiato</h3>
-          <p>Confronta il lordo e le trattenute con il cedolino precedente. Cerca premi, assenze o conguagli. Una singola busta paga può dare indizi sulla differenza.</p>
-          {events.length > 0 && <p><strong>Da confrontare questo mese</strong> · {events.slice(0, 3).map((event) => event.descrizione || EVENT_LABELS[event.tipo]).join(" · ")}</p>}
-          <div className="rounded-xl bg-brand-soft p-4">
-            <h3 className="font-semibold">Chiedi all’ufficio paghe</h3>
-            <p>{warnings.length ? `«Potete aiutarmi a verificare questa segnalazione sul cedolino? ${warnings[0].title}. Quali voci devo confrontare?»` :
-              "«Quali voci hanno inciso sul netto questo mese? Quali si ripeteranno sul prossimo cedolino?»"}</p>
-          </div>
-          </>}
-          <a className="inline-flex min-h-11 items-center font-semibold text-brand underline" href="#trattenute">Controlla contributi, imposte e voci</a>
-        </div>
-      </section>
+      {events.length > 0 && <p className="rounded-xl bg-brand-soft p-4"><strong>Da confrontare questo mese</strong> · {events.slice(0, 3).map((event) => event.descrizione || EVENT_LABELS[event.tipo]).join(" · ")}</p>}
+      <a className="inline-flex min-h-11 items-center font-semibold text-brand underline" href="#trattenute">Controlla contributi, imposte e voci</a>
       {verifica && (
         <section id="verifiche-cedolino" className={`scroll-mt-24 rounded-2xl border p-5 ${verdictStyle(verifica.verdict)}`}>
           <p className="text-sm font-semibold">Controllo automatico del cedolino</p>

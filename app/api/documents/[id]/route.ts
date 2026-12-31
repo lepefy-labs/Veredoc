@@ -1,3 +1,4 @@
+import { isOutcome, splitAgenda } from "@/lib/insights/outcome";
 import { correct } from "@/lib/ai/review";
 import { rebuild } from "@/lib/parsers/rebuild";
 import { after, NextRequest, NextResponse } from "next/server";
@@ -89,7 +90,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params;
   const where = { id, userId, status: AnalysisStatus.DONE, deletedAt: null };
   const doc = await prisma.document.findFirst({
-    where, select: { analysis: true, type: true, updatedAt: true },
+    where, select: { agenda: true, analysis: true, type: true, updatedAt: true },
   });
   if (!doc?.analysis || typeof doc.analysis !== "object" || Array.isArray(doc.analysis)) {
     return NextResponse.json({ error: "Report non disponibile." }, { status: 404 });
@@ -99,6 +100,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }, { status: 409 });
   const body = await req.json().catch(() => null);
   if (!body || body.updatedAt !== doc.updatedAt.toISOString()) return conflict();
+  if ("outcome" in body) {
+    if (body.outcome !== null && !isOutcome(body.outcome)) return new NextResponse(null, {status:400});
+    const { dates, outcome } = splitAgenda(doc.agenda);
+    if (outcome !== body.previous) return conflict();
+    const agenda = body.outcome ? {...dates, outcome:body.outcome} : dates;
+    // Keep scheduled dates intact, even when another device edits the agenda.
+    const saved = await prisma.document.updateMany({
+      where: {...where, updatedAt:doc.updatedAt, agenda:{equals: doc.agenda === null ? Prisma.DbNull : doc.agenda as Prisma.InputJsonValue}},
+      data:{agenda: agenda ? agenda as Prisma.InputJsonObject : Prisma.DbNull, updatedAt:doc.updatedAt}
+    });
+    if (!saved.count) return conflict();
+    return NextResponse.json({saved:true});
+  }
   const values = correct(doc.type, doc.analysis, body.changes);
   if (!values) return NextResponse.json({ error: "Controlla i campi modificati." }, { status: 400 });
 

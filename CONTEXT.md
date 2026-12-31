@@ -1,5 +1,7 @@
 # CONTEXT.md — Veredoc
 
+> Fase 41. Gli esempi pubblici e i report usano lo stesso confronto. L’impatto sul netto o sul totale è attribuito solo quando i due documenti quadrano. Il simulatore pubblico usa offerte inventate. Nei report luce e gas `lib/insights/savings.ts` confronta solo la vendita su 30 giorni e sospende le proiezioni per dati incoerenti, incompleti o scaduti. Il risparmio effettivo richiede verifica successiva. Il PATCH del documento salva l’esito dichiarato (`pending`, `clear`, `fixed`) nel campo facoltativo `Document.agenda.outcome`, separato da date e stato di completamento. Il salvataggio delle date preserva l’esito. Nessuna migrazione o nuova chiamata IA.
+
 > Fase 38. La revisione in `/cms/guide/revisioni` filtra le bozze per priorità e segnala le fonti condivise con avvisi. I conteggi in `lib/cms/priorities.ts` riguardano la pagina corrente, fino a 30 bozze. Cambiare filtro azzera la selezione delle guide. Nessuna modifica al database.
 
 > Fase 37. In `/cms/guide/revisioni` gli editor confrontano le bozze con le edizioni online, controllano le fonti e approvano fino a 30 aggiornamenti in una transazione. Prima pubblicazione e ripubblicazione dopo il ritiro restano nell’editor singolo. Le regole di `lib/cms/approvals.ts` e `lib/cms/validation.ts` richiedono le migrazioni 011–013 e il limitatore della 004 per il controllo su richiesta. Nessuna nuova migrazione. Vedi [procedura editoriale](docs/cms-editoriale.md#revisione-e-approvazione-delle-guide).

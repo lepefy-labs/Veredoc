@@ -49,6 +49,7 @@ export function identify(doc: HistoryDocument): Entry | Missing {
   if (typeof name !== "string" || !validParty(party)) return "party";
   if (payroll && inconsistentNet(data)) return "conflict";
   const amount = numeric(payroll ? data.stipendio_netto : data.importo_totale);
+  if (Array.isArray(data.campi_ambigui) && data.campi_ambigui.includes(payroll ? "stipendio_netto" : "importo_totale")) return "amount";
   if (amount === null || !Number.isSafeInteger(Math.round(amount * 100))) return "amount";
   return { doc, period, service, amount, party: name.trim(), key: JSON.stringify([doc.profileId, doc.type, service, party]) };
 }

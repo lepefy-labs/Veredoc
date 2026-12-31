@@ -60,6 +60,7 @@ export default function Agenda({ userId, lists, documents, initialDay }: {
     return <article id={"documento-" + doc.id} key={doc.id + doc.revision} tabIndex={-1}
       className="scroll-mt-24 rounded-xl border border-line bg-white p-3 text-sm wrap-anywhere target:border-brand target:ring-2 target:ring-brand-soft">
       <a className="font-semibold underline underline-offset-4" href={"/analyze?id=" + encodeURIComponent(doc.id)}>{doc.title}</a>
+      {doc.outcome && <p className="mt-1 font-semibold text-pine">La tua verifica · {doc.outcome}</p>}
       {!doc.schedule && (doc.uncertain ? <p className="mt-2 font-semibold text-amber-900">Da verificare sul documento{doc.suggested && " · " + calendarDate(doc.suggested)}</p>
         : doc.suggested && <p className="mt-2">Scadenza rilevata · <strong>{calendarDate(doc.suggested)}</strong></p>)}
       {doc.schedule?.due && doc.uncertain && <p className="mt-2 text-amber-900">L’analisi segnala una data incerta. Resta valida la tua data salvata.</p>}

@@ -30,10 +30,10 @@ export async function POST(request: Request) {
     // Prisma timestamps are UTC without time zone. Convert calendar boundaries separately for DST.
     if (q.from) constraints.push(sql`d."createdAt" >= (${q.from}::date::timestamp AT TIME ZONE 'Europe/Rome' AT TIME ZONE 'UTC')`);
     if (q.to) constraints.push(sql`d."createdAt" < ((${q.to}::date + 1)::timestamp AT TIME ZONE 'Europe/Rome' AT TIME ZONE 'UTC')`);
-    if (q.agenda === "none") constraints.push(sql`d.agenda IS NULL`);
+    if (q.agenda === "none") constraints.push(sql`COALESCE(d.agenda->>'due', d.agenda->>'remind') IS NULL`);
     if (q.agenda === "done") constraints.push(sql`d.agenda->>'done' = 'true'`);
     if (q.agenda === "active" || q.agenda === "late")
-      constraints.push(sql`d.agenda IS NOT NULL AND d.agenda->>'done' IS DISTINCT FROM 'true'`);
+      constraints.push(sql`COALESCE(d.agenda->>'due', d.agenda->>'remind') IS NOT NULL AND d.agenda->>'done' IS DISTINCT FROM 'true'`);
     if (q.agenda === "late") constraints.push(sql`d.agenda->>'due' < ${todayInRome()}`);
     if (q.text) {
       // Literal terms, including % and _. Never match raw text or identifiers inside the analysis.

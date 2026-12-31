@@ -3,14 +3,13 @@
 import { useState, useRef, useEffect } from "react";
 import Card from "@/components/ui/Card";
 import { BollettaAnalysis, OffertaMercato } from "@/types/bolletta";
-import BollettaDecisionSummary from "@/components/BollettaDecisionSummary";
-import { billComparison } from "@/lib/parsers/bill-summary";
+import BollettaDecisionSummary, { PaymentHelp } from "@/components/BollettaDecisionSummary";
+import { savingsView } from "@/lib/insights/savings";
 import { getProviderDisplay } from "@/lib/utils/provider";
 import { getMarketFreshness } from "@/lib/parsers/market-offers";
 
-import type { HistoryProps } from "./PeriodComparison";
 
-interface BollettaReportProps extends HistoryProps {
+interface BollettaReportProps {
   data: BollettaAnalysis;
   documentId: string;
   issues: Record<string, string>;
@@ -38,7 +37,7 @@ function fmtKwh(value: number | null | undefined): string {
   return value.toLocaleString("it-IT", { minimumFractionDigits: 3, maximumFractionDigits: 5 });
 }
 
-export default function BollettaReport({ data, documentId, issues, ...history }: BollettaReportProps) {
+export default function BollettaReport({ data, documentId, issues }: BollettaReportProps) {
   const [refreshing, setRefreshing] = useState(false);
 
   const [refreshError, setRefreshError] = useState(false);
@@ -60,7 +59,8 @@ export default function BollettaReport({ data, documentId, issues, ...history }:
 
   const confronto = data.confronto_mercato;
   const [marketNow] = useState(() => new Date());
-  const comparison = billComparison(data, marketNow);
+  const [help,setHelp] = useState(false);
+  const comparison = savingsView(data, marketNow, issues);
   const { energy: isEnergy, freshness, reliable, available, outdated } = comparison;
   const unitaConsumi = data.consumi?.unita?.toUpperCase() ?? 'KWH';
   const unitaLabel = unitaConsumi === 'SMC' ? '€/Smc' : '€/kWh';
@@ -76,7 +76,10 @@ export default function BollettaReport({ data, documentId, issues, ...history }:
 
   return (
     <div className="space-y-6 wrap-anywhere">
-      <BollettaDecisionSummary {...history} data={data} comparison={comparison} />
+      {isEnergy && <div id="risparmio" className="scroll-mt-24">
+        <PaymentHelp active={help} toggle={()=>setHelp(!help)} />
+        {!help && <BollettaDecisionSummary view={comparison} />}
+      </div>}
 
       <Card>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -171,7 +174,7 @@ export default function BollettaReport({ data, documentId, issues, ...history }:
         </div>
       </Card>
 
-      {isEnergy && <section id="confronto-mercato" className="scroll-mt-24 space-y-3">
+      {isEnergy && !help && <section id="confronto-mercato" className="scroll-mt-24 space-y-3">
       {confronto && available && (
         <Card>
           <h3 className="font-semibold text-ink mb-1">Confronto con il mercato</h3>
@@ -192,7 +195,7 @@ export default function BollettaReport({ data, documentId, issues, ...history }:
             )}
           </div>}
 
-          {!outdated && confronto.offerte.length > 0 && (
+          {reliable && !outdated && confronto.offerte.length > 0 && (
             <OfferteSection
               offerte={confronto.offerte}
               unitaLabel={unitaLabel}
@@ -316,7 +319,7 @@ function OfferteSection({ offerte, unitaLabel, stimaAffidabile, percentualeSopra
             <button
               key={tipo}
               onClick={() => handleFilterChange(tipo)}
-              className={`text-xs px-3 py-1 rounded-full border font-medium capitalize transition-colors ${
+              className={`text-sm min-h-11 px-3 py-1 rounded-full border font-medium capitalize transition-colors ${
                 filtroTipo === tipo
                   ? "bg-brand border-brand text-white"
                   : "bg-white border-line text-muted hover:border-brand hover:text-brand"
@@ -340,7 +343,7 @@ function OfferteSection({ offerte, unitaLabel, stimaAffidabile, percentualeSopra
             const display = getProviderDisplay(offerta.provider);
 
             const inner = (
-              <div className="flex justify-between items-start gap-3">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
                     <div

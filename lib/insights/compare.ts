@@ -19,6 +19,9 @@ export type Change = {
   notes: string[];
   question: string;
   reconciled: boolean;
+  impact?: { label: string; amount: string; only: boolean };
+  dailyUp?: boolean;
+  priceUp?: boolean;
 };
 export type Comparison = {
   changes: Change[];
@@ -257,6 +260,9 @@ export function compare(current: Entry, previous: Entry): Change | null {
     bars: old >= 0 && amount >= 0 && Math.max(old, amount) > 0
       ? [100 * old / Math.max(old, amount), 100 * amount / Math.max(old, amount)] : null,
     rows: [...totals.sort(byMagnitude).map(row), ...components.sort(byMagnitude).map(row), ...measures],
+    impact: reconciled && main ? {label:main.label, amount:signed(effect(main), money), only:changed.length === 1} : undefined,
+    dailyUp: measures.some(r => r.label === "Consumo medio al giorno" && r.change.startsWith("+")),
+    priceUp: measures.some(r => r.label === "Prezzo unitario" && r.change.startsWith("+")),
     details: detail.slice(0, 12), notes, question, reconciled,
   };
 }

@@ -3,6 +3,7 @@ import { validDay, type ChecklistSchedule } from "../pratiche/checklist-schedule
 export type DocumentDates = {
   id: string;
   revision: string;
+  outcome?: string;
   title: string;
   schedule: ChecklistSchedule | null;
   suggested: string | null;

@@ -1,3 +1,5 @@
+import {SampleSavings} from "@/components/BollettaDecisionSummary";
+import {FollowUp} from "@/components/ReportActions";
 import Link from "next/link";
 import PeriodComparison from "@/components/PeriodComparison";
 import { exampleHistory } from "@/lib/insights/examples";
@@ -14,8 +16,6 @@ const examples = {
   bolletta: {
     title: "Bolletta",
     question: "Perché pago di più?",
-    amount: "86,40 €",
-    metric: "Totale da pagare",
     period: "Luce · Aprile · 180 kWh",
     rows: [
       ["Spesa per i consumi", "48,60 €", "180 kWh a 0,27 € per kWh. Controlla se i consumi sono letti o stimati e quanti giorni copre la fattura."],
@@ -23,15 +23,11 @@ const examples = {
       ["Ricalcolo", "+12,00 €", "Il fornitore ha corretto una stima precedente. Cerca nella fattura il periodo ricalcolato e le letture utilizzate."],
       ["Imposte e IVA", "7,80 €", "Sono già comprese nel totale da pagare."],
     ],
-    ask: "Chiedi al fornitore",
-    message: "A quali letture si riferiscono i 12 € di ricalcolo? Potete mostrarmi il dettaglio?",
     action: "Analizza la tua bolletta",
   },
   "busta-paga": {
     title: "Busta paga",
     question: "Perché il netto è sceso?",
-    amount: "1.548,25 €",
-    metric: "Netto in busta",
     period: "Cedolino · Aprile",
     rows: [
       ["Competenze lorde", "2.100,00 €", "In questo esempio il lordo è uguale a quello di marzo. Se cambia, confronta anche ore e voci variabili."],
@@ -39,8 +35,6 @@ const examples = {
       ["Trattenute fiscali", "−298,75 €", "Nell’esempio questa voce raggruppa le imposte ordinarie del mese."],
       ["Conguaglio a debito", "−60,00 €", "È una rettifica aggiuntiva. Cerca il periodo di riferimento e controlla se sono previste altre rate."],
     ],
-    ask: "Chiedi all’ufficio paghe",
-    message: "A quale periodo si riferisce il conguaglio di 60 €? Sono previste altre trattenute?",
     action: "Analizza la tua busta paga",
   },
 };
@@ -49,23 +43,18 @@ export default async function Examples({ searchParams }: { searchParams: Promise
   const type = (await searchParams).tipo === "busta-paga" ? "busta-paga" : "bolletta";
   const sample = examples[type];
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-8 text-ink sm:px-6 sm:pt-12">
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Capisci le voci del documento</h1>
-      <p className="mt-3 leading-6">Esplora un esempio gratuito con dati inventati. Non serve un account e non consumi analisi.</p>
-      <nav aria-label="Scegli un esempio" className="mt-5 grid max-w-sm grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-4 text-ink sm:px-6 sm:pt-8">
+      <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">{sample.question}</h1>
+      <p className="mt-1 text-sm leading-6">Esempio gratuito con dati inventati · senza account</p>
+      <nav aria-label="Scegli un esempio" className="mt-3 grid max-w-sm grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
         {Object.entries(examples).map(([key, item]) => (
           <Link key={key} href={"/analisi?tipo=" + key} aria-current={key === type ? "page" : undefined}
             className="rounded-lg py-3 text-center font-semibold text-brand hover:underline aria-[current=page]:bg-brand aria-[current=page]:text-white">{item.title}</Link>
         ))}
       </nav>
-      <div className="mt-6 grid items-start gap-6 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="mt-4 grid items-start gap-6 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <article className="overflow-hidden rounded-2xl border border-line bg-white" key={type}>
-          <div className="bg-brand-dark p-5 text-white sm:p-7">
-            <p className="text-sm font-semibold">Esempio · {sample.period}</p>
-            <h2 className="mt-4 text-2xl font-bold">{sample.question}</h2>
-            <p className="mt-5 text-sm">{sample.metric}</p>
-            <p className="mt-1 text-4xl font-bold tabular-nums">{sample.amount}</p>
-          </div>
+          <h2 className="bg-ink px-4 py-3 text-sm font-bold text-white">Esempio · {sample.period}</h2>
           <PeriodComparison payroll={type === "busta-paga"} demo periodHistory={exampleHistory(type === "busta-paga")} />
           <div className="p-5 sm:p-7">
             <h3 className="font-bold">Come si arriva al totale di aprile</h3>
@@ -81,11 +70,9 @@ export default async function Examples({ searchParams }: { searchParams: Promise
                 </details>
               ))}
             </div>
-            <div className="mt-5 rounded-xl bg-brand-soft p-4">
-              <h3 className="font-semibold">{sample.ask}</h3>
-              <p className="mt-1 leading-6">«{sample.message}»</p>
-            </div>
           </div>
+          {type==="bolletta" && <SampleSavings/>}
+          <FollowUp payroll={type==="busta-paga"}/>
         </article>
         <aside className="rounded-2xl border border-line bg-white p-5 sm:p-6">
           <h2 className="text-xl font-bold">Vuoi usare il tuo documento?</h2>

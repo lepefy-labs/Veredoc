@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import PeriodComparison from "./PeriodComparison";
+import {FollowUp} from "./ReportActions";
+import {splitAgenda} from "@/lib/insights/outcome";
 import ReviewExtraction from "@/components/ReviewExtraction";
 import ResultHeadline from "@/components/ResultHeadline";
 import { reportReview } from "@/lib/ai/report-review";
@@ -18,6 +21,7 @@ export interface DocMeta {
 
 export interface DocumentData {
   updatedAt?: string;
+  agenda?: unknown;
   rawExtracted?: Record<string, unknown> | null;
   profileId?: string;
   comparison?: Comparison;
@@ -314,8 +318,14 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
   return <>
     <section aria-label="Riepilogo del risultato" className="rounded-2xl border border-line bg-white wrap-anywhere [&>header]:rounded-t-2xl">
       <ResultHeadline data={data} review={review} />
-      <a className="mx-5 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4"
-        href={"/dashboard#documento-" + encodeURIComponent(doc.id)}>Gestisci scadenza e promemoria</a>
+      <nav id="azioni-report" aria-label="Vai al risultato" className="flex flex-wrap gap-x-4 px-4 text-sm font-bold text-brand">
+        <a className="inline-flex min-h-11 items-center" href="#controllo-dati">Controlla i dati</a>
+        {review.uncertain && (data.tipo==="luce"||data.tipo==="gas") && <a className="inline-flex min-h-11 items-center" href="#risparmio">Aiuto e risparmio</a>}
+        <a className="inline-flex min-h-11 items-center" href="#esito-report">Esito e promemoria</a>
+      </nav>
+      <PeriodComparison key={doc.id+doc.updatedAt} {...history} payroll={isBustaPaga}
+        uncertain={!!(review.uncertain || review.mismatch)} warning={review.otherWarnings[0]?.title}
+        energy={data.tipo==="luce" || data.tipo==="gas"} />
       <ReviewExtraction key={doc.id + doc.updatedAt} review={review}
         id={doc.id} updatedAt={doc.updatedAt} type={doc.type} data={data}
         original={doc.rawExtracted} onSaved={async () => {
@@ -325,7 +335,10 @@ export default function AnalysisResult({ documentId, onReset, onDocLoaded }: Ana
           requestAnimationFrame(() => document.getElementById("controllo-dati")?.focus());
         }} />
     </section>
-    {isBustaPaga ? <BustaPagaReport {...history} data={doc.analysis as BustaPagaData} issues={review.issues} /> :
-      <BollettaReport {...history} data={doc.analysis as BollettaAnalysis} documentId={doc.id} issues={review.issues} />}
+    <section id="esito-report" className="scroll-mt-24 rounded-2xl border border-line bg-white">
+      <FollowUp key={doc.id} id={doc.id} initial={splitAgenda(doc.agenda).outcome} updatedAt={doc.updatedAt} payroll={isBustaPaga}/>
+    </section>
+    {isBustaPaga ? <BustaPagaReport data={doc.analysis as BustaPagaData} issues={review.issues} /> :
+      <BollettaReport data={doc.analysis as BollettaAnalysis} documentId={doc.id} issues={review.issues} />}
   </>;
 }

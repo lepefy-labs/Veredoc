@@ -346,3 +346,81 @@ test("@mobile una scadenza dubbia non diventa una data di pagamento e il totale 
   await expect(summary.getByRole("textbox", { name: "Scadenza" })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("@mobile fase 41 · dal ricalcolo alla decisione senza account", async ({page})=>{
+  await page.goto("/analisi?tipo=bolletta");
+  await expect(page.getByText(/La rettifica spiega/)).toBeVisible();
+  await page.getByRole("button",{name:"Copia la domanda"}).click();
+  await expect(page.getByText(/Domanda copiata|Seleziona il testo/)).toBeVisible();
+  const panel=page.getByRole("region",{name:"Risparmio intelligente"});
+  await expect(panel).toContainText("5,00 € al mese");
+  await panel.getByText("Prova con 60 kWh").click();
+  await expect(panel).toContainText("Conviene restare");
+  await page.getByText("Non riesci a pagare la bolletta?").click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("link",{name:/Verifica se puoi chiedere/})).toBeVisible();
+  await page.setViewportSize({width:320,height:760});
+  await page.getByText("Torna al confronto").click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("@mobile fase 41 · esito salvato, date preservate e conflitto tra sessioni", async ({page})=>{
+  const email=uniqueEmail("outcome");
+  await register(page,email);
+  const account=await prisma.user.findUniqueOrThrow({where:{email},include:{profiles:true}});
+  const dates={due:"2030-05-01",remind:"2030-04-30",kind:"document"};
+  const doc=await prisma.document.create({data:{userId:account.id,profileId:account.profiles[0].id,
+    type:"BUSTA_PAGA",fileName:"test.pdf",status:"DONE",agenda:dates,analysis:{competenza:"04/2026",datore_lavoro:"Prova",stipendio_netto:1500,voci:[]}}});
+  await login(page,email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/analyze?id="+doc.id);
+  const pending=page.getByRole("button",{name:"Da approfondire",exact:true});
+  await pending.click();
+  await expect(pending).toHaveAttribute("aria-pressed","true");
+  await page.reload();
+  await expect(pending).toHaveAttribute("aria-pressed","true");
+  const endpoint="/api/documents/"+doc.id;
+  const saved=await (await page.request.get(endpoint)).json();
+  expect(saved.agenda).toEqual({...dates,outcome:"pending"});
+  expect((await page.request.patch(endpoint,{data:{updatedAt:saved.updatedAt,previous:null,outcome:"fixed"}})).status()).toBe(409);
+  expect((await page.request.patch(endpoint,{data:{updatedAt:saved.updatedAt,previous:"pending",outcome:"invalid"}})).status()).toBe(400);
+  const [row]=await prisma.$queryRaw<{revision:string}[]>`SELECT xmin::text AS revision FROM "Document" WHERE id=${doc.id}`;
+  expect((await page.request.patch("/api/agenda",{headers:{"x-checklist-account":account.id},data:{id:doc.id,revision:row.revision,schedule:null}})).status()).toBe(204);
+  expect((await (await page.request.get(endpoint)).json()).agenda).toEqual({outcome:"pending"});
+  for (const agenda of ["none","active"]) {
+    const response=await page.request.post("/api/documents/search",{data:{query:{agenda}}});
+    expect((await response.json()).total).toBe(agenda==="none"?1:0);
+  }
+  await pending.click();
+  await expect(pending).toHaveAttribute("aria-pressed","false");
+  await page.getByRole("button",{name:"Chiarito",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Chiarito",exact:true})).toHaveAttribute("aria-pressed","true");
+});
+
+test("@mobile fase 41 · confronto della vendita nel report e sospensione per dati scaduti",async({page})=>{
+  const email=uniqueEmail("saving");
+  await register(page,email);
+  await login(page,email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  let snapshot=new Date().toISOString();
+  await page.route("**/api/documents/luce41", route=>route.fulfill({json:{
+    id:"luce41",type:"BOLLETTA_LUCE",status:"DONE",comparison:{changes:[],reason:"none"},
+    analysis:{fornitore:"Prova",tipo:"luce",importo_totale:86.4,periodo:"04/2026",periodo_giorni:30,
+      consumi:{unita:"kWh",valore:180,mensile_stimato:180},voci_dettaglio:[],
+      materia_energia:{quota_fissa_mensile_eur:8,quota_variabile_prezzo_kwh:.27},
+      confronto_mercato:{offerte:[{provider:"Prova",plan_name:"A",stima_completa:true,prezzo_kwh:.22,quota_fissa_mensile:12,costo_mensile_stimato:51.6,risparmio_mensile:5}],
+      offerte_aggiornate_al:snapshot,stima_affidabile:true,prezzo_kwh_attuale:.27,quota_fissa_mensile_attuale:8,kwh_mese_stimati:180,
+      costo_materia_mensile_attuale:56.6,percentuale_sopra_media:10}}
+  }}));
+  await page.goto("/analyze?id=luce41");
+  const savings=page.getByRole("region",{name:"Risparmio intelligente"});
+  await expect(savings).toContainText("5,00 € al mese");
+  await savings.getByText("E se i miei consumi cambiano?").click();
+  await expect(savings.getByText("144 kWh",{exact:true})).toBeVisible();
+  await page.getByText("Non riesci a pagare la bolletta?").click();
+  await expect(page.locator("#confronto-mercato")).toHaveCount(0);
+  snapshot="2020-01-01";
+  await page.reload();
+  await expect(savings).toContainText("Stima sospesa");
+  await expect(page.getByText("5,00 € al mese")).toHaveCount(0);
+});

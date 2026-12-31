@@ -29,7 +29,10 @@ export async function PATCH(request: Request) {
     if (schedule?.due && row.saved !== schedule.due && suggestion(row).uncertain && confirmed !== true)
       return new NextResponse(null, { status: 400 });
     const updated = await prisma.$executeRaw`
-      UPDATE "Document" SET agenda = ${schedule ? JSON.stringify(schedule) : null}::jsonb
+      UPDATE "Document" SET agenda = NULLIF(
+        ${JSON.stringify(schedule ?? {})}::jsonb ||
+        CASE WHEN agenda ? 'outcome' THEN jsonb_build_object('outcome', agenda->'outcome') ELSE '{}'::jsonb END,
+        '{}'::jsonb)
       WHERE id = ${id} AND "userId" = ${userId} AND xmin::text = ${revision}
       AND status = 'DONE' AND "deletedAt" IS NULL`;
     return new NextResponse(null, { status: updated ? 204 : 409 });
