@@ -1,3 +1,6 @@
+import GoalBoard from "@/components/GoalBoard";
+import {activeAnalyses, personalGoals, savingsGoals} from "@/lib/dashboard/goal-data";
+import type {Goal} from "@/lib/dashboard/goals";
 import Agenda from "@/components/Agenda";
 import { agendaDocuments } from "@/lib/dashboard/agenda-documents";
 import Link from "next/link";
@@ -57,7 +60,7 @@ function nextAction(item: Awaited<ReturnType<typeof recentCases>>[number]) {
     case "BLOCKED": return "Rivedi la risposta che blocca il percorso.";
     case "READY_TO_SUBMIT": return "Vai al servizio ufficiale per presentare la pratica.";
     case "USER_REPORTED_SUBMITTED": return "Controlla l’esito sul servizio ufficiale.";
-    default: return item.questions ? "Completa le domande sul tuo caso." : "Continua con la checklist.";
+    default: return item.questions ? "Completa le domande sul tuo caso." : "Riprendi i passaggi della pratica online.";
   }
 }
 
@@ -109,42 +112,59 @@ export default async function DashboardPage() {
 
   const hasGuides = praticheEnabled();
   const userId = session.user.id;
-  const [index, documents, cases, lists] = await Promise.all([
+  const [index, documents, cases, lists, active] = await Promise.all([
     readReviewIndex(userId),
     agendaDocuments(userId),
     hasGuides ? praticheSchemaReady().then((ready) => ready ? recentCases(userId) : []) : [],
     hasGuides ? dashboardChecklists(userId) : [],
+    activeAnalyses(userId),
   ]);
   const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "Europe/Rome" });
-  const empty = !index.length && !documents.length && !cases.length && !lists.length;
+  const today = todayInRome();
+  const goals: Goal[] = [
+    ...cases.map((item): Goal => ({
+      key: "case-" + item.id,
+      category: "practices",
+      title: item.title + (item.profile ? " · " + item.profile : ""),
+      label: "Pratica online · " + PRACTICE_STATUS_LABELS[item.status],
+      detail: nextAction(item),
+      priority: item.status === "BLOCKED" ? 21 : item.status === "READY_TO_SUBMIT" ? 26 : 34,
+      action: "Continua la pratica",
+      href: "/pratiche/caso/" + encodeURIComponent(item.id) + "?from=dashboard",
+    })),
+    ...active,
+    ...personalGoals(index, documents, lists),
+    ...await savingsGoals(userId, index),
+  ];
+  const empty = !active.length && !index.length && !documents.length && !cases.length && !lists.length;
   const guideSearch = hasGuides && (
     <section aria-labelledby="start-guide">
-      <h2 id="start-guide" className="mb-3 text-xl font-bold text-ink">Inizia un percorso</h2>
+      <h2 id="start-guide" className="scroll-mt-24 mb-3 text-xl font-bold text-ink">Inizia un percorso</h2>
       <GuideSearchForm id="dashboard-search" />
       <Link href="/guide" className={textLink}>Sfoglia tutte le guide</Link>
     </section>
   );
-  const reviews = index.filter(row => row.review).length;
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 space-y-5 px-4 py-4 sm:space-y-7 sm:px-6 sm:py-8">
-      <section aria-labelledby="document-area" className="vd-hero rounded-3xl border border-line p-4 sm:p-6">
-        <p id="document-area" className="vd-kicker">Il tuo spazio</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-4xl">Cosa devi risolvere?</h1>
-        <div className="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
-          <Link href="/analyze" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-brand px-4 text-white hover:bg-brand-dark max-sm:grow">Analizza un documento</Link>
-          <Link href="/dashboard/documenti" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-line bg-white px-4 text-brand hover:border-brand max-sm:grow">Apri l’archivio</Link>
-          {lists.length > 0 && <a href="#checklist" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-line bg-white px-4 text-brand hover:border-brand max-sm:grow">Checklist ({lists.length})</a>}
-        </div>
-        {reviews > 0 && <a href="#controlli" className="mt-3 flex min-h-11 items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-950 hover:underline">
-          {reviews} analisi da controllare <span aria-hidden="true">↓</span>
-        </a>}
-      </section>
+      <header className="text-ink">
+        <p className="vd-kicker">Il tuo spazio</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-4xl">{empty?"Cosa devi risolvere?":"I tuoi obiettivi"}</h1>
+        {empty&&<p className="mt-2 leading-6">Inizia da una pratica o da un documento. Qui ritroverai i prossimi passi e le date da ricordare.</p>}
+      </header>
+      {!empty&&<GoalBoard goals={goals} guides={hasGuides} initialDay={today}/>}
+      <nav aria-label="Accessi rapidi" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-brand [&>a]:inline-flex [&>a]:min-h-11 [&>a]:grow [&>a]:items-center [&>a]:justify-center [&>a]:rounded-xl [&>a]:border [&>a]:border-line [&>a]:px-3">
+        <Link href="/analyze" className={empty?"bg-brand text-white":"bg-white"}>Analizza un documento</Link>
+        <Link href="/dashboard/documenti" className="bg-white">Apri l’archivio</Link>
+        {hasGuides&&<a href="#start-guide" className="bg-white">Nuova pratica</a>}
+        {lists.length>0&&<a href="#checklist" className="bg-white">Checklist ({lists.length})</a>}
+        <a href="#scadenzario" className="bg-white">Calendario</a>
+      </nav>
       {empty && guideSearch}
       {visibleModules(userId).length > 0 && <Link href="/cms" prefetch={false} className={textLink}>Centro editoriale →</Link>}
       <Agenda userId={userId} lists={lists.map(({ key, title, revision, schedule }) => ({ key, title, revision, schedule }))}
-        documents={documents} initialDay={todayInRome()} />
+        documents={documents} initialDay={today} />
       <ReviewQueue index={index} />
-      {lists.length > 0 && <DashboardChecklists userId={userId} lists={lists} initialDay={todayInRome()} />}
+      {lists.length > 0 && <DashboardChecklists userId={userId} lists={lists} initialDay={today} />}
       {hasGuides && <section aria-label="Attività in corso">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <h2 className="text-xl font-bold text-ink">Attività in corso</h2>

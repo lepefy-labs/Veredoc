@@ -111,6 +111,11 @@ function resolveDocMeta(doc: DocumentData): DocMeta {
 export default function AnalysisResult({ documentId, onReset, onDocLoaded }: AnalysisResultProps) {
   const router = useRouter();
   const [doc, setDoc] = useState<DocumentData | null>(null);
+  useEffect(()=>{
+    if(doc?.status==="DONE" && window.location.hash==="#risparmio"){
+      document.getElementById("risparmio")?.focus();
+    }
+  },[doc?.id,doc?.status]);
   const [loadError, setLoadError] = useState(false);
   const [polls, setPolls] = useState(0);
   const [waitStartedAt, setWaitStartedAt] = useState(() => Date.now());

@@ -257,3 +257,75 @@ test("@mobile ricerca archivio su tutte le pagine, criteri combinati e isolament
   expect((await next.json()).documents).toHaveLength(2);
   expect((await (await search({ text: "fornitore" })).json()).total).toBe(12);
 });
+
+test("@mobile fase 42 · priorità, verifiche e opportunità per obiettivo", async ({ page }) => {
+  const email = uniqueEmail("obiettivi");
+  await register(page, email);
+  const { userId, profileId } = await seedBills(email, 1);
+  const docId = "e2e-" + userId + "-0";
+  const analysis = {
+    fornitore: "Prova energia",
+    tipo: "luce",
+    importo_totale: 86.4,
+    periodo: "04/2026",
+    periodo_giorni: 30,
+    consumi: { unita: "kWh", valore: 180, mensile_stimato: 180 },
+    voci_dettaglio: [],
+    materia_energia: { quota_fissa_mensile_eur: 8, quota_variabile_prezzo_kwh: 0.27 },
+    confronto_mercato: {
+      offerte: [
+        {
+          provider: "Prova",
+          plan_name: SENSITIVE_MARKER,
+          stima_completa: true,
+          prezzo_kwh: 0.22,
+          quota_fissa_mensile: 12,
+          costo_mensile_stimato: 51.6,
+          risparmio_mensile: 5,
+        },
+      ],
+      offerte_aggiornate_al: new Date().toISOString(),
+      stima_affidabile: true,
+      prezzo_kwh_attuale: 0.27,
+      quota_fissa_mensile_attuale: 8,
+      kwh_mese_stimati: 180,
+      costo_materia_mensile_attuale: 56.6,
+      percentuale_sopra_media: 10,
+    },
+  };
+  const bill = await prisma.document.create({
+    data: { userId, profileId, type: "BOLLETTA_LUCE", fileName: "test.pdf", status: "DONE", analysis },
+  });
+  await prisma.document.update({
+    where: { id: docId },
+    data: { agenda: { due: "2025-01-01", remind: null, kind: null } },
+  });
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const board = page.getByRole("region", { name: "I miei obiettivi" });
+  await expect(board.getByRole("link").first()).toHaveAttribute("href", "#documento-" + docId);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await board.getByRole("link").first().click();
+  await expect(page.locator("#documento-" + docId)).toBeInViewport();
+  await board.getByRole("button", { name: /Verifiche/ }).click();
+  await expect(board.getByRole("link").last()).toHaveAttribute("href", "/analyze?id=" + docId);
+  await board.getByRole("button", { name: "Risparmio" }).click();
+  await expect(board).toContainText("5,00 €/mese");
+  expect(await page.content()).not.toContain(SENSITIVE_MARKER);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await board.getByRole("link", { name: /Confronta le condizioni/ }).click();
+  await expect(page).toHaveURL("/analyze?id=" + bill.id + "#risparmio");
+  await expect(page.locator("#risparmio")).toBeInViewport();
+  await prisma.document.update({
+    where: { id: bill.id },
+    data: { analysis: { ...analysis, campi_ambigui: ["importo_totale"] } },
+  });
+  await page.goto("/dashboard");
+  await board.getByRole("button", { name: "Risparmio" }).click();
+  await expect(board).toContainText("Prima controlla la bolletta");
+  await expect(board).not.toContainText("5,00");
+});

@@ -1009,6 +1009,10 @@ test("@mobile le date personali restano associate alla checklist anche dopo una 
   await button("Salva date").click();
   await expect(agenda).toContainText("Oggi");
   await expect(agenda).toContainText("Tra 7 giorni");
+  const goals = page.getByRole("region", {name:"I miei obiettivi"});
+  await expect(goals).toContainText("Promemoria oggi");
+  await expect(goals).toContainText("Da recuperare · Giacenza media");
+  await expect(goals.getByRole("link",{name:/Riprendi la lista/})).toHaveAttribute("href", "/guide/"+slug+"?modalita=caf#documenti");
   await expect(agenda.locator("time").first()).toHaveAttribute("datetime", today);
   expect((await patch(null)).status()).toBe(409);
   await agenda.getByRole("link", { name: /Promemoria · Appuntamento/ }).click();

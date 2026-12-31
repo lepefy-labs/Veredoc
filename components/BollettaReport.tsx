@@ -76,7 +76,7 @@ export default function BollettaReport({ data, documentId, issues }: BollettaRep
 
   return (
     <div className="space-y-6 wrap-anywhere">
-      {isEnergy && <div id="risparmio" className="scroll-mt-24">
+      {isEnergy && <div id="risparmio" tabIndex={-1} className="scroll-mt-24">
         <PaymentHelp active={help} toggle={()=>setHelp(!help)} />
         {!help && <BollettaDecisionSummary view={comparison} />}
       </div>}
