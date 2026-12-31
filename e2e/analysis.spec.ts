@@ -87,8 +87,11 @@ test("@mobile il file parte solo alla conferma, il recupero del risultato non ri
   } }));
   await page.goto("/analyze?id=luce");
   await expect(page.getByRole("heading", { name: /Totale bolletta/ })).toBeVisible();
-  await expect(page.getByText("Mancano dati confrontabili", { exact: false })).toBeVisible();
-  await expect(page.getByText(/Risparmio stimato/)).toHaveCount(0);
+  const savings = page.getByRole("region", { name: "Risparmio intelligente" });
+  await expect(savings.getByText("Stima sospesa")).toBeVisible();
+  await expect(savings.getByText(/consumi, prezzo unitario e quota fissa/)).toBeVisible();
+  await expect(savings.getByRole("link", { name: "Controlla i dati" })).toHaveAttribute("href", "#controllo-dati");
+  await expect(page.getByText(/Risparmio (stimato|potenziale)|€ al mese/)).toHaveCount(0);
 });
 
 test("@mobile un PDF illeggibile blocca l’invio e si può sostituire con una foto", async ({ page }) => {
