@@ -78,7 +78,7 @@ export async function GET() {
     })) : []),
     optionalPracticeRows(() => prisma.savedChecklist.findMany({
       where: { userId }, orderBy: { updatedAt: "desc" },
-      select: { edition: true, mode: true, slug: true, state: true, updatedAt: true },
+      select: { profileId: true, edition: true, mode: true, slug: true, state: true, updatedAt: true },
     })),
     optionalPracticeRows(() => prisma.checklistEmail.findMany({
       where: { userId },

@@ -86,6 +86,8 @@ model ChecklistEmail {
 }
 
 model SavedChecklist {
+  profileId String
+  profile   AnalysisProfile @relation(fields: [profileId], references: [id], onDelete: NoAction)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   edition   String
@@ -95,7 +97,8 @@ model SavedChecklist {
   revision  String   @default(uuid())
   updatedAt DateTime @default(now()) @updatedAt
 
-  @@id([userId, edition, mode])
+  @@id([userId, edition, mode, profileId])
+  @@index([profileId])
 }
 
 model AnalysisProfile {
@@ -106,6 +109,7 @@ model AnalysisProfile {
   kind      ProfileKind @default(PERSON)
   isDefault Boolean     @default(false)
   documents Document[]
+  lists     SavedChecklist[]
   cases     UserCase[]
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt

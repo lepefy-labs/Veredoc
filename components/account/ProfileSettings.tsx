@@ -10,6 +10,7 @@ interface ProfileRow {
   label: string;
   kind: ProfileKind;
   isDefault: boolean;
+  linked: number;
   documentCount: number;
 }
 
@@ -56,7 +57,7 @@ function Row({ profile }: { profile: ProfileRow }) {
     if (await request("PATCH", { label })) setEditing(false);
   }
 
-  const canDelete = !profile.isDefault && profile.documentCount === 0;
+  const canDelete = !profile.isDefault && !profile.linked && profile.documentCount === 0;
 
   return (
     <li className="space-y-2 py-3">
@@ -87,9 +88,9 @@ function Row({ profile }: { profile: ProfileRow }) {
             </p>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={() => setEditing(true)} className="min-h-10 rounded-lg border border-line px-3 text-sm text-ink hover:bg-page">Rinomina</button>
+            <button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-lg border border-line px-3 text-sm text-ink hover:bg-page">Rinomina</button>
             {canDelete && (
-              <button type="button" onClick={() => setConfirmDelete(true)} className="min-h-10 rounded-lg border border-red-200 px-3 text-sm text-danger hover:bg-red-50">Elimina</button>
+              <button type="button" onClick={() => setConfirmDelete(true)} className="min-h-11 rounded-lg border border-red-200 px-3 text-sm text-danger hover:bg-red-50">Elimina</button>
             )}
           </div>
         </div>
@@ -98,8 +99,8 @@ function Row({ profile }: { profile: ProfileRow }) {
         <div className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3 sm:flex-row sm:items-center sm:justify-between" role="alertdialog" aria-label={`Elimina ${profile.label}`}>
           <p className="text-sm text-red-700">Eliminare il profilo “{profile.label}”?</p>
           <div className="grid grid-cols-2 gap-2 sm:flex">
-            <button type="button" disabled={busy} onClick={() => request("DELETE")} className="min-h-10 rounded-lg bg-danger px-3 text-sm font-semibold text-white disabled:opacity-50">Elimina</button>
-            <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)} className="min-h-10 rounded-lg border border-line bg-white px-3 text-sm text-muted">Annulla</button>
+            <button type="button" disabled={busy} onClick={() => request("DELETE")} className="min-h-11 rounded-lg bg-danger px-3 text-sm font-semibold text-white disabled:opacity-50">Elimina</button>
+            <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)} className="min-h-11 rounded-lg border border-line bg-white px-3 text-sm text-muted">Annulla</button>
           </div>
         </div>
       )}
@@ -114,7 +115,7 @@ export default function ProfileSettings({ profiles }: { profiles: ProfileRow[] }
       <ul className="divide-y divide-line">
         {profiles.map((profile) => <Row key={`${profile.id}:${profile.label}`} profile={profile} />)}
       </ul>
-      <p className="text-xs text-muted">Un profilo può essere eliminato solo se non contiene documenti. Il profilo predefinito non può essere eliminato.</p>
+      <p className="text-xs text-muted">Un profilo può essere eliminato solo se non contiene documenti, checklist o pratiche. Il profilo predefinito non può essere eliminato.</p>
     </div>
   );
 }

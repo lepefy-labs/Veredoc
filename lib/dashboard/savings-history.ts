@@ -36,6 +36,6 @@ export function energyBills(rows: Awaited<ReturnType<typeof readReviewIndex>>): 
   }
   return bills.sort((a, b) => (b.period?.end ?? 0) - (a.period?.end ?? 0));
 }
-export async function loadBills(userId: string) {
-  return energyBills(await readReviewIndex(userId, undefined, true));
+export async function loadBills(userId: string, profileId?: string) {
+  return energyBills(await readReviewIndex(userId, undefined, true, profileId));
 }

@@ -258,7 +258,9 @@ export default function SavingsHistory({
   userId,
   initialDay,
   initial,
+  profileId,
 }: {
+  profileId?: string;
   bills: Bill[];
   userId: string;
   initialDay: string;
@@ -266,38 +268,21 @@ export default function SavingsHistory({
 }) {
   const today = useRomeDay(initialDay);
   const [selected, setSelected] = useState(initial ?? "");
-  const [profile, setProfile] = useState("");
   const [service, setService] = useState("");
   const [year, setYear] = useState("");
   const [notice, setNotice] = useState("");
   const current = bills.find((b) => b.id === selected);
-  const filtered = bills.filter(
-    (b) => (!profile || b.profileId === profile) && (!service || b.service === service),
-  );
+  const filtered = bills.filter((b) => !service || b.service === service);
   const { entries, count, net, refunds, suspended, trend } = history(filtered, today, year);
   const comparisons = entries.filter((e) => e.valid && !e.conflict && e.match);
   const scale = Math.max(1, ...comparisons.map((e) => Math.abs(e.match!.delta)));
-  const profiles = new Map(bills.map((b) => [b.profileId, b.profile]));
   const years = Array.from(
     new Set(bills.flatMap((b) => (b.period ? [new Date(b.period.end).getUTCFullYear()] : []))),
   );
   return (
     <div className="space-y-4 text-sm leading-6 wrap-anywhere">
       {!!bills.length && (
-        <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-3">
-          {profiles.size > 1 && (
-            <label className="col-span-2 min-w-0 font-semibold sm:col-span-1">
-              Profilo
-              <select className={field} value={profile} onChange={(e) => setProfile(e.target.value)}>
-                <option value="">Tutti</option>
-                {[...profiles].map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+        <div className="grid grid-cols-2 items-end gap-2">
           <label className="min-w-0 font-semibold">
             Servizio
             <select className={field} value={service} onChange={(e) => setService(e.target.value)}>
@@ -383,14 +368,13 @@ export default function SavingsHistory({
             userId={userId}
             onFinish={() => {
               setSelected("");
-              setProfile("");
               setService("");
               setYear("");
               setNotice("Storico aggiornato.");
             }}
           />
         )}
-        <Link className={link} href="/analyze">
+        <Link className={link} href={profileId ? "/analyze?profile=" + encodeURIComponent(profileId) : "/analyze"}>
           Analizza un’altra bolletta →
         </Link>
         <details>

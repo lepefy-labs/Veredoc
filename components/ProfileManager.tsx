@@ -61,13 +61,13 @@ export default function ProfileManager({ profiles, variant = "section" }: { prof
         onChange={(e) => setLabel(e.target.value)}
         maxLength={60}
         placeholder="Es. Mamma, Casa Milano, Negozio"
-        className="w-full rounded-lg border border-line px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-brand"
+        className="min-h-11 min-w-0 w-full rounded-lg border border-line px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-brand"
         aria-label="Nome profilo"
       />
       <select
         value={kind}
         onChange={(e) => setKind(e.target.value as ProfileKind)}
-        className="rounded-lg border border-line px-3 py-2 text-sm text-ink bg-white focus-visible:outline-2 focus-visible:outline-brand"
+        className="min-h-11 min-w-0 rounded-lg border border-line px-3 py-2 text-sm text-ink bg-white focus-visible:outline-2 focus-visible:outline-brand"
         aria-label="Tipo profilo"
       >
         {Object.entries(KIND_LABELS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
@@ -75,7 +75,7 @@ export default function ProfileManager({ profiles, variant = "section" }: { prof
       <button
         type="submit"
         disabled={loading || !label.trim()}
-        className="rounded-lg bg-brand text-white px-4 py-2 text-sm font-semibold disabled:opacity-50"
+        className="min-h-11 min-w-0 rounded-lg bg-brand text-white px-4 py-2 text-sm font-semibold disabled:opacity-50"
       >
         {loading ? "Creazione…" : "Crea"}
       </button>
@@ -87,7 +87,7 @@ export default function ProfileManager({ profiles, variant = "section" }: { prof
     <button
       type="button"
       onClick={() => setOpen((value) => !value)}
-      className="shrink-0 inline-flex items-center justify-center px-4 py-2 rounded-lg border border-brand text-brand text-sm font-semibold hover:bg-brand-soft"
+      className="min-h-11 min-w-0 shrink-0 inline-flex items-center justify-center px-4 py-2 rounded-lg border border-brand text-brand text-sm font-semibold hover:bg-brand-soft"
     >
       {open ? "Chiudi" : "+ Nuovo profilo"}
     </button>

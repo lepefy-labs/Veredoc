@@ -9,7 +9,8 @@ const action = "inline-flex min-h-11 items-center justify-center rounded-lg px-3
 const monthName = new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric", timeZone: "UTC" });
 const modes = ["Elenco", "Mese", "Completate"] as const;
 
-export default function Agenda({ userId, lists, documents, initialDay }: {
+export default function Agenda({ userId, lists, documents, initialDay, profileId }: {
+  profileId?: string;
   userId: string; lists: DatedList[]; documents: DocumentDates[]; initialDay: string;
 }) {
   const today = useRomeDay(initialDay);
@@ -143,7 +144,7 @@ export default function Agenda({ userId, lists, documents, initialDay }: {
         <summary className="cursor-pointer py-3 text-sm font-semibold text-brand">Altre proposte ({pending.length - 3})</summary>
         {pending.slice(3).map(documentCard)}
       </details>}
-      {!pending.length && <p className="text-sm text-muted">Nessuna nuova data rilevata. <a className="font-semibold text-brand underline" href="/analyze">Analizza un documento</a></p>}
+      {!pending.length && <p className="text-sm text-muted">Nessuna nuova data rilevata. <a className="font-semibold text-brand underline" href={profileId ? "/analyze?profile=" + encodeURIComponent(profileId) : "/analyze"}>Analizza un documento</a></p>}
       {([[scheduled, "Date salvate"], [manual, "Aggiungi una data manualmente"]] as const).map(([rows, title]) => {
         if (!rows.length) return null;
         return <details key={String(title)} className="space-y-2">

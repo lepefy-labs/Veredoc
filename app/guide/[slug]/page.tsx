@@ -57,7 +57,7 @@ const relatedSlugs: Readonly<Record<string, readonly string[]>> = {
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ da?: string | string[]; modalita?: string | string[]; bozza?: string }>;
+  searchParams: Promise<{ da?: string | string[]; modalita?: string | string[]; profilo?: string; bozza?: string }>;
 };
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
@@ -83,14 +83,14 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 }
 
 export default async function PublicGuidePage({ params, searchParams }: Props) {
-  const [{ slug }, { da, modalita, bozza }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { da, modalita, bozza, profilo }] = await Promise.all([params, searchParams]);
   const plan = praticheEnabled() && plans.find(p => p.slug === slug);
   if (plan) {
-    const identity = planKey(plan);
+    const identity = { ...planKey(plan), profileId: profilo };
     const [account, guides] = await Promise.all([checklistAccount(identity), publicGuides()]);
     return <main className="public-guide-print mx-auto w-full max-w-4xl flex-1 px-4 pt-4 pb-24 sm:px-6 print:p-0">
       <Link href="/guide" className="inline-flex min-h-11 items-center font-semibold text-brand print:hidden">← Tutte le guide</Link>
-      <ChecklistSession key={slug} identity={identity} account={account} path={null} titles={[]} transfer={bozza === "1"}>
+      <ChecklistSession key={JSON.stringify(identity)} identity={identity} account={account} path={null} titles={[]} transfer={bozza === "1"}>
         <PlanBuilder guides={guides.map(g => g.slug)} />
       </ChecklistSession>
     </main>;
@@ -100,7 +100,8 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
   const path = item.path;
   const checks = item.checks;
   const caf = supportsCaf(item) && (da === "caf" || modalita === "caf");
-  const identity: ChecklistKey = { slug, edition: item.versionId, mode: caf ? "caf" : "guide" };
+  const profileParam = profilo ? "&profilo=" + encodeURIComponent(profilo) : "";
+  const identity: ChecklistKey = { profileId: profilo, slug, edition: item.versionId, mode: caf ? "caf" : "guide" };
   const account = path && checks ? await checklistAccount(identity) : null;
   const withDecision = (checklist: ReactNode) => {
     const help = <GuideAssistant slug={item.slug} scope={{ live: item.live, edition: item.versionId, title: item.title, rows: guideEvidence(item.guide, checks), path }} />;
@@ -129,7 +130,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
       <main className="public-guide-print mx-auto w-full max-w-3xl flex-1 px-4 pb-24 pt-5 sm:px-6 sm:pt-8 print:max-w-none print:p-0">
         <nav aria-label="Percorso" className="flex flex-wrap justify-between gap-x-4 text-sm font-semibold text-brand print:hidden">
           <Link className="inline-flex min-h-11 items-center underline" href="/guide">Tutte le guide</Link>
-          <Link className="inline-flex min-h-11 items-center underline" href={"/guide/" + slug}>Faccio da solo su INPS →</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href={"/guide/" + slug + profileParam.replace("&", "?")}>Faccio da solo su INPS →</Link>
         </nav>
         <div className="vd-hero rounded-3xl border border-line p-4 sm:p-6 print:border-0 print:bg-none print:p-0">
           <h1 className="text-2xl font-bold tracking-tight sm:text-4xl print:text-2xl">Prepara l’appuntamento ISEE al CAF</h1>
@@ -147,7 +148,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         <section className="mt-6 rounded-xl border border-line bg-white p-5 print:hidden">
           <h2 className="text-lg font-semibold">Preferisci presentare la DSU online?</h2>
           <p className="mt-2 text-sm leading-6">La pratica guidata ti aiuta a seguire i passaggi della DSU. Il promemoria per il CAF resta separato.</p>
-          <Link href={"/pratiche/" + item.slug + "?da=" + entryPoint} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">Continua con la checklist</Link>
+          <Link href={"/pratiche/" + item.slug + "?da=" + entryPoint + profileParam} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline">Continua con la checklist</Link>
         </section>
       </main>
     );
@@ -191,7 +192,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-balance text-ink min-[375px]:text-3xl sm:text-4xl">{item.title}</h1>
         <p className="mt-2 leading-6 text-ink sm:leading-7">{item.description}</p>
         {supportsCaf(item) && (
-          <Link href={cafPath} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-brand/30 bg-white px-4 py-3 text-brand-dark hover:underline print:hidden">
+          <Link href={cafPath + profileParam} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-brand/30 bg-white px-4 py-3 text-brand-dark hover:underline print:hidden">
             <strong>Hai un appuntamento al CAF?</strong>
             <span className="font-semibold">Prepara il promemoria →</span>
           </Link>
@@ -255,7 +256,7 @@ export default async function PublicGuidePage({ params, searchParams }: Props) {
                 ? "Guarda un esempio gratuito di costi e consumi. Per usare la tua bolletta potrai accedere dopo."
                 : "La pratica guidata ti aiuta a seguire i passaggi nell’account. La lista dei documenti della guida si salva separatamente."}
             </p>
-            <Link href={isBillGuide ? "/analisi?tipo=bolletta" : `/pratiche/${item.slug}?da=${entryPoint}`} prefetch={false} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+            <Link href={isBillGuide ? "/analisi?tipo=bolletta" : `/pratiche/${item.slug}?da=${entryPoint}${profileParam}`} prefetch={false} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
               {isBillGuide ? "Vai all’analisi della bolletta" : "Continua con la checklist"}
             </Link>
           </section>}

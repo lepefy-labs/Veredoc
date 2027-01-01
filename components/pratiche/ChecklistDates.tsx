@@ -43,9 +43,7 @@ export function DateLabel({ event }: { event: DateEvent }) {
   </time>;
 }
 
-export function listAnchor(key: ChecklistKey) {
-  return `lista-${key.edition}-${key.mode}`;
-}
+export { listAnchor } from "@/lib/pratiche/checklist-state";
 
 export function ChecklistDates({ item, userId, today, editable }: {
   item: DatedList | DocumentDates; userId: string; today: string; editable: boolean;

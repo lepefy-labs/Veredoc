@@ -8,7 +8,7 @@ import { buildLoginRedirectPath } from "@/lib/security/redirect";
 import type { GuidePath } from "@/lib/pratiche/guide-paths";
 import type { ChecklistSchedule } from "@/lib/pratiche/checklist-schedule";
 import { ChecklistDates, listAnchor, useRomeDay } from "./ChecklistDates";
-import { outcomeLabels, checklistUrl, emptyChecklist, parseChecklist, type ChecklistAccount, type ChecklistKey, type ChecklistProgress, type ChecklistState } from "@/lib/pratiche/checklist-state";
+import { outcomeLabels, checklistUrl, emptyChecklist, parseChecklist, type FamilyProfile, type ChecklistAccount, type ChecklistKey, type ChecklistProgress, type ChecklistState } from "@/lib/pratiche/checklist-state";
 
 type Options = {
   identity: ChecklistKey;
@@ -36,7 +36,7 @@ export function useGuestItems(items: ChecklistState["items"]) {
 }
 const button = "inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60";
 const link = "inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4";
-const transferKey = (key: ChecklistKey) => "veredoc:transfer:" + key.edition + ":" + key.mode;
+const transferKey = (key: ChecklistKey) => "veredoc:transfer:" + key.edition + ":" + key.mode + (key.profileId ? ":" + key.profileId : "");
 
 export function ChecklistSession({ identity, account, path, titles, transfer, children }: Options & { children: ReactNode }) {
   const [state, setState] = useState<ChecklistState>(() =>
@@ -60,6 +60,21 @@ export function ChecklistSession({ identity, account, path, titles, transfer, ch
 
   const update = useCallback((patch: Partial<ChecklistState>) => setState(old => ({ ...old, ...patch })), []);
   return <Context.Provider value={{ identity, account, state, update }}>
+    {account && account !== "unavailable" && account.profiles.length > 1 &&
+      <label className="mb-4 flex items-center gap-3 rounded-xl bg-brand-soft p-3 font-semibold text-brand-dark">
+        Lista per
+        <select aria-label="Lista per" className="min-h-11 min-w-0 flex-1 truncate rounded-lg border border-line bg-white px-2"
+          value={identity.profileId ?? account.profiles.find(p => p.isDefault)?.id}
+          onChange={event => {
+            const target = account.profiles.find(p => p.id === event.target.value);
+            if (!target) return;
+            if (JSON.stringify(state) !== JSON.stringify(account.saved?.state ?? emptyChecklist(identity))
+              && !window.confirm("Cambiare profilo? Le modifiche non salvate andranno perse.")) return;
+            window.location.assign(checklistUrl({ ...identity, profileId: target.isDefault ? undefined : target.id }));
+          }}>
+          {account.profiles.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+      </label>}
     {draft && <section aria-label="Scelte prima dell’accesso" className="mt-4 rounded-xl border border-brand/30 bg-brand-soft p-4 text-sm print:hidden">
       <h2 className="font-bold">Riprendi le scelte fatte prima dell’accesso</h2>
       <p className="mt-1">Puoi riportarle in questa pagina. Sostituiranno le scelte visualizzate. La copia nell’account cambierà solo quando salvi.</p>
@@ -128,6 +143,9 @@ export function SaveChecklist({ items }: { items: ChecklistState["items"] }) {
 
   return <div id="salva-lista" className="mt-5 scroll-mt-24 rounded-xl border border-brand/20 bg-brand-soft p-4 text-sm leading-6 print:hidden">
     <h3 className="font-bold text-ink">Riprendi da qualsiasi dispositivo</h3>
+    {account && account !== "unavailable" && account.profiles.length > 1 && <p className="font-semibold wrap-anywhere">
+      Profilo · {account.profiles.find(p => identity.profileId ? p.id === identity.profileId : p.isDefault)?.label}
+    </p>}
     {!account ? <>
       <p>Accedi per salvare risposte e spunte. Per il passaggio le scelte restano temporaneamente in questa scheda.</p>
       <button type="button" className={button + " mt-2"} onClick={login}>Accedi per salvare la lista</button>
@@ -209,11 +227,29 @@ function ChecklistSummary({ progress, caf }: { progress: ChecklistProgress; caf:
   </>;
 }
 
-export function DashboardChecklists({ userId, lists, initialDay }: { userId: string; lists: DashboardItem[]; initialDay: string }) {
+export function DashboardChecklists({ userId, lists, initialDay, profiles }: { profiles: FamilyProfile[]; userId: string; lists: DashboardItem[]; initialDay: string }) {
   const router = useRouter();
   const today = useRomeDay(initialDay);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  async function move(item: DashboardItem, moveTo: string) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/pratiche/checklists", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-checklist-account": userId },
+        body: JSON.stringify({ ...item.key, revision: item.revision, moveTo }),
+      });
+      if (!response.ok) {
+        setError(response.status === 409 ? "Lista cambiata o già presente nel profilo scelto. Nessuna lista sovrascritta." : "Spostamento non riuscito.");
+      } else setNotice("Lista spostata in " + profiles.find(p => p.id === moveTo)?.label);
+      router.refresh();
+    } catch { setError("Connessione non disponibile. Riprova."); }
+    finally { setBusy(false); }
+  }
   async function remove(item: DashboardItem) {
     if (!window.confirm("Eliminare questa checklist dall’account su tutti i dispositivi?")) return;
     setBusy(true);
@@ -229,6 +265,7 @@ export function DashboardChecklists({ userId, lists, initialDay }: { userId: str
   return <section id="checklist" aria-labelledby="checklist-title" className="scroll-mt-24">
     <h2 id="checklist-title" className="text-xl font-bold text-ink">Le mie checklist</h2>
     {error && <p role="alert" className="mt-2 text-danger-dark">{error}</p>}
+    <p role="status" className="text-sm font-bold text-brand-dark wrap-anywhere">{notice}</p>
     <ul className="mt-3 space-y-4">
       {lists.map((item) => <li key={item.revision} id={listAnchor(item.key)} tabIndex={-1} className="scroll-mt-24 rounded-2xl border border-line bg-white p-4 wrap-anywhere text-ink target:border-brand sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -237,6 +274,22 @@ export function DashboardChecklists({ userId, lists, initialDay }: { userId: str
             dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Rome",
           })}</time></p>
         </div>
+        {profiles.length > 1 && <details className="text-sm">
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold text-brand">Sposta la lista</summary>
+          <p>Le spunte, le risposte e i promemoria seguiranno la lista.</p>
+          <form className="mt-2 flex gap-2" onSubmit={event => {
+            event.preventDefault();
+            void move(item, String(new FormData(event.currentTarget).get("moveTo")));
+          }}>
+            <select name="moveTo" required defaultValue="" aria-label="Profilo di destinazione"
+              className="min-h-11 min-w-0 flex-1 truncate rounded-lg border border-line px-2 text-base">
+              <option value="" disabled>Scegli profilo</option>
+              {profiles.filter(p => item.key.profileId ? p.id !== item.key.profileId : !p.isDefault)
+                .map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+            <button type="submit" className={button} disabled={busy}>Sposta</button>
+          </form>
+        </details>}
         <ChecklistDates item={item} userId={userId} today={today} editable={!!item.progress} />
         {item.progress ? <ChecklistSummary progress={item.progress} caf={item.key.mode === "caf"} />
           : <p className="mt-2 text-sm text-muted">{item.title ? "Versione non più compatibile. " : ""}Cerca una guida aggiornata per preparare una nuova lista.</p>}

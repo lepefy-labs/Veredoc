@@ -1330,3 +1330,77 @@ test("@mobile fase 40 · priorità CAF, anni separati, esito salvato e riapertur
   await page.reload();
   await expect(page.getByRole("button",{name:"Ho concluso",exact:true})).toHaveAttribute("aria-pressed","true");
 });
+
+test("@mobile fase 44 · liste CAF indipendenti e spostamento protetto in famiglia", async ({ page }) => {
+  const slug = await createPublishedFixture("pv_isee_1", "preparazione-dsu-isee");
+  test.setTimeout(45000);
+  const email = uniqueEmail("famiglia");
+  await register(page, email);
+  await login(page, email);
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.getByRole("link", { name: "Famiglia →", exact: true }).click();
+  await page.getByRole("button", { name: "+ Nuovo profilo" }).click();
+  await page.getByLabel("Nome profilo").fill("Giulia");
+  await page.getByRole("button", { name: "Crea", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Giulia" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const owner = await prisma.user.findUniqueOrThrow({ where: { email }, include: { profiles: true } });
+  const member = owner.profiles.find(p => p.label === "Giulia")!;
+  const main = owner.profiles.find(p => p.isDefault)!;
+  await page.goto("/guide/" + slug + "?modalita=caf");
+  const save = async (choice: string) => {
+    await page.getByLabel("Giacenza media").selectOption(choice);
+    await page.getByRole("button", { name: "Salva la lista nell’account" }).click();
+    await expect(page.getByText("Lista salvata nell’account.")).toBeVisible();
+  };
+  await save("missing");
+  await page.goto("/dashboard");
+  const card = page.locator("#lista-pv_isee_1-caf");
+  const due = beforeDeadline(todayInRome(), -3);
+  await card.getByRole("button", { name: "Aggiungi scadenza o promemoria" }).click();
+  await card.getByLabel("Scadenza", { exact: true }).fill(due);
+  await card.getByRole("button", { name: "Salva date" }).click();
+  await expect(card.getByRole("button", { name: "Modifica date" })).toBeVisible();
+  await card.getByText("Sposta la lista").click();
+  await card.getByLabel("Profilo di destinazione").selectOption(member.id);
+  await card.getByRole("button", { name: "Sposta", exact: true }).click();
+  const moved = page.locator("#lista-pv_isee_1-caf-" + member.id);
+  await expect(moved).toContainText("Giulia");
+  await expect(moved.locator('time[datetime="' + due + '"]')).toBeVisible();
+  await expect(card).toHaveCount(0);
+  expect((await page.request.delete("/api/profiles/" + member.id)).status()).toBe(409);
+  await page.goto("/guide/" + slug + "?modalita=caf&profilo=" + member.id);
+  await expect(page.getByLabel("Giacenza media")).toHaveValue("missing");
+  await page.getByRole("combobox", { name: "Lista per", exact: true }).selectOption(main.id);
+  await expect(page).toHaveURL(/modalita=caf$/);
+  await save("ready");
+  await page.goto("/dashboard");
+  await expect(card).toBeVisible();
+  await expect(moved).toBeVisible();
+  const row = await prisma.savedChecklist.findFirstOrThrow({where:{profileId:member.id}});
+  const transfer = (moveTo: string) => page.request.patch("/api/pratiche/checklists", {
+    headers: { "x-checklist-account": owner.id },
+    data: { slug, edition: row.edition, mode: row.mode, revision: row.revision, profileId:member.id, moveTo },
+  });
+  expect((await transfer(main.id)).status()).toBe(409);
+  expect((await transfer("non-autorizzato")).status()).toBe(403);
+  await page.getByLabel("Filtra per profilo").selectOption(member.id);
+  await expect(page).toHaveURL("/dashboard?profilo=" + member.id);
+  await expect(card).toHaveCount(0);
+  await expect(moved).toContainText("Giacenza media");
+  await expect(page.getByRole("link", { name: "Apri l’archivio" })).toHaveAttribute("href", "/dashboard/documenti?profilo=" + member.id);
+  await page.goto("/dashboard/risparmi?profilo=" + member.id);
+  await expect(page.getByLabel("Filtra per profilo")).toHaveValue(member.id);
+  const practice = await createPublishedFixture();
+  await page.goto("/pratiche/" + practice + "?profilo=" + member.id);
+  await expect(page.locator("#practice-profile")).toHaveValue(member.id);
+  await page.getByRole("button", { name: "Avvia la checklist" }).click();
+  await expect(page).toHaveURL(/\/pratiche\/caso\//);
+  await page.goto("/dashboard?profilo=" + member.id);
+  const activity = page.getByRole("article", { name: "Pratica da riprendere" });
+  await expect(activity).toContainText("Giulia");
+  await page.getByLabel("Filtra per profilo").selectOption(main.id);
+  await expect(page).toHaveURL("/dashboard?profilo=" + main.id);
+  await expect(activity).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Scadenze e promemoria" })).toHaveCount(0);
+});

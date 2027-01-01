@@ -107,7 +107,9 @@ export default function GoalBoard({
   initialDay,
   tracking,
   guides,
+  query = "",
 }: {
+  query?: string;
   tracking: { count: number; net: number; refunds: number; suspended: number };
   goals: Goal[];
   initialDay: string;
@@ -162,7 +164,7 @@ export default function GoalBoard({
             <Link
               prefetch={false}
               className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline"
-              href={destination[1]}
+              href={destination[1] + (filter === "practices" || filter === "documents" ? query : "")}
             >
               {destination[0]}
             </Link>
@@ -171,7 +173,7 @@ export default function GoalBoard({
         {(filter === "savings" || (filter === "all" && tracking.suspended > 0)) && (
           <Link
             prefetch={false}
-            href="/dashboard/risparmi"
+            href={"/dashboard/risparmi" + query}
             className="block rounded-2xl border border-teal-200 bg-mint p-4 text-sm leading-6 text-pine"
           >
             <span className="block text-lg font-bold">I miei risparmi →</span>

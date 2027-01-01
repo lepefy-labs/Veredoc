@@ -53,7 +53,7 @@ export default async function AccountPage() {
         label: true,
         kind: true,
         isDefault: true,
-        _count: { select: { documents: { where: { status: { not: AnalysisStatus.DELETED } } } } },
+        _count: { select: { cases: true, lists: true, documents: { where: { status: { not: AnalysisStatus.DELETED } } } } },
       },
     }),
   ]);
@@ -111,6 +111,7 @@ export default async function AccountPage() {
               label: profile.label,
               kind: profile.kind,
               isDefault: profile.isDefault,
+              linked: profile._count.cases + profile._count.lists,
               documentCount: profile._count.documents,
             }))}
           />

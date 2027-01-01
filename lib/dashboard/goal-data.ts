@@ -5,7 +5,7 @@ import { DOCUMENTO_LABEL } from "@/lib/config/constants";
 import { euros, reportReview } from "@/lib/ai/report-review";
 import { savingsView } from "@/lib/insights/savings";
 import { outcomes } from "@/lib/insights/outcome";
-import { checklistUrl } from "@/lib/pratiche/checklist-state";
+import { checklistUrl, listAnchor } from "@/lib/pratiche/checklist-state";
 import type { dashboardChecklists } from "@/lib/pratiche/saved-checklists";
 import type { BollettaAnalysis } from "@/types/bolletta";
 import type { DocumentDates } from "./agenda";
@@ -14,11 +14,11 @@ import { latestBills, type Goal } from "./goals";
 
 type Index = Awaited<ReturnType<typeof readReviewIndex>>;
 
-export async function activeAnalyses(userId: string): Promise<Goal[]> {
+export async function activeAnalyses(userId: string, profileId?: string): Promise<Goal[]> {
   const rows = await prisma.document.findMany({
     where: {
       userId,
-      deletedAt: null,
+      profileId, deletedAt: null,
       status: { in: ["ERROR", "PROCESSING", "PENDING", "AWAITING_CONFIRMATION"] },
     },
     select: { id: true, type: true, status: true, createdAt: true },
@@ -121,7 +121,7 @@ export function personalGoals(
   const goals: Goal[] = [];
   for (const list of lists) {
     const { progress: p, key, schedule } = list;
-    const anchor = "lista-" + key.edition + "-" + key.mode;
+    const anchor = listAnchor(key);
     const base = {
       key: anchor,
       title: (list.title ?? "Guida non più disponibile") + (p?.year ? " · " + p.year : ""),

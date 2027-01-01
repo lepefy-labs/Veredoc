@@ -46,7 +46,7 @@ export default async function DocumentsPage({ searchParams }: {
     count[row.review.kind]++;
     counts.set(row.profileId, count);
   }
-  const documentsCount = profiles.reduce((total, profile) => total + profile._count.documents, 0);
+  const documentsCount = profiles.find(p => p.id === query.profilo)?._count.documents ?? profiles.reduce((total, profile) => total + profile._count.documents, 0);
   const profileOptions = profiles.map(({ id, label, kind, isDefault }) => ({ id, label, kind, isDefault }));
   const dashboardProfiles = profiles.map(({ id, label, kind, isDefault, _count }) => {
     const sample = insightDocuments?.get(id) ?? [];
@@ -66,6 +66,7 @@ export default async function DocumentsPage({ searchParams }: {
   return (
     <main className="min-h-screen px-4 pb-28 pt-6 sm:py-10">
       <div className="mx-auto max-w-4xl space-y-6 sm:space-y-8">
+        {selected && <Link className="inline-flex min-h-11 items-center font-semibold text-brand wrap-anywhere" href={"/dashboard?profilo=" + encodeURIComponent(selected.id)}>← Dashboard · {selected.label}</Link>}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-ink">Documenti</h1>

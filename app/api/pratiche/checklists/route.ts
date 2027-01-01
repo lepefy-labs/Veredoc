@@ -31,7 +31,27 @@ async function change(request: Request) {
       return failure("Lista non valida.", 400);
     }
     const key: ChecklistKey = { slug, edition, mode };
-    const owner = { userId: user.userId, ...key };
+    const { profileId, moveTo } = body;
+    if (profileId !== undefined && (typeof profileId !== "string" || !profileId)) return failure("Profilo non valido.", 400);
+    const profile = await prisma.analysisProfile.findFirst({
+      where: { userId: user.userId, ...(profileId ? { id: profileId } : { isDefault: true }) },
+      select: { id: true },
+    });
+    if (!profile) return failure("Profilo non disponibile.", 403);
+    const owner = { userId: user.userId, ...key, profileId: profile.id };
+    if (request.method === "PATCH" && moveTo !== undefined) {
+      if (!revision || typeof moveTo !== "string" || moveTo === profile.id || state !== undefined || body.schedule !== undefined)
+        return failure("Scegli un altro profilo.", 400);
+      const target = await prisma.analysisProfile.findFirst({
+        where: { userId: user.userId, id: moveTo }, select: { id: true },
+      });
+      if (!target) return failure("Profilo non disponibile.", 403);
+      const result = await prisma.savedChecklist.updateMany({
+        where: { ...owner, revision },
+        data: { profileId: target.id, revision: randomUUID(), updatedAt: new Date() },
+      });
+      return result.count ? new NextResponse(null, { status: 204 }) : conflict();
+    }
     if (request.method === "DELETE") {
       // Owners may remove a checklist even after the guide is retired.
       if (!revision) return failure("Versione mancante.", 400);
@@ -67,6 +87,7 @@ async function change(request: Request) {
     return NextResponse.json(saved, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return conflict();
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") return conflict();
     if (missingChecklistTable(error)) return failure("Salvataggio non disponibile.", 503);
     return apiError(error);
   }

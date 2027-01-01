@@ -57,6 +57,11 @@ export default function PrivacyPage() {
                 In questa fase non raccogliamo allegati amministrativi.
               </li>
               <li>
+                <strong>Profili familiari.</strong> Le etichette dei profili collegano pratiche, liste, documenti,
+                scadenze e risparmi al tuo account. Non creano accessi separati. Usa solo dati che puoi gestire
+                e preferisci soprannomi. Gli avvisi email restano associati al tuo indirizzo.
+              </li>
+              <li>
                 <strong>Checklist delle guide.</strong> Se scegli di salvarle nel tuo account, conserviamo
                 la guida, le risposte al percorso, le scelte sui documenti, l’eventuale anno della DSU, lo stato che indichi per il tuo obiettivo, le eventuali date personali e la data di aggiornamento
                 per permetterti di riprenderle su altri dispositivi. Se accedi da una guida, la scheda

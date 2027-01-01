@@ -35,6 +35,7 @@ test("@mobile fase 43 · dal cambio di piano allo storico, rettifiche e rimborsi
         },
       },
     });
+  const family = await prisma.analysisProfile.create({ data: { userId, label: "Casa comune", kind: "HOUSEHOLD" } });
   const first = await make("03", 31, 0.3),
     second = await make("04", 30, 0.2),
     third = await make("05", 31, 0.4);
@@ -53,6 +54,15 @@ test("@mobile fase 43 · dal cambio di piano allo storico, rettifiche e rimborsi
   await expect(records).toContainText("10,00 € in meno");
   await page.reload();
   await expect(records).toContainText("10,00 € in meno");
+  const filter = page.getByLabel("Filtra per profilo");
+  await filter.selectOption(family.id);
+  await expect(page).toHaveURL("/dashboard/risparmi?profilo=" + family.id);
+  await expect(page.locator("main")).not.toContainText("10,00 € in meno");
+  await expect(current).toHaveCount(0);
+  await filter.selectOption(profileId);
+  await expect(records).toContainText("10,00 € in meno");
+  await filter.selectOption("");
+  await expect(page).toHaveURL("/dashboard/risparmi");
   const doc = await prisma.document.findUniqueOrThrow({ where: { id: second.id } });
   expect(doc.agenda).toMatchObject({ ...dates, outcome: "clear", tracking: { baseline: first.id, refund: 0 } });
   const [row] = await prisma.$queryRaw<

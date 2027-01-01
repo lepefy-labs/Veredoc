@@ -73,7 +73,7 @@ export function GuideYear({ current }: { current: number }) {
       </div>
       <p className="mt-1 text-xs leading-5 print:hidden">
         {saved
-          ? "L’account conserva una lista per percorso. Cambiando anno controlla anche le date salvate."
+          ? "Ogni profilo conserva una lista per percorso. Cambiando anno controlla anche le date salvate."
           : "Per ritrovare le spunte su questo dispositivo riseleziona lo stesso anno."}
       </p>
     </section>

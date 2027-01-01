@@ -67,6 +67,13 @@ export async function DELETE(
   let result: { ok: true } | { ok: false; active: number };
   try {
     result = await prisma.$transaction(async (tx) => {
+    // Prevent new case references between the ownership checks and deletion.
+    await tx.$queryRaw`SELECT id FROM "AnalysisProfile" WHERE id = ${profile.id} AND "userId" = ${userId} FOR UPDATE`;
+    const linked = await tx.analysisProfile.findUnique({
+      where: { id: profile.id },
+      select: { _count: { select: { cases: true, lists: true } } },
+    });
+    if (linked && (linked._count.cases || linked._count.lists)) return { ok: false as const, active: -1 };
     const active = await tx.document.count({
       where: { profileId: profile.id, status: { not: AnalysisStatus.DELETED } },
     });
@@ -92,7 +99,7 @@ export async function DELETE(
 
   if (!result.ok) {
     return NextResponse.json({
-      error: result.active > 0
+      error: result.active < 0 ? "Il profilo contiene pratiche o checklist salvate." : result.active > 0
         ? "Il profilo contiene documenti: spostali in un altro profilo o eliminali prima di eliminare il profilo."
         : "Impossibile eliminare il profilo.",
     }, { status: 409 });

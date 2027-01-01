@@ -1,3 +1,5 @@
+import FamilySwitch from "@/components/FamilySwitch";
+import { familyScope } from "@/lib/dashboard/family";
 import {energyBills} from "@/lib/dashboard/savings-history";
 import {history} from "@/lib/insights/realized";
 import GoalBoard from "@/components/GoalBoard";
@@ -8,6 +10,7 @@ import { agendaDocuments } from "@/lib/dashboard/agenda-documents";
 import Link from "next/link";
 import { visibleModules } from "@/lib/cms/modules";
 import { redirect } from "next/navigation";
+import { publicGuides } from "@/lib/pratiche/public-guides";
 import GuideSearchForm from "@/components/pratiche/GuideSearchForm";
 import { DashboardChecklists } from "@/components/pratiche/ChecklistAccount";
 import { dashboardChecklists } from "@/lib/pratiche/saved-checklists";
@@ -24,9 +27,9 @@ import { OPEN_PRACTICE_STATUSES, PRACTICE_STATUS_LABELS } from "@/lib/pratiche/s
 
 const textLink = "inline-flex min-h-11 items-center font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
-async function recentCases(userId: string) {
+async function recentCases(userId: string, profileId?: string) {
   const items = await prisma.userCase.findMany({
-    where: { userId, status: { in: OPEN_PRACTICE_STATUSES } },
+    where: { userId, profileId, status: { in: OPEN_PRACTICE_STATUSES } },
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take: 3,
     select: {
@@ -66,7 +69,7 @@ function nextAction(item: Awaited<ReturnType<typeof recentCases>>[number]) {
   }
 }
 
-function ReviewQueue({ index }: { index: Awaited<ReturnType<typeof readReviewIndex>> }) {
+function ReviewQueue({ index, suffix }: { suffix: string; index: Awaited<ReturnType<typeof readReviewIndex>> }) {
   const checks = index.filter((item) => item.review?.kind === "verifica");
   const missing = index.filter((item) => item.review?.kind === "incompleti");
   if (!checks.length && !missing.length) return null;
@@ -77,7 +80,7 @@ function ReviewQueue({ index }: { index: Awaited<ReturnType<typeof readReviewInd
     <section id="controlli" aria-label="Analisi da controllare" className="scroll-mt-24 rounded-2xl border border-line bg-white text-ink">
       <div className="flex flex-wrap items-center justify-between gap-x-4 px-4 pt-4 sm:px-5">
         <h2 className="text-xl font-bold">{checks.length ? "Analisi da verificare" : "Analisi con dati incompleti"}</h2>
-        <Link prefetch={false} href={"/dashboard/documenti?filtro=" + (checks.length ? "verifica" : "incompleti")} className={textLink}>
+        <Link prefetch={false} href={"/dashboard/documenti?filtro=" + (checks.length ? "verifica" : "incompleti") + suffix} className={textLink}>
           {checks.length ? "Da verificare" : "Dati incompleti"} ({priority.length}) →
         </Link>
       </div>
@@ -102,24 +105,25 @@ function ReviewQueue({ index }: { index: Awaited<ReturnType<typeof readReviewInd
         })}
       </ul>
       {!!checks.length && !!missing.length && <div className="border-t border-line px-4 py-1 text-sm sm:px-5">
-        <Link prefetch={false} href="/dashboard/documenti?filtro=incompleti" className={textLink}>Dati incompleti ({missing.length}) →</Link>
+        <Link prefetch={false} href={"/dashboard/documenti?filtro=incompleti" + suffix} className={textLink}>Dati incompleti ({missing.length}) →</Link>
       </div>}
     </section>
   );
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({searchParams}: {searchParams: Promise<{profilo?:string}>}) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
   const hasGuides = praticheEnabled();
   const userId = session.user.id;
+  const { profiles, profileId, query, selected } = await familyScope(userId, (await searchParams).profilo);
   const [index, documents, cases, lists, active] = await Promise.all([
-    readReviewIndex(userId),
-    agendaDocuments(userId),
-    hasGuides ? praticheSchemaReady().then((ready) => ready ? recentCases(userId) : []) : [],
-    hasGuides ? dashboardChecklists(userId) : [],
-    activeAnalyses(userId),
+    readReviewIndex(userId, undefined, false, profileId),
+    agendaDocuments(userId, profileId),
+    hasGuides ? praticheSchemaReady().then((ready) => ready ? recentCases(userId, profileId) : []) : [],
+    hasGuides ? dashboardChecklists(userId, profileId, profiles.length > 1) : [],
+    activeAnalyses(userId, profileId),
   ]);
   const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "Europe/Rome" });
   const today = todayInRome();
@@ -143,7 +147,14 @@ export default async function DashboardPage() {
   const guideSearch = hasGuides && (
     <section aria-labelledby="start-guide">
       <h2 id="start-guide" className="scroll-mt-24 mb-3 text-xl font-bold text-ink">Inizia un percorso</h2>
-      <GuideSearchForm id="dashboard-search" />
+      {selected ? <div className="rounded-xl border border-line bg-white p-3">
+        <p className="mb-1 text-sm font-bold wrap-anywhere">Per {selected.label}</p>
+        <details><summary className={textLink + " cursor-pointer"}>Scegli una guida →</summary>
+          <ul className="divide-y divide-line">{(await publicGuides()).map(g => <li key={g.slug}>
+            <Link prefetch={false} href={"/guide/" + g.slug + query} className={textLink}>{g.title}</Link>
+          </li>)}</ul>
+        </details>
+      </div> : <GuideSearchForm id="dashboard-search" />}
       <Link href="/guide" className={textLink}>Sfoglia tutte le guide</Link>
     </section>
   );
@@ -153,25 +164,26 @@ export default async function DashboardPage() {
         <p className="vd-kicker">Il tuo spazio</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-4xl">{empty?"Cosa devi risolvere?":"I tuoi obiettivi"}</h1>
         {empty&&<p className="mt-2 leading-6">Inizia da una pratica o da un documento. Qui ritroverai i prossimi passi e le date da ricordare.</p>}
+        <FamilySwitch profiles={profiles} profileId={profileId} />
       </header>
-      {!empty&&<GoalBoard tracking={{count,net,refunds,suspended}} goals={goals} guides={hasGuides} initialDay={today}/>}
+      {!empty&&<GoalBoard key={"goals" + query} query={query} tracking={{count,net,refunds,suspended}} goals={goals} guides={hasGuides} initialDay={today}/>}
       <nav aria-label="Accessi rapidi" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-brand [&>a]:inline-flex [&>a]:min-h-11 [&>a]:grow [&>a]:items-center [&>a]:justify-center [&>a]:rounded-xl [&>a]:border [&>a]:border-line [&>a]:px-3">
-        <Link href="/analyze" className={empty?"bg-brand text-white":"bg-white"}>Analizza un documento</Link>
-        <Link href="/dashboard/documenti" className="bg-white">Apri l’archivio</Link>
+        <Link href={profileId ? "/analyze?profile=" + encodeURIComponent(profileId) : "/analyze"} className={empty?"bg-brand text-white":"bg-white"}>Analizza un documento</Link>
+        <Link href={"/dashboard/documenti" + query} className="bg-white">Apri l’archivio</Link>
         {hasGuides&&<a href="#start-guide" className="bg-white">Nuova pratica</a>}
         {lists.length>0&&<a href="#checklist" className="bg-white">Checklist ({lists.length})</a>}
         <a href="#scadenzario" className="bg-white">Calendario</a>
       </nav>
       {empty && guideSearch}
       {visibleModules(userId).length > 0 && <Link href="/cms" prefetch={false} className={textLink}>Centro editoriale →</Link>}
-      <Agenda userId={userId} lists={lists.map(({ key, title, revision, schedule }) => ({ key, title, revision, schedule }))}
+      <Agenda key={"agenda" + query} profileId={profileId} userId={userId} lists={lists.map(({ key, title, revision, schedule }) => ({ key, title, revision, schedule }))}
         documents={documents} initialDay={today} />
-      <ReviewQueue index={index} />
-      {lists.length > 0 && <DashboardChecklists userId={userId} lists={lists} initialDay={today} />}
+      <ReviewQueue suffix={query.replace("?", "&")} index={index} />
+      {lists.length > 0 && <DashboardChecklists key={"lists" + query} profiles={profiles} userId={userId} lists={lists} initialDay={today} />}
       {hasGuides && <section aria-label="Attività in corso">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <h2 className="text-xl font-bold text-ink">Attività in corso</h2>
-          <Link href="/pratiche/mie" className={textLink}>Le mie attività</Link>
+          <Link href={"/pratiche/mie" + query} className={textLink}>Le mie attività</Link>
         </div>
         {cases.length === 0 ? <p className="mt-2 rounded-xl border border-line bg-white p-4 text-sm text-muted">Qui ritrovi le pratiche che avvii da una guida.</p> :
           <ul className="mt-3 space-y-3">

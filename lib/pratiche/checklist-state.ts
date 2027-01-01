@@ -3,7 +3,7 @@ import { readResidence, residenceList, type ResidenceState } from "./residence-c
 import { preparationList } from "./preparation-list.ts";
 import type { GuidePath } from "./guide-paths.ts";
 
-export type ChecklistKey = { edition: string; slug: string; mode: "guide" | "caf" };
+export type ChecklistKey = { profileId?: string; edition: string; slug: string; mode: "guide" | "caf" };
 export const outcomeLabels = {
   more: "Mi hanno chiesto un’integrazione",
   waiting: "Attendo una risposta",
@@ -20,7 +20,8 @@ export type ChecklistState = {
   items: CafState | ResidenceState | string[];
 };
 export type SavedList = { state: ChecklistState; revision: string; updatedAt: string };
-export type ChecklistAccount = { userId: string; saved: SavedList | null } | null | "unavailable";
+export type FamilyProfile = { id: string; label: string; isDefault: boolean };
+export type ChecklistAccount = { profiles: FamilyProfile[]; userId: string; saved: SavedList | null } | null | "unavailable";
 
 export function emptyChecklist(key: ChecklistKey): ChecklistState {
   return {
@@ -30,7 +31,14 @@ export function emptyChecklist(key: ChecklistKey): ChecklistState {
 }
 
 export function checklistUrl(key: ChecklistKey) {
-  return "/guide/" + key.slug + (key.mode === "caf" ? "?modalita=caf" : "");
+  const query = new URLSearchParams();
+  if (key.mode === "caf") query.set("modalita", "caf");
+  if (key.profileId) query.set("profilo", key.profileId);
+  return "/guide/" + key.slug + (query.size ? "?" + query : "");
+}
+
+export function listAnchor(key: ChecklistKey) {
+  return "lista-" + key.edition + "-" + key.mode + (key.profileId ? "-" + key.profileId : "");
 }
 
 type ChecklistGroup = {
