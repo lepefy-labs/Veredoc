@@ -32,7 +32,12 @@ test("@mobile CMS · bozza privata, pubblicazione, modifica e ripresa della list
   const password = await bcrypt.hash(PASSWORD, 10);
   await prisma.user.upsert({
     where: { id: "e2e-editor" },
-    create: { id: "e2e-editor", email, password },
+    create: {
+      id: "e2e-editor",
+      email,
+      password,
+      profiles: { create: { label: "Io", kind: "PERSON", isDefault: true } },
+    },
     update: { email, password },
   });
   expect((await request.get(api)).status()).toBe(401);
