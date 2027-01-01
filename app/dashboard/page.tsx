@@ -1,3 +1,5 @@
+import {energyBills} from "@/lib/dashboard/savings-history";
+import {history} from "@/lib/insights/realized";
 import GoalBoard from "@/components/GoalBoard";
 import {activeAnalyses, personalGoals, savingsGoals} from "@/lib/dashboard/goal-data";
 import type {Goal} from "@/lib/dashboard/goals";
@@ -121,6 +123,7 @@ export default async function DashboardPage() {
   ]);
   const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "Europe/Rome" });
   const today = todayInRome();
+  const {count,net,refunds,suspended}=history(energyBills(index),today);
   const goals: Goal[] = [
     ...cases.map((item): Goal => ({
       key: "case-" + item.id,
@@ -151,7 +154,7 @@ export default async function DashboardPage() {
         <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-4xl">{empty?"Cosa devi risolvere?":"I tuoi obiettivi"}</h1>
         {empty&&<p className="mt-2 leading-6">Inizia da una pratica o da un documento. Qui ritroverai i prossimi passi e le date da ricordare.</p>}
       </header>
-      {!empty&&<GoalBoard goals={goals} guides={hasGuides} initialDay={today}/>}
+      {!empty&&<GoalBoard tracking={{count,net,refunds,suspended}} goals={goals} guides={hasGuides} initialDay={today}/>}
       <nav aria-label="Accessi rapidi" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-brand [&>a]:inline-flex [&>a]:min-h-11 [&>a]:grow [&>a]:items-center [&>a]:justify-center [&>a]:rounded-xl [&>a]:border [&>a]:border-line [&>a]:px-3">
         <Link href="/analyze" className={empty?"bg-brand text-white":"bg-white"}>Analizza un documento</Link>
         <Link href="/dashboard/documenti" className="bg-white">Apri l’archivio</Link>

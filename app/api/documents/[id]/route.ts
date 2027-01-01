@@ -102,13 +102,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!body || body.updatedAt !== doc.updatedAt.toISOString()) return conflict();
   if ("outcome" in body) {
     if (body.outcome !== null && !isOutcome(body.outcome)) return new NextResponse(null, {status:400});
-    const { dates, outcome } = splitAgenda(doc.agenda);
+    const { dates, outcome, tracking } = splitAgenda(doc.agenda);
     if (outcome !== body.previous) return conflict();
-    const agenda = body.outcome ? {...dates, outcome:body.outcome} : dates;
+    const agenda = { ...dates, ...(tracking ? {tracking}:{}), ...(body.outcome ? {outcome:body.outcome}:{}) };
     // Keep scheduled dates intact, even when another device edits the agenda.
     const saved = await prisma.document.updateMany({
       where: {...where, updatedAt:doc.updatedAt, agenda:{equals: doc.agenda === null ? Prisma.DbNull : doc.agenda as Prisma.InputJsonValue}},
-      data:{agenda: agenda ? agenda as Prisma.InputJsonObject : Prisma.DbNull, updatedAt:doc.updatedAt}
+      data:{agenda: Object.keys(agenda).length ? agenda as Prisma.InputJsonObject : Prisma.DbNull, updatedAt:doc.updatedAt}
     });
     if (!saved.count) return conflict();
     return NextResponse.json({saved:true});

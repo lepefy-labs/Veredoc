@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import Card from "@/components/ui/Card";
 import { BollettaAnalysis, OffertaMercato } from "@/types/bolletta";
@@ -79,6 +80,7 @@ export default function BollettaReport({ data, documentId, issues }: BollettaRep
       {isEnergy && <div id="risparmio" tabIndex={-1} className="scroll-mt-24">
         <PaymentHelp active={help} toggle={()=>setHelp(!help)} />
         {!help && <BollettaDecisionSummary view={comparison} />}
+        <Link prefetch={false} className="mt-2 inline-flex min-h-12 items-center rounded-xl bg-mint px-4 text-sm font-bold text-pine" href={"/dashboard/risparmi?id="+encodeURIComponent(documentId)+"#verifica"}>Verifica il risparmio o registra un rimborso →</Link>
       </div>}
 
       <Card>

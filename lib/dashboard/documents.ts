@@ -99,14 +99,16 @@ type InsightRow = {
   analysis: Prisma.JsonValue;
 };
 
-export async function readReviewIndex(userId: string, after?: { profileId: string; cursor: string }) {
-  const rows = await prisma.$queryRaw<(InsightRow & { profileLabel: string })[]>(Prisma.sql`
-    SELECT ${reviewColumns}, p.label AS "profileLabel"
+export async function readReviewIndex(userId: string, after?: { profileId: string; cursor: string }, energyOnly = false) {
+  const rows = await prisma.$queryRaw<(InsightRow & { profileLabel: string; tracking:unknown;revision:string; variable:number|null; sale:number|null })[]>(Prisma.sql`
+    SELECT ${reviewColumns}, p.label AS "profileLabel", d.xmin::text AS revision, d.agenda->'tracking' AS tracking,
+      d.analysis#>'{materia_energia,quota_variabile_eur}' AS variable, d.analysis#>'{materia_energia,totale_eur}' AS sale
     FROM "Document" d
     JOIN "AnalysisProfile" p ON p.id = d."profileId" AND p."userId" = d."userId"
     ${after ? Prisma.sql`JOIN "Document" anchor ON anchor.id = ${after.cursor} AND anchor."userId" = d."userId"` : Prisma.empty}
     WHERE d."userId" = ${userId} AND d.status = 'DONE' AND d."deletedAt" IS NULL
       AND jsonb_typeof(d.analysis) = 'object'
+      ${energyOnly ? Prisma.sql`AND d.type IN ('BOLLETTA_LUCE','BOLLETTA_GAS')` : Prisma.empty}
       ${after ? Prisma.sql`AND d."profileId" = ${after.profileId}
         AND (d."createdAt", d.id) < (anchor."createdAt", anchor.id)` : Prisma.empty}
     ORDER BY d."createdAt" DESC, d.id DESC

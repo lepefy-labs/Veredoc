@@ -31,7 +31,8 @@ export async function PATCH(request: Request) {
     const updated = await prisma.$executeRaw`
       UPDATE "Document" SET agenda = NULLIF(
         ${JSON.stringify(schedule ?? {})}::jsonb ||
-        CASE WHEN agenda ? 'outcome' THEN jsonb_build_object('outcome', agenda->'outcome') ELSE '{}'::jsonb END,
+        CASE WHEN agenda ? 'outcome' THEN jsonb_build_object('outcome', agenda->'outcome') ELSE '{}'::jsonb END ||
+        CASE WHEN agenda ? 'tracking' THEN jsonb_build_object('tracking', agenda->'tracking') ELSE '{}'::jsonb END,
         '{}'::jsonb)
       WHERE id = ${id} AND "userId" = ${userId} AND xmin::text = ${revision}
       AND status = 'DONE' AND "deletedAt" IS NULL`;

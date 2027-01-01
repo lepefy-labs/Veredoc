@@ -63,6 +63,9 @@ export default function PrivacyPage() {
                 del browser può conservare temporaneamente una bozza per il passaggio.
               </li>
               <li>
+                <strong>Storico dei risparmi.</strong> Se confermi un confronto o un rimborso, salviamo sulla bolletta il riferimento scelto, un’impronta dei dati usati, la data della conferma e l’eventuale importo dichiarato. Puoi rimuovere la verifica dallo storico. Eliminando la bolletta associata elimini anche la verifica. Se elimini il riferimento, il confronto viene escluso dal saldo.
+              </li>
+              <li>
                 <strong>Scadenzario.</strong> Puoi salvare scadenze e promemoria anche sui documenti
                 analizzati. Le proposte automatiche restano escluse dagli avvisi finché non le aggiungi.
                 Conserviamo le date, il motivo del promemoria e lo stato di completamento fino a quando

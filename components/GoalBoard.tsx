@@ -1,5 +1,6 @@
 "use client";
 
+import { euros } from "@/lib/ai/report-review";
 import Link from "next/link";
 import { useState } from "react";
 import { useRomeDay } from "./pratiche/ChecklistDates";
@@ -104,8 +105,10 @@ function Card({ goal, featured }: { goal: Goal; featured: boolean }) {
 export default function GoalBoard({
   goals,
   initialDay,
+  tracking,
   guides,
 }: {
+  tracking: { count: number; net: number; refunds: number; suspended: number };
   goals: Goal[];
   initialDay: string;
   guides: boolean;
@@ -165,6 +168,32 @@ export default function GoalBoard({
             </Link>
           )}
         </div>
+        {(filter === "savings" || (filter === "all" && tracking.suspended > 0)) && (
+          <Link
+            prefetch={false}
+            href="/dashboard/risparmi"
+            className="block rounded-2xl border border-teal-200 bg-mint p-4 text-sm leading-6 text-pine"
+          >
+            <span className="block text-lg font-bold">I miei risparmi →</span>
+            {tracking.count > 0 ? (
+              <span className="block">
+                Vendita ·{" "}
+                {tracking.net === 0
+                  ? "Costo invariato"
+                  : euros(Math.abs(tracking.net) / 100) + (tracking.net > 0 ? " in meno" : " in più")}{" "}
+                su {tracking.count} {tracking.count === 1 ? "periodo" : "periodi"}
+              </span>
+            ) : (
+              <span className="block">Confronta le bollette con il vecchio piano.</span>
+            )}
+            {tracking.refunds > 0 && (
+              <span className="block">Rimborsi dichiarati · {euros(tracking.refunds / 100)}</span>
+            )}
+            {tracking.suspended > 0 && (
+              <span className="block font-semibold">Da ricontrollare · {tracking.suspended}</span>
+            )}
+          </Link>
+        )}
         {filter === "savings" && selected.length > 0 && (
           <p className="text-sm leading-6">
             Ultimo periodo riconosciuto per profilo, separando luce e gas. Le stime dipendono dalle offerte
