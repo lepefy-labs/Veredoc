@@ -57,6 +57,12 @@ export default function PrivacyPage() {
                 In questa fase non raccogliamo allegati amministrativi.
               </li>
               <li>
+                <strong>Check-up facoltativo.</strong> Conserviamo per profilo le scelte e l’ultimo esito che indichi per tema, con la data.
+                Usiamo queste scelte, le liste e le analisi del profilo per suggerire passi pertinenti.
+                Il riepilogo interno mostra solo conteggi aggregati. Puoi cancellare il check-up e i suoi esiti
+                da Opportunità senza perdere documenti o checklist. Rimuovere il profilo cancella anche il check-up.
+              </li>
+              <li>
                 <strong>Profili familiari.</strong> Le etichette dei profili collegano pratiche, liste, documenti,
                 scadenze e risparmi al tuo account. Non creano accessi separati. Usa solo dati che puoi gestire
                 e preferisci soprannomi. Gli avvisi email restano associati al tuo indirizzo.

@@ -50,7 +50,7 @@ export async function GET() {
     prisma.user.findUnique({ where: { id: userId }, select: { email: true, plan: true, createdAt: true } }),
     prisma.analysisProfile.findMany({
       where: { userId },
-      select: { id: true, label: true, kind: true, isDefault: true, createdAt: true },
+      select: { id: true, label: true, kind: true, isDefault: true, createdAt: true, checkup: { select: { answers: true, results: true, updatedAt: true } } },
       orderBy: { createdAt: "asc" },
     }),
     prisma.document.findMany({

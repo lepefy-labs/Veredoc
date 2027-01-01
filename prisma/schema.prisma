@@ -110,11 +110,28 @@ model AnalysisProfile {
   isDefault Boolean     @default(false)
   documents Document[]
   lists     SavedChecklist[]
+  checkup   ProfileCheckup?
   cases     UserCase[]
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
   @@index([userId])
+}
+
+model ProfileCheckup {
+  profileId String @id
+  profile   AnalysisProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  answers   Json
+  results   Json
+  revision  String
+  updatedAt DateTime @updatedAt
+}
+
+model OpportunityPolicy {
+  id        String @id
+  rules     Json
+  revision  String
+  updatedAt DateTime @updatedAt
 }
 
 model PasswordResetToken {

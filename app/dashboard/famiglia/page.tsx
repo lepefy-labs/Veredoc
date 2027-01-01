@@ -91,6 +91,7 @@ export default async function FamilyPage() {
                 <Link href={"/dashboard" + query + "#scadenzario"}>Scadenze</Link>
                 <Link href={"/dashboard/risparmi" + query}>Risparmi</Link>
               </div>
+              <Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-soft text-sm font-bold text-brand-dark" href={"/dashboard/opportunita"+query}>Check-up e opportunità →</Link>
             </li>
           );
         })}

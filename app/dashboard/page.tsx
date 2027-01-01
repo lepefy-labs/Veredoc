@@ -1,3 +1,4 @@
+import {canManage, opportunities} from "@/lib/opportunities/server";
 import FamilySwitch from "@/components/FamilySwitch";
 import { familyScope } from "@/lib/dashboard/family";
 import {energyBills} from "@/lib/dashboard/savings-history";
@@ -125,6 +126,10 @@ export default async function DashboardPage({searchParams}: {searchParams: Promi
     hasGuides ? dashboardChecklists(userId, profileId, profiles.length > 1) : [],
     activeAnalyses(userId, profileId),
   ]);
+  const groups = await opportunities(userId, profiles, profileId, index, lists);
+  const picks = groups?.flatMap(group => group.items.map(item => ({ ...item, profile: group.profile })))
+    .sort((a,b) => a.rank-b.rank) ?? [];
+  const first = picks[0];
   const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "Europe/Rome" });
   const today = todayInRome();
   const {count,net,refunds,suspended}=history(energyBills(index),today);
@@ -174,8 +179,17 @@ export default async function DashboardPage({searchParams}: {searchParams: Promi
         {lists.length>0&&<a href="#checklist" className="bg-white">Checklist ({lists.length})</a>}
         <a href="#scadenzario" className="bg-white">Calendario</a>
       </nav>
+      {!!groups?.length && <section aria-label="Per te oggi" className="rounded-2xl border border-teal-200 bg-teal-50 p-4 text-ink wrap-anywhere sm:p-5">
+        <h2 className="vd-kicker">Per te oggi</h2>
+        {first ? <>
+          <h3 className="mt-1 text-lg font-bold">{first.title} · {first.profile.label}</h3>
+          <p className="mt-1 text-sm leading-6">{first.why}</p>
+          <Link className={textLink + " mr-5"} href={first.href} prefetch={false}>{first.action} →</Link>
+        </> : <p className="mt-1 text-sm">{groups.some(g=>g.revision) ? "Rivedi gli esiti o aggiorna le tue scelte." : "Scegli quali pratiche e spese seguire per te e la tua famiglia."}</p>}
+        <Link className={textLink} href={"/dashboard/opportunita"+query}>{first ? "Opportunità ed esiti ("+picks.length+")" : "Check-up personale e familiare"} →</Link>
+      </section>}
       {empty && guideSearch}
-      {visibleModules(userId).length > 0 && <Link href="/cms" prefetch={false} className={textLink}>Centro editoriale →</Link>}
+      {(visibleModules(userId).length > 0 || canManage(userId)) && <Link href="/cms" prefetch={false} className={textLink}>Centro editoriale →</Link>}
       <Agenda key={"agenda" + query} profileId={profileId} userId={userId} lists={lists.map(({ key, title, revision, schedule }) => ({ key, title, revision, schedule }))}
         documents={documents} initialDay={today} />
       <ReviewQueue suffix={query.replace("?", "&")} index={index} />

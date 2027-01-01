@@ -85,6 +85,7 @@ jobs:
       JOBS_SECRET: ci-jobs-secret
       PRATICHE_ENABLED: "true"
       CMS_GUIDE_EDITOR_IDS: e2e-editor
+      CMS_OPPORTUNITY_EDITOR_IDS: e2e-opportunity-editor
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -97,7 +97,7 @@ function Row({ profile }: { profile: ProfileRow }) {
       )}
       {confirmDelete && (
         <div className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3 sm:flex-row sm:items-center sm:justify-between" role="alertdialog" aria-label={`Elimina ${profile.label}`}>
-          <p className="text-sm text-red-700">Eliminare il profilo “{profile.label}”?</p>
+          <p className="text-sm text-red-700">Eliminare il profilo “{profile.label}” con il suo eventuale check-up e gli esiti?</p>
           <div className="grid grid-cols-2 gap-2 sm:flex">
             <button type="button" disabled={busy} onClick={() => request("DELETE")} className="min-h-11 rounded-lg bg-danger px-3 text-sm font-semibold text-white disabled:opacity-50">Elimina</button>
             <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)} className="min-h-11 rounded-lg border border-line bg-white px-3 text-sm text-muted">Annulla</button>
