@@ -4,7 +4,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PolicyForm } from "@/components/OpportunityControls";
 import { canManage, currentPolicy } from "@/lib/opportunities/server";
-import { beforeDeadline, todayInRome } from "@/lib/pratiche/checklist-schedule";
+import { benefits, checked, ids, reviewBy, sources } from "@/lib/opportunities/benefits";
+import { beforeDeadline, calendarDate, todayInRome } from "@/lib/pratiche/checklist-schedule";
 import { labels } from "@/lib/opportunities/engine";
 
 export const metadata = { title: "Opportunità ed esiti", robots: { index: false, follow: false } };
@@ -51,6 +52,38 @@ export default async function Manage() {
         )}
       </section>
       <section className="space-y-4 rounded-2xl border border-line bg-white p-4">
+        <h2 className="text-xl font-bold">Fonti dei bonus</h2>
+        <p className="text-sm">
+          Ultimo controllo del {calendarDate(checked)}. Revisione entro il {calendarDate(reviewBy)}.
+        </p>
+        {today > reviewBy && (
+          <p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-950">
+            Verifiche personalizzate sospese. Le fonti restano consultabili.
+          </p>
+        )}
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold text-brand">
+            Controlla i riferimenti ufficiali
+          </summary>
+          <ul className="divide-y divide-line">
+            {ids.map((id) => (
+              <li className="py-2" key={id}>
+                <strong className="block">{benefits[id].name}</strong>
+                {sources(id).map((s) => (
+                  <a
+                    href={s.url}
+                    key={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mr-3 inline-flex min-h-11 items-center text-sm font-bold text-brand hover:underline"
+                  >
+                    {s.label} ↗
+                  </a>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </details>
         <h2 className="text-xl font-bold">Priorità dei suggerimenti</h2>
         <p className="text-sm leading-6">
           Si applicano a tutti i profili alla prossima apertura. I controlli sui dati e le integrazioni hanno

@@ -34,6 +34,7 @@ export default async function OpportunitiesPage({
           Il check-up è facoltativo. I suggerimenti aiutano a scegliere il prossimo passo. Verifica nelle guide i
           requisiti per eventuali agevolazioni.
         </p>
+        <Link href={"/bonus"+query} className="mt-3 flex min-h-12 items-center justify-between rounded-xl bg-teal-50 px-3 font-semibold text-brand-dark">Trova bonus e agevolazioni →</Link>
         <FamilySwitch path="/dashboard/opportunita" profiles={profiles} profileId={profileId} />
       </header>
       {groups ? (

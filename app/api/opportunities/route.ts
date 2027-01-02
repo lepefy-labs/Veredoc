@@ -1,3 +1,4 @@
+import { isBenefit } from "@/lib/opportunities/benefits";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
@@ -37,8 +38,10 @@ export async function POST(request: Request) {
     const row = profile.checkup;
     if ((row?.revision ?? null) !== revision) return reply(409);
     const results = parseResults(row?.results);
-    if (action === "save") {
-      const answers = parseAnswers(body.answers);
+    if (action === "save" || action === "follow") {
+      const current = parseAnswers(row?.answers) ?? [];
+      if (action === "follow" && (!isBenefit(topic) || !(await currentPolicy()).rules[topic])) return reply(400);
+      const answers = parseAnswers(action === "follow" ? [...current, topic] : body.answers);
       if (!answers) return reply(400);
       if (!row) {
         await prisma.profileCheckup.create({ data: { profileId, answers, results: {}, revision: next } });

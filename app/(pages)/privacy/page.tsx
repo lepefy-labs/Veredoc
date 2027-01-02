@@ -57,6 +57,10 @@ export default function PrivacyPage() {
                 In questa fase non raccogliamo allegati amministrativi.
               </li>
               <li>
+                <strong>Bonus e agevolazioni.</strong> Le fasce ISEE e le risposte di approfondimento restano nella pagina.
+                Puoi scegliere di salvare nel check-up solo la voce da seguire e registrarne l’esito.
+              </li>
+              <li>
                 <strong>Check-up facoltativo.</strong> Conserviamo per profilo le scelte e l’ultimo esito che indichi per tema, con la data.
                 Usiamo queste scelte, le liste e le analisi del profilo per suggerire passi pertinenti.
                 Il riepilogo interno mostra solo conteggi aggregati. Puoi cancellare il check-up e i suoi esiti

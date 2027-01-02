@@ -1,3 +1,4 @@
+import { benefits, isBenefit, reviewBy } from "./benefits.ts";
 import { todayInRome, validDay } from "../pratiche/checklist-schedule.ts";
 import { checklistUrl, type ChecklistKey, type ChecklistProgress } from "../pratiche/checklist-state.ts";
 
@@ -10,6 +11,16 @@ export const questions = [
       children: "Ho figli a carico",
       nursery: "Un figlio frequenta il nido",
       caf: "Devo preparare l’ISEE al CAF",
+    },
+  },
+  {
+    title: "Bonus da seguire",
+    options: {
+      newborn: "Bonus nuovi nati",
+      electricity: "Bonus sociale elettrico",
+      heating: "Bonus sociale gas",
+      water: "Bonus sociale idrico",
+      waste: "Bonus sociale rifiuti",
     },
   },
   { title: "Lavoro", options: { job: "Ho perso il lavoro", pay: "Voglio controllare la busta paga" } },
@@ -89,6 +100,21 @@ export const rules = {
     type: "BOLLETTA_GAS",
     priority: 3,
   },
+  newborn: {
+    title: benefits.newborn.name,
+    why: "Segui il bonus per nascita o adozione.",
+    benefit: true,
+    priority: 1,
+  },
+  electricity: {
+    title: benefits.electricity.name,
+    why: "Segui l’agevolazione sulla luce.",
+    benefit: true,
+    priority: 2,
+  },
+  heating: { title: benefits.heating.name, why: "Segui l’agevolazione sul gas.", benefit: true, priority: 2 },
+  water: { title: benefits.water.name, why: "Segui l’agevolazione sull’acqua.", benefit: true, priority: 2 },
+  waste: { title: benefits.waste.name, why: "Segui l’agevolazione sulla TARI.", benefit: true, priority: 2 },
   switched: { title: "Verifica il cambio di offerta", why: "Hai cambiato offerta luce o gas.", priority: 2 },
 } as const;
 export type Topic = keyof typeof rules;
@@ -108,7 +134,17 @@ export function parsePolicy(v: unknown): Policy | null {
     ? (v as Policy)
     : null;
 }
+// Expand only the exact policy shape used before benefits, never a partial policy submitted by a client.
+export function storedPolicy(input: unknown): Policy {
+  const legacy = topics.filter((t) => !("benefit" in rules[t]));
+  if (record(input) && Object.keys(input).length === legacy.length && legacy.every((t) => Object.hasOwn(input, t)))
+    return parsePolicy({ ...defaults, ...input }) ?? defaults;
+  return parsePolicy(input) ?? defaults;
+}
 export const labels = {
+  submitted: "Domanda presentata, attendo l’esito",
+  granted: "Agevolazione riconosciuta",
+  denied: "Agevolazione non riconosciuta",
   ready: "Il CAF ha potuto procedere al primo incontro",
   integrated: "Pratica conclusa dopo l’integrazione",
   integration: "Il CAF ha chiesto altri documenti",
@@ -123,6 +159,15 @@ export const labels = {
 export type Outcome = keyof typeof labels;
 export type Results = Partial<Record<Topic, { value: Outcome; day: string }>>;
 export function choices(topic: Topic): Outcome[] {
+  if (isBenefit(topic))
+    return [
+      ...(topic === "children" || topic === "nursery" ? ["done" as const] : []),
+      ...(["newborn", "children", "nursery"].includes(topic) ? ["submitted" as const] : []),
+      "granted",
+      "denied",
+      "pending",
+      "dismissed",
+    ];
   const specific: Outcome[] =
     topic === "caf"
       ? ["ready", "integration", "integrated"]
@@ -144,7 +189,7 @@ export function parseResults(value: unknown): Results {
   return results;
 }
 export function status(value?: Outcome) {
-  if (!value || value === "pending" || value === "integration") return "open";
+  if (!value || value === "submitted" || value === "pending" || value === "integration") return "open";
   return value === "dismissed" ? "dismissed" : "closed";
 }
 export type Signal = { id: string; type: string; review: unknown; createdAt?: Date };
@@ -158,6 +203,7 @@ export function suggest(
   docs: Signal[],
   lists: ListSignal[],
   published: Set<string>,
+  today = todayInRome(),
 ) {
   const id = encodeURIComponent(profileId);
   const upload = "/analyze?profile=" + id;
@@ -180,6 +226,18 @@ export function suggest(
         href,
         rank: urgent ? 0 : policy[topic],
       });
+    if (isBenefit(topic) && (today > reviewBy || "benefit" in rule || last?.value === "submitted")) {
+      add(
+        today > reviewBy
+          ? "Ricontrolla le regole alla fonte."
+          : last?.value === "submitted"
+            ? "Verifica l’esito sul servizio ufficiale."
+            : "Verifica i requisiti e i prossimi passi.",
+        "Controlla il bonus",
+        "/bonus?profilo=" + id + "&misura=" + topic + "#" + topic,
+      );
+      continue;
+    }
     if ("slug" in rule) {
       if (!published.has(rule.slug)) continue;
       const caf = topic === "caf";
@@ -205,7 +263,7 @@ export function suggest(
           caf ? "Prepara la lista" : "Apri il percorso",
           url,
         );
-    } else if (!("type" in rule)) {
+    } else if (topic === "switched") {
       const bills = docs.filter((d) => d.type === "BOLLETTA_LUCE" || d.type === "BOLLETTA_GAS");
       const pair = new Set(bills.map((b) => b.type)).size < bills.length;
       const uncertain = bills.find((b, i) => b.review && bills.findIndex((x) => x.type === b.type) === i);

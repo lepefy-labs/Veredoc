@@ -180,7 +180,10 @@ export default async function DashboardPage({searchParams}: {searchParams: Promi
         <a href="#scadenzario" className="bg-white">Calendario</a>
       </nav>
       {!!groups?.length && <section aria-label="Per te oggi" className="rounded-2xl border border-teal-200 bg-teal-50 p-4 text-ink wrap-anywhere sm:p-5">
-        <h2 className="vd-kicker">Per te oggi</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <h2 className="vd-kicker">Per te oggi</h2>
+          <Link className={textLink} href={"/bonus"+query}>Bonus e agevolazioni →</Link>
+        </div>
         {first ? <>
           <h3 className="mt-1 text-lg font-bold">{first.title} · {first.profile.label}</h3>
           <p className="mt-1 text-sm leading-6">{first.why}</p>

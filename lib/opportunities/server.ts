@@ -5,7 +5,7 @@ import { publicGuides } from "@/lib/pratiche/public-guides";
 import { plans } from "@/lib/pratiche/life-plans";
 import { missingChecklistTable, type dashboardChecklists } from "@/lib/pratiche/saved-checklists";
 import type { readReviewIndex } from "@/lib/dashboard/documents";
-import { defaults, parseAnswers, parseResults, parsePolicy, suggest } from "./engine";
+import { defaults, parseAnswers, parseResults, storedPolicy, suggest } from "./engine";
 
 export function canManage(userId: string) {
   return (
@@ -14,7 +14,7 @@ export function canManage(userId: string) {
 }
 export async function currentPolicy() {
   const row = await prisma.opportunityPolicy.findUnique({ where: { id: "current" } });
-  return { revision: row?.revision ?? null, rules: parsePolicy(row?.rules) ?? defaults };
+  return { revision: row?.revision ?? null, rules: storedPolicy(row?.rules) };
 }
 export async function opportunities(
   userId: string,

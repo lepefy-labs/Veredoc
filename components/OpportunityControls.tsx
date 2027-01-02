@@ -23,7 +23,7 @@ const primary =
 const secondary =
   "inline-flex min-h-11 items-center justify-center font-semibold text-brand hover:underline disabled:opacity-50";
 const select = "min-h-12 w-full min-w-0 rounded-xl border border-line bg-white px-2 text-base text-ink";
-function useChange(userId: string, revision: string | null) {
+export function useChange(userId: string, revision: string | null) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [refreshing, start] = useTransition();
@@ -145,6 +145,11 @@ export function ProfileOpportunities({
           </button>
         )}
       </div>
+      {!editing && (
+        <Link className={secondary} href={"/bonus?profilo=" + encodeURIComponent(profileId)}>
+          Esplora bonus e agevolazioni →
+        </Link>
+      )}
       {feedback}
       {editing ? (
         <form
@@ -237,7 +242,7 @@ export function ProfileOpportunities({
         <>
           <div className="flex flex-wrap gap-2 text-sm font-semibold">
             <span className="rounded-full bg-brand-soft px-3 py-1 text-brand-dark">{items.length} da vedere</span>
-            <span className="rounded-full bg-teal-50 px-3 py-1 text-teal-900">{closed} verifiche concluse</span>
+            <span className="rounded-full bg-teal-50 px-3 py-1 text-teal-900">{closed} esiti conclusivi</span>
           </div>
           {!items.length && (
             <p className={detail}>

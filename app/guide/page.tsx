@@ -50,6 +50,7 @@ export default async function GuidesPage({ searchParams }: Props) {
         </div>
         <GuideSearchForm key={query} id="guide-search" label={query ? "Cerca per bisogno o argomento" : "Cerca una guida"} query={query} />
       </div>
+        {(!query || /bonus|agevolaz|scont|aiuti|contribut|incentiv|tar[iì]|assegno unico/i.test(query)) && <Link href="/bonus" className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 font-semibold text-brand hover:underline">Trova bonus e agevolazioni per la tua famiglia →</Link>}
       {!query && guides.some(supportsCaf) && <Link href={cafPath} className="mt-4 flex min-h-12 flex-wrap items-center justify-between gap-x-4 rounded-xl border border-teal-200 bg-teal-50 px-5 py-3 font-semibold text-teal-950 hover:underline">
         Prepara l’appuntamento ISEE al CAF <span className="text-sm">Apri il promemoria →</span>
       </Link>}

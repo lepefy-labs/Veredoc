@@ -54,6 +54,7 @@ export default async function Home() {
         </div>
       </section>
       <div className="mx-auto max-w-6xl space-y-9 px-4 py-7 sm:px-6 sm:py-10">
+        <Link href="/bonus" className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-4 font-bold text-brand-dark hover:underline">Quali bonus e agevolazioni posso verificare? <span aria-hidden>→</span></Link>
         <PlanCards />
         <section aria-labelledby="home-topics">
           <h2 id="home-topics" className="text-2xl font-bold tracking-tight text-ink">Esplora per argomento</h2>
