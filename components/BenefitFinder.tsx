@@ -13,6 +13,7 @@ import {
   suggestedBenefits,
   type Benefit,
   type Filters,
+  type Validity,
 } from "@/lib/opportunities/benefits";
 import { labels, type Answer, type Results } from "@/lib/opportunities/engine";
 import { calendarDate } from "@/lib/pratiche/checklist-schedule";
@@ -38,12 +39,14 @@ const captions = {
 };
 export default function BenefitFinder({
   today,
+  validity,
   available,
   focus,
   guides,
   account,
 }: {
   today: string;
+  validity: Validity;
   available: Benefit[];
   focus: Benefit | null;
   guides: string[];
@@ -186,7 +189,7 @@ export default function BenefitFinder({
       <div className="grid items-start gap-4 sm:grid-cols-2">
         {visible.map((id) => {
           const b = benefits[id];
-          const { kind, text } = assess(id, filters, today);
+          const { kind, text } = assess(id, filters, today, validity);
           const followed = account?.answers.includes(id);
           const result = account?.results[id];
           const current = kind !== "stale";
@@ -245,7 +248,7 @@ export default function BenefitFinder({
                   </a>
                 ))}
               </div>
-              <p className="text-xs text-muted">Fonti controllate il {calendarDate(checked)}</p>
+              <p className="text-xs text-muted">Fonti controllate il {calendarDate(validity[id]?.reviewedOn ?? checked)}</p>
               <div className="mt-3 border-t border-line pt-3 text-sm">
                 {account ? (
                   followed ? (

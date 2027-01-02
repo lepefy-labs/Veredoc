@@ -110,10 +110,10 @@ const output = z.strictObject({
     )
     .max(4),
 });
-export function validateReview(raw: string, change: Change, c: Content) {
+export function validateReview(raw: string, change: Change, c: Content | ReturnType<typeof targets>) {
   if (change.reason) throw Error("unavailable");
   const data = output.parse(JSON.parse(raw));
-  const available = targets(c);
+  const available = Array.isArray(c) ? c : targets(c);
   const used = new Set<number>();
   const proposals = data.proposals.map((p) => {
     const slot = available.find((t) => t.id === p.id);

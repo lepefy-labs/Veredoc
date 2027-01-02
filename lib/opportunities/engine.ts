@@ -1,4 +1,4 @@
-import { benefits, isBenefit, reviewBy } from "./benefits.ts";
+import { benefits, isBenefit, reviewBy, type Validity } from "./benefits.ts";
 import { todayInRome, validDay } from "../pratiche/checklist-schedule.ts";
 import { checklistUrl, type ChecklistKey, type ChecklistProgress } from "../pratiche/checklist-state.ts";
 
@@ -204,6 +204,7 @@ export function suggest(
   lists: ListSignal[],
   published: Set<string>,
   today = todayInRome(),
+  validity: Validity = {},
 ) {
   const id = encodeURIComponent(profileId);
   const upload = "/analyze?profile=" + id;
@@ -226,9 +227,9 @@ export function suggest(
         href,
         rank: urgent ? 0 : policy[topic],
       });
-    if (isBenefit(topic) && (today > reviewBy || "benefit" in rule || last?.value === "submitted")) {
+    if (isBenefit(topic) && (today > (validity[topic]?.deadline ?? reviewBy) || "benefit" in rule || last?.value === "submitted")) {
       add(
-        today > reviewBy
+        today > (validity[topic]?.deadline ?? reviewBy)
           ? "Ricontrolla le regole alla fonte."
           : last?.value === "submitted"
             ? "Verifica l’esito sul servizio ufficiale."

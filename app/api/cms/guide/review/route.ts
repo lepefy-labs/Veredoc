@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { auth } from "@/lib/auth";
-import { canEdit } from "@/lib/cms/modules";
+import { sections } from "@/lib/cms/alerts";
+import { benefits, isBenefit } from "@/lib/opportunities/benefits";
 import { prisma } from "@/lib/prisma";
 import { compareReading, targets, validateReview, type Reading } from "@/lib/cms/review";
 import { approved } from "@/lib/cms/monitor/probe";
@@ -10,15 +11,14 @@ import type { Content } from "@/lib/pratiche/cms-schema";
 
 const send = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
-const conflict = () =>
-  send({ error: "Guida o fonte aggiornata. Riapri la guida e ripeti il confronto." }, 409);
+const conflict = () => send({ error: "Contenuto o fonte aggiornati. Riapri la scheda e ripeti il confronto." }, 409);
 async function handle(request: Request) {
   const actor = (await auth())?.user?.id;
   if (!actor) return send({ error: "Accedi per continuare." }, 401);
-  if (!canEdit(actor, "guide")) return send({ error: "Accesso riservato." }, 403);
+  const section = new URL(request.url).searchParams.get("module") ?? "guide";
+  if (!sections(actor).includes(section)) return send({ error: "Accesso riservato." }, 403);
   const ai = request.method === "POST";
-  if (ai && request.headers.get("x-veredoc-editor") !== "1")
-    return send({ error: "Richiesta non valida." }, 403);
+  if (ai && request.headers.get("x-veredoc-editor") !== "1") return send({ error: "Richiesta non valida." }, 403);
   const query = new URL(request.url).searchParams;
   const slug = query.get("slug") ?? "",
     revision = Number(query.get("revision")),
@@ -35,15 +35,24 @@ async function handle(request: Request) {
     { content: Content }[]
   >`SELECT p.content FROM "EditorialEntry" e JOIN "EditorialPublication" p
  ON p.module=e.module AND p.slug=e.slug AND p.revision=e.live
- WHERE e.module='guide' AND e.slug=${slug} AND e.revision=${revision}`;
+ WHERE e.module=${section} AND e.slug=${slug} AND e.revision=${revision}`;
   if (!entry) return conflict();
+  const benefit = section === "bonus" && isBenefit(slug) ? benefits[slug] : null;
+  const title = benefit?.name ?? entry.content.title;
+  const slots = benefit
+    ? [benefit.detail, ...benefit.steps].map((text, id) => ({
+        id,
+        text,
+        label: id ? "Passaggio " + id : "Requisiti",
+      }))
+    : targets(entry.content);
   const load = () => prisma.$queryRaw<
     Reading[]
   >`SELECT r.source,r.label,s.url,r.original,s.excerpt,s.digest,s.format,
  (s.error IS NOT NULL OR s."successAt" IS NULL OR s."successAt"<now()-interval '48 hours') unavailable
  FROM "EditorialReference" r JOIN "EditorialSource" s ON s.id=r.source
  JOIN "EditorialEntry" e ON e.module=r.module AND e.slug=r.slug
- WHERE r.module='guide' AND r.slug=${slug} AND e.revision=${revision}
+ WHERE r.module=${section} AND r.slug=${slug} AND e.revision=${revision}
  AND s.digest<>coalesce(r.baseline,s."firstDigest") AND (${!ai} OR (s.id=${source} AND s.digest=${digest}))
  ORDER BY r.label`;
   const changes = (await load()).filter((r) => approved(r.url)).map(compareReading);
@@ -72,8 +81,8 @@ async function handle(request: Request) {
         {
           role: "user",
           content: JSON.stringify({
-            titolo: entry.content.title,
-            campi: targets(entry.content),
+            titolo: title,
+            campi: slots,
             rimossi: change.removed,
             aggiunti: change.added,
           }),
@@ -87,7 +96,7 @@ async function handle(request: Request) {
         .join("")
         .trim(),
       change,
-      entry.content,
+      slots,
     );
     const [fresh] = await load();
     if (!fresh || fresh.unavailable) return conflict();

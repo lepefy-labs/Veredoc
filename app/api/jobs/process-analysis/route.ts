@@ -1,3 +1,4 @@
+import { dispatchEditorial } from "@/lib/cms/alert-server";
 import { monitorSources } from "@/lib/cms/monitor/worker";
 import { after, NextRequest, NextResponse } from "next/server";
 import { AnalysisStatus } from "@prisma/client";
@@ -133,8 +134,11 @@ export async function POST(req: NextRequest) {
   );
 
   // Reuse the authenticated n8n heartbeat without delaying document recovery.
-  if (durationMs < 230_000 && process.env.CMS_MONITOR_ENABLED !== "false") {
+  if (durationMs < 230_000) {
     after(async () => {
+      try { await dispatchEditorial(); }
+      catch { console.error("cms.alerts.failed"); }
+      if (process.env.CMS_MONITOR_ENABLED === "false" || Date.now() - startedAt >= 230_000) return;
       try { await monitorSources(); }
       catch { logOperationalEvent("cms.sources.failed", {}, "error"); }
     });

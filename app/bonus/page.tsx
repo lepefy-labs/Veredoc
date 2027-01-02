@@ -2,7 +2,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { familyScope } from "@/lib/dashboard/family";
-import { currentPolicy } from "@/lib/opportunities/server";
+import { benefitValidity, currentPolicy } from "@/lib/opportunities/server";
 import { parseAnswers, parseResults } from "@/lib/opportunities/engine";
 import { ids, isBenefit } from "@/lib/opportunities/benefits";
 import { todayInRome } from "@/lib/pratiche/checklist-schedule";
@@ -23,10 +23,11 @@ export default async function Bonus({
 }) {
   const { profilo, misura } = await searchParams;
   const userId = (await auth())?.user?.id;
-  const [scope, policy, guides] = await Promise.all([
+  const [scope, policy, guides, validity] = await Promise.all([
     userId ? familyScope(userId, profilo) : null,
     currentPolicy(),
     praticheEnabled() ? publicGuides() : [],
+    benefitValidity(),
   ]);
   const profile = scope?.selected ?? scope?.profiles.find((p) => p.isDefault);
   const row =
@@ -52,6 +53,7 @@ export default async function Bonus({
       <BenefitFinder
         key={JSON.stringify([profile?.id, focus])}
         today={todayInRome()}
+        validity={validity}
         available={available}
         focus={focus}
         guides={praticheEnabled() ? [...guides.map((g) => g.slug), "percorso-nascita"] : []}

@@ -150,9 +150,10 @@ export const blank: Filters = {
   age: "",
   nido: "",
 };
-export function assess(id: Benefit, f: Filters, today: string) {
+export type Validity = Partial<Record<Benefit,{reviewedOn:string;deadline:string}>>;
+export function assess(id: Benefit, f: Filters, today: string, validity:Validity={}) {
   const result = (kind: "review" | "possible" | "outside" | "stale", text: string) => ({ kind, text });
-  if (today > reviewBy)
+  if (today > (validity[id]?.deadline ?? reviewBy))
     return result(
       "stale",
       "È prevista una nuova verifica delle regole. Consulta la fonte ufficiale prima di procedere.",

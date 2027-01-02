@@ -19,6 +19,10 @@ export default async function EditorialHome() {
       <h1 className="mt-2 text-3xl font-bold">Centro editoriale</h1>
       <p className="mt-2 text-muted">Scegli quali contenuti gestire.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <Link href="/cms/avvisi" className="rounded-2xl border border-brand bg-white p-6">
+          <h2 className="text-xl font-bold text-brand">Avvisi e rinnovi →</h2>
+          <p className="mt-2 text-muted">Scadenze, fonti cambiate e storico delle verifiche.</p>
+        </Link>
         {canManage(userId) && (
           <Link href="/cms/opportunita" className="rounded-2xl border border-line bg-white p-6 hover:border-brand">
             <h2 className="text-xl font-bold text-brand">Opportunità ed esiti →</h2>

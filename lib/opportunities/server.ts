@@ -7,6 +7,16 @@ import { missingChecklistTable, type dashboardChecklists } from "@/lib/pratiche/
 import type { readReviewIndex } from "@/lib/dashboard/documents";
 import { defaults, parseAnswers, parseResults, storedPolicy, suggest } from "./engine";
 
+import type { Validity } from "./benefits";
+export async function benefitValidity(): Promise<Validity> {
+  const [check] = await prisma.$queryRaw<{ ready: boolean }[]>`SELECT to_regclass('"EditorialEntry"') IS NOT NULL AS ready`;
+  if (!check.ready) return {};
+  const rows = await prisma.$queryRaw<{slug:string; reviewedOn:string; deadline:string}[]>`
+    SELECT slug,summary->>'reviewedOn' AS "reviewedOn",summary->>'deadline' AS deadline
+    FROM "EditorialEntry" WHERE module='bonus' AND live IS NOT NULL`;
+  return Object.fromEntries(rows.map(r => [r.slug,r]));
+}
+
 export function canManage(userId: string) {
   return (
     !!userId && Boolean(process.env.CMS_OPPORTUNITY_EDITOR_IDS?.split(",").some((id) => id.trim() === userId))
@@ -26,9 +36,10 @@ export async function opportunities(
   try {
     const rows = await prisma.profileCheckup.findMany({ where: { profileId, profile: { userId } } });
     const enabled = rows.length && praticheEnabled();
-    const [policy, cards] = await Promise.all([
+    const [policy, cards, validity] = await Promise.all([
       rows.length ? currentPolicy() : { rules: defaults },
       enabled ? publicGuides() : [],
+      rows.length ? benefitValidity() : {},
     ]);
     const published = new Set([...cards.map((g) => g.slug), ...(enabled ? plans.map((p) => p.slug) : [])]);
     return profiles
@@ -45,6 +56,8 @@ export async function opportunities(
           index.filter((d) => d.profileId === profile.id),
           lists.filter((l) => (l.key.profileId ? l.key.profileId === profile.id : profile.isDefault)),
           published,
+          undefined,
+          validity,
         );
         return { profile, answers, results, revision: row?.revision ?? null, items };
       });

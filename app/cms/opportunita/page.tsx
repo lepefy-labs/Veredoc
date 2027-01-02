@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PolicyForm } from "@/components/OpportunityControls";
-import { canManage, currentPolicy } from "@/lib/opportunities/server";
+import { canManage, currentPolicy, benefitValidity } from "@/lib/opportunities/server";
 import { benefits, checked, ids, reviewBy, sources } from "@/lib/opportunities/benefits";
 import { beforeDeadline, calendarDate, todayInRome } from "@/lib/pratiche/checklist-schedule";
 import { labels } from "@/lib/opportunities/engine";
@@ -14,8 +14,9 @@ export default async function Manage() {
   if (!userId || !canManage(userId)) notFound();
   const today = todayInRome();
   const start = beforeDeadline(today, 89);
-  const [policy, metrics] = await Promise.all([
+  const [policy, validity, metrics] = await Promise.all([
     currentPolicy(),
+    benefitValidity(),
     prisma.$queryRaw<{ outcome: string; total: number }[]>`
  SELECT e.value->>'value' AS outcome, count(*)::int AS total
  FROM "ProfileCheckup" c JOIN "AnalysisProfile" p ON p.id=c."profileId"
@@ -53,14 +54,7 @@ export default async function Manage() {
       </section>
       <section className="space-y-4 rounded-2xl border border-line bg-white p-4">
         <h2 className="text-xl font-bold">Fonti dei bonus</h2>
-        <p className="text-sm">
-          Ultimo controllo del {calendarDate(checked)}. Revisione entro il {calendarDate(reviewBy)}.
-        </p>
-        {today > reviewBy && (
-          <p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-950">
-            Verifiche personalizzate sospese. Le fonti restano consultabili.
-          </p>
-        )}
+        <Link href="/cms/avvisi" className="inline-flex min-h-11 items-center font-bold text-brand">Controlla scadenze e rinnova →</Link>
         <details>
           <summary className="min-h-11 cursor-pointer py-3 font-semibold text-brand">
             Controlla i riferimenti ufficiali
@@ -69,6 +63,7 @@ export default async function Manage() {
             {ids.map((id) => (
               <li className="py-2" key={id}>
                 <strong className="block">{benefits[id].name}</strong>
+                <p className="text-sm">Verifica del {calendarDate(validity[id]?.reviewedOn ?? checked)} · {today > (validity[id]?.deadline ?? reviewBy) ? "Sospeso dal giorno successivo al" : "Rivedi entro il"} {calendarDate(validity[id]?.deadline ?? reviewBy)}</p>
                 {sources(id).map((s) => (
                   <a
                     href={s.url}
