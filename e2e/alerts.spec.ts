@@ -16,7 +16,7 @@ test("@mobile fase 47 · avvisi per ruolo, conflitto e rinnovo pubblico", async 
   try {
     for (const [name, check] of [
       ["011_editorial", `SELECT to_regclass('"EditorialEntry"') ok`],
-      ["012_editorial_quality", `SELECT to_regclass('"EditorialSource"') ok`],
+      ["012_editorial_quality", "SELECT true ok FROM pg_trigger WHERE tgname='editorial_refresh_links'"],
       ["013_editorial_review", "SELECT true ok FROM pg_trigger WHERE tgname='editorial_original_on_read'"],
       ["016_editorial_alerts", `SELECT to_regclass('"EditorialRenewal"') ok`],
     ]) {
